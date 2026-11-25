@@ -16,10 +16,10 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/
 import InscricaoForm from "@/components/curso/InscricaoForm";
 import Pagamento, { type InscricaoSalva } from "@/components/curso/Pagamento";
 import { MultimeterIcon, WhatsAppIcon } from "@/components/curso/icons";
-import { CURSO, MODO_DEMO, formatBRL, whatsappLink } from "@/config/curso";
+import { CURSO, MODO_DEMO, OFERTAS, formatBRL, whatsappLink, type Oferta } from "@/config/curso";
+import { OfertaContext } from "@/components/curso/oferta";
 import banner from "@/assets/curso-banner.jpg";
 
-const STORAGE_KEY = `ga-curso-${CURSO.turma}-v2`;
 
 const CONTEUDO = [
   "Noções de eletricidade aplicada a veículos",
@@ -37,13 +37,15 @@ const BRINDES = [
   { icon: Award, titulo: "Certificado", sub: `de ${CURSO.cargaHoraria} horas` },
 ];
 
-const PASSOS = [
+const passos = (oferta: Oferta) => [
   { icon: ClipboardList, titulo: "Preencha seus dados", texto: "Leva menos de 1 minuto." },
-  { icon: QrCode, titulo: "Pague por Pix ou cartão", texto: "QR Code na hora ou link de pagamento." },
+  oferta.valorCartao
+    ? { icon: QrCode, titulo: "Pague por Pix ou cartão", texto: "Pix Copia e Cola ou link de pagamento." }
+    : { icon: QrCode, titulo: "Pague no Pix", texto: "Pix Copia e Cola ou QR Code, na hora." },
   { icon: CalendarCheck, titulo: "Pronto, vaga garantida", texto: "É só vir no dia 18/12, às 19h." },
 ];
 
-const FAQ = [
+const perguntas = (oferta: Oferta) => [
   {
     p: "Preciso saber alguma coisa de elétrica?",
     r: "Não. O treinamento foi pensado para iniciantes: começamos do zero, com noções de eletricidade aplicada a veículos, e vamos até o diagnóstico de falhas básicas.",
@@ -58,7 +60,9 @@ const FAQ = [
   },
   {
     p: "Como faço o pagamento?",
-    r: "Depois de preencher a inscrição, você escolhe: Pix (QR Code ou Copia e Cola) ou cartão (em até 3x) pelo link do Mercado Pago.",
+    r: oferta.valorCartao
+      ? `Depois de preencher a inscrição, você escolhe: Pix (Copia e Cola ou QR Code) ou cartão (${oferta.condicoes}) pelo link do Mercado Pago.`
+      : "Depois de preencher a inscrição, aparece o Pix Copia e Cola (e o QR Code) com o valor da sua condição especial.",
   },
   {
     p: "Quando minha vaga fica confirmada?",
@@ -81,7 +85,10 @@ const Eyebrow = ({ children, className = "" }: { children: React.ReactNode; clas
   <p className={`text-[11px] font-bold uppercase tracking-[0.22em] text-curso-muted sm:text-xs ${className}`}>{children}</p>
 );
 
-const CursoNatal = () => {
+const CursoNatal = ({ oferta = OFERTAS.padrao }: { oferta?: Oferta }) => {
+  const STORAGE_KEY = `ga-curso-${CURSO.turma}-${oferta.id}-v3`;
+  const PASSOS = passos(oferta);
+  const FAQ = perguntas(oferta);
   const [inscricao, setInscricao] = useState<InscricaoSalva | null>(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -97,10 +104,19 @@ const CursoNatal = () => {
   useEffect(() => {
     const tituloAnterior = document.title;
     document.title = "Treinamento de Natal: Autoelétrica básica para iniciantes | G.A. Auto Elétrica";
+    // A página da condição especial não deve aparecer no Google.
+    let robots: HTMLMetaElement | null = null;
+    if (oferta.id !== "padrao") {
+      robots = document.createElement("meta");
+      robots.name = "robots";
+      robots.content = "noindex";
+      document.head.appendChild(robots);
+    }
     return () => {
       document.title = tituloAnterior;
+      robots?.remove();
     };
-  }, []);
+  }, [oferta.id]);
 
   useEffect(() => {
     const el = inscricaoRef.current;
@@ -123,10 +139,10 @@ const CursoNatal = () => {
     setInscricao(null);
   };
 
-  const preco = CURSO.valorPix ?? CURSO.valor;
   const msgDuvida = `Olá! Tenho uma dúvida sobre o Treinamento de Natal (${CURSO.titulo}).`;
 
   return (
+    <OfertaContext.Provider value={oferta}>
     <div className="min-h-screen bg-curso-cream font-body text-curso-ink antialiased">
       {MODO_DEMO && (
         <div className="bg-red-600 px-4 py-2 text-center text-xs font-semibold text-white">
@@ -152,7 +168,14 @@ const CursoNatal = () => {
         <section className="px-5 pb-10 pt-10 sm:px-8 lg:pb-16 lg:pt-16">
           <div className="mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[1.25fr_1fr] lg:gap-14">
             <div>
-              <Pill>Treinamento de Natal</Pill>
+              <div className="flex flex-wrap items-center gap-2">
+                <Pill>Treinamento de Natal</Pill>
+                {oferta.id === "especial" && (
+                  <span className="inline-flex items-center rounded-full bg-curso-yellow px-4 py-2 text-[11px] font-black uppercase tracking-[0.16em] text-curso-ink sm:text-xs">
+                    Condição especial · {formatBRL(oferta.valorPix)} no Pix
+                  </span>
+                )}
+              </div>
               <h1 className="mt-6 font-display text-[2.6rem] font-black leading-[0.95] tracking-[-0.035em] sm:text-6xl lg:text-7xl">
                 Autoelétrica básica
                 <br />
@@ -318,33 +341,16 @@ const CursoNatal = () => {
 
               <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.04] p-6">
                 <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-curso-yellow sm:text-xs">Valores e condições</p>
-                {preco ? (
-                  <>
-                    <p className="mt-2 font-display text-4xl font-black tracking-tight text-curso-yellow">
-                      {formatBRL(preco)}
-                      {CURSO.valorPix && CURSO.valor && CURSO.valorPix < CURSO.valor ? (
-                        <span className="ml-2 align-middle text-sm font-semibold text-white/70">no Pix</span>
-                      ) : null}
-                    </p>
-                    {CURSO.valorPix && CURSO.valor && CURSO.valorPix < CURSO.valor ? (
-                      <p className="text-sm text-white/70">ou {formatBRL(CURSO.valor)} no cartão {CURSO.condicoes}</p>
-                    ) : CURSO.condicoes ? (
-                      <p className="text-sm text-white/70">{CURSO.condicoes}</p>
-                    ) : null}
-                  </>
+                <p className="mt-2 font-display text-4xl font-black tracking-tight text-curso-yellow">
+                  {formatBRL(oferta.valorPix)}
+                  <span className="ml-2 align-middle text-sm font-semibold text-white/70">no Pix</span>
+                </p>
+                {oferta.valorCartao ? (
+                  <p className="text-sm text-white/70">
+                    ou {formatBRL(oferta.valorCartao)} no cartão {oferta.condicoes}
+                  </p>
                 ) : (
-                  <>
-                    <p className="mt-2 font-display text-2xl font-extrabold tracking-tight">Chame a gente e confira!</p>
-                    <a
-                      href={whatsappLink("Olá! Quero saber os valores e formas de pagamento do Treinamento de Natal.")}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="mt-1 inline-block font-display text-3xl font-black tracking-tight text-curso-yellow hover:underline"
-                    >
-                      {CURSO.whatsapp.exibicao}
-                    </a>
-                    <p className="text-sm text-white/60">WhatsApp · valores e formas de pagamento</p>
-                  </>
+                  <p className="text-sm text-white/70">Condição especial · pagamento somente via Pix</p>
                 )}
               </div>
             </div>
@@ -457,6 +463,7 @@ const CursoNatal = () => {
         </div>
       </div>
     </div>
+    </OfertaContext.Provider>
   );
 };
 

@@ -4,7 +4,7 @@
  * ⚠️ PREENCHER ANTES DE PUBLICAR:
  *   - pix.chave            → chave Pix que vai receber (CNPJ, CPF, e-mail, telefone +55... ou aleatória)
  *   - pix.nomeRecebedor    → nome do titular da conta (como aparece no banco, até 25 letras)
- *   - valor / valorPix     → preço do curso (deixe null para "consulte pelo WhatsApp")
+ *   - OFERTAS              → preços (página normal e link especial só Pix)
  *   - linkPagamento        → link de pagamento do cartão (Mercado Pago, PagSeguro, InfinitePay, Stone...)
  *
  * Enquanto a chave Pix ou o link não estiverem preenchidos, a página mostra
@@ -14,13 +14,6 @@ const CONFIG = {
   turma: "natal-2026",
   titulo: "Autoelétrica básica para iniciantes",
   cargaHoraria: 13,
-
-  /** Preço cheio (cartão / link de pagamento). null = "consulte". */
-  valor: 450 as number | null,
-  /** Preço no Pix. null = mesmo valor de `valor`. */
-  valorPix: 400 as number | null,
-  /** Texto curto sobre parcelamento exibido junto ao preço, ex.: "ou em até 3x no cartão". */
-  condicoes: "em até 3x",
 
   vagas: {
     /** Mostra o aviso de vagas limitadas. */
@@ -63,6 +56,26 @@ const CONFIG = {
 export const MODO_DEMO = import.meta.env.VITE_CURSO_DEMO === "1";
 
 export const CURSO = CONFIG;
+
+/**
+ * Condições de preço. Cada uma tem a sua página:
+ *   padrao   → https://ga-curso-natal.vercel.app/          (Pix ou cartão)
+ *   especial → https://ga-curso-natal.vercel.app/especial  (só Pix, para quem a oficina mandar o link)
+ * Mantenha os mesmos valores em api/inscricao.ts.
+ */
+export interface Oferta {
+  id: "padrao" | "especial";
+  valorPix: number;
+  /** null = sem opção de cartão. */
+  valorCartao: number | null;
+  /** Parcelamento no cartão, ex.: "em até 3x". */
+  condicoes: string;
+}
+
+export const OFERTAS: Record<Oferta["id"], Oferta> = {
+  padrao: { id: "padrao", valorPix: 400, valorCartao: 450, condicoes: "em até 3x" },
+  especial: { id: "especial", valorPix: 350, valorCartao: null, condicoes: "" },
+};
 
 export const formatBRL = (v: number) =>
   v.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });

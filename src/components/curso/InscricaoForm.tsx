@@ -3,7 +3,9 @@ import { useForm, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { ArrowRight, CreditCard, Loader2, QrCode } from "lucide-react";
-import { MODO_DEMO } from "@/config/curso";
+import { CURSO, MODO_DEMO, whatsappLink } from "@/config/curso";
+import { WhatsAppIcon } from "./icons";
+import { useOferta } from "./oferta";
 import { cn } from "@/lib/utils";
 import type { InscricaoSalva } from "./Pagamento";
 
@@ -47,8 +49,6 @@ const schema = z.object({
   cidade: z.string().trim().max(80),
   experiencia: z.enum(["nenhuma", "basica", "trabalho_na_area"]),
   forma_pagamento: z.enum(["pix", "link"]),
-  /** Campo-isca invisível contra robôs de spam. */
-  empresa: z.string().optional(),
 });
 
 type FormData = z.infer<typeof schema>;
@@ -61,7 +61,11 @@ interface Props {
 }
 
 const InscricaoForm = ({ onInscrito }: Props) => {
+  const oferta = useOferta();
+  const aceitaCartao = oferta.valorCartao != null;
   const [enviando, setEnviando] = useState(false);
+  /** Preenchido quando o envio falha: mostra o aviso com "tentar de novo" e WhatsApp. */
+  const [falha, setFalha] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
@@ -77,7 +81,6 @@ const InscricaoForm = ({ onInscrito }: Props) => {
       cidade: "Uberaba",
       experiencia: "nenhuma",
       forma_pagamento: "pix",
-      empresa: "",
     },
   });
 
@@ -93,19 +96,35 @@ const InscricaoForm = ({ onInscrito }: Props) => {
       forma_pagamento: data.forma_pagamento,
     };
 
+    setFalha(null);
+
     if (MODO_DEMO) {
       await new Promise((r) => setTimeout(r, 600));
     } else {
-      // Envia a inscrição para a oficina (planilha/aviso). Se falhar, o aluno segue para o pagamento.
+      let ok = false;
       try {
         const resp = await fetch("/api/inscricao", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ...inscricao, empresa: data.empresa }),
+          body: JSON.stringify({ ...inscricao, oferta: oferta.id }),
         });
-        if (!resp.ok) console.warn("Aviso de inscrição não enviado:", await resp.text());
+        ok = resp.ok;
+        if (!ok) console.warn("Inscrição não registrada:", resp.status, await resp.text());
       } catch (e) {
-        console.warn("Aviso de inscrição não enviado:", e);
+        console.warn("Inscrição não registrada:", e);
+      }
+      if (!ok) {
+        setEnviando(false);
+        const preco = inscricao.forma_pagamento === "pix" ? oferta.valorPix : oferta.valorCartao;
+        setFalha(
+          `Olá! Quero me inscrever no Treinamento de Natal (${CURSO.titulo}).\n` +
+            `Nome: ${inscricao.nome}\nWhatsApp: ${inscricao.whatsapp}` +
+            (inscricao.cpf ? `\nCPF: ${inscricao.cpf}` : "") +
+            (inscricao.cidade ? `\nCidade: ${inscricao.cidade}` : "") +
+            `\nPagamento: ${inscricao.forma_pagamento === "pix" ? "Pix" : "cartão"}` +
+            (preco ? ` (R$ ${preco})` : ""),
+        );
+        return;
       }
     }
 
@@ -115,14 +134,6 @@ const InscricaoForm = ({ onInscrito }: Props) => {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
-      <input
-        type="text"
-        tabIndex={-1}
-        autoComplete="off"
-        aria-hidden="true"
-        className="absolute -left-[9999px] h-0 w-0 opacity-0"
-        {...register("empresa")}
-      />
       <Campo label="Nome completo" erro={errors.nome?.message} htmlFor="nome">
         <input id="nome" autoComplete="name" placeholder="Como vai sair no certificado" className={inputCls} {...register("nome")} />
       </Campo>
@@ -200,6 +211,7 @@ const InscricaoForm = ({ onInscrito }: Props) => {
         />
       </fieldset>
 
+      {aceitaCartao && (
       <fieldset>
         <legend className="mb-2 text-sm font-semibold text-curso-ink">Como prefere pagar?</legend>
         <Controller
@@ -217,6 +229,25 @@ const InscricaoForm = ({ onInscrito }: Props) => {
           )}
         />
       </fieldset>
+      )}
+
+      {falha && (
+        <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
+          <p className="font-semibold">Não conseguimos registrar sua inscrição agora.</p>
+          <p className="mt-1 text-red-900/80">
+            Confira sua internet e toque em <strong>Ir para o pagamento</strong> de novo. Se continuar, faça sua inscrição pelo WhatsApp:
+          </p>
+          <a
+            href={whatsappLink(falha)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-3 inline-flex items-center gap-2 rounded-lg bg-[#25D366] px-4 py-2.5 font-bold text-white"
+          >
+            <WhatsAppIcon className="h-4 w-4" />
+            Inscrever pelo WhatsApp
+          </a>
+        </div>
+      )}
 
       <button
         type="submit"
