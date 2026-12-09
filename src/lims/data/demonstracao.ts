@@ -336,7 +336,14 @@ function gerarCalibracao(eq: Equipamento, diasNoPassado: number, indice: number)
   }));
 
   const r = calcularCalibracao(pontos);
-  const data = diasAtras(diasNoPassado, inteiro(7, 9));
+  /* A de hoje foi feita há uma ou duas horas, a qualquer hora em que a
+     demonstração for gerada. Feita "às 8h" com validade de 12 h, ela
+     vencia toda noite, e a bancada se recusava a ler numa apresentação
+     depois das 20h. Um sorteio só, como antes: a sequência do gerador
+     não muda para o resto da massa. */
+  const data = diasNoPassado === 0
+    ? new Date(AGORA.getTime() - inteiro(70, 170) * 60_000).toISOString()
+    : diasAtras(diasNoPassado, inteiro(7, 9));
   const validade = new Date(data);
   validade.setHours(validade.getHours() + 12);
 

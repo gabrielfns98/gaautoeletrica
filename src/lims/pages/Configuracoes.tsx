@@ -12,6 +12,7 @@ import { Label } from '@/components/ui/label';
 
 import { PainelRegistro, novoId } from '../components/editor';
 import { useAcoes, useBancada, useIndices } from '../data/store';
+import { BotaoRecomecar } from '../components/Recomecar';
 import { classificarPh } from '../lib/ph';
 import { moeda, numero } from '../lib/format';
 import {
@@ -23,7 +24,7 @@ import type { CriterioAceitacao, GrupoAnalise, Parametro } from '../types';
 type Aba = 'unidade' | 'grupos' | 'parametros' | 'criterios' | 'aparencia' | 'dados';
 
 export default function Configuracoes() {
-  const { estado, unidade, tema, alternarTema, modo, demonstracao, alternarDemonstracao } = useBancada();
+  const { estado, unidade, tema, alternarTema, modo, demonstracao, alternarDemonstracao, salvoEm } = useBancada();
   const [aba, setAba] = useState<Aba>('unidade');
   const [busca, setBusca] = useState('');
   const [phExemplo, setPhExemplo] = useState(5.4);
@@ -241,9 +242,16 @@ export default function Configuracoes() {
                 </p>
                 <p className="text-sm text-muted-foreground">
                   Ligar a demonstração acrescenta cerca de mil amostras, com ensaios,
-                  laudos, equipamentos e histórico. Desligar devolve o sistema ao estado de
-                  recém-instalado — <span className="text-foreground">o que tiver sido
-                  cadastrado por cima também sai</span>.
+                  laudos, equipamentos e histórico. A demonstração e o sistema vazio são
+                  guardados separados: o que se faz em um não aparece no outro.
+                </p>
+                <p className="text-sm text-muted-foreground">
+                  Tudo fica guardado neste navegador — recarregar a página não apaga nada.
+                  Antes de uma apresentação, <span className="text-foreground">recomece a
+                  demonstração</span> para mostrá-la limpa.
+                  {salvoEm && (
+                    <span className="num"> Salvo às {salvoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</span>
+                  )}
                 </p>
                 <div className="flex flex-wrap items-center gap-3">
                   <Button
@@ -252,8 +260,9 @@ export default function Configuracoes() {
                     className="gap-2"
                   >
                     <Database className="h-4 w-4" />
-                    {demonstracao ? 'Limpar e voltar ao sistema vazio' : 'Carregar demonstração'}
+                    {demonstracao ? 'Ir para o sistema vazio' : 'Abrir a demonstração'}
                   </Button>
+                  <BotaoRecomecar />
                   <Pilula tom={demonstracao ? 'alerta' : 'sucesso'} pontinho>
                     {demonstracao ? 'Demonstração carregada' : 'Sistema vazio'}
                   </Pilula>

@@ -9,7 +9,7 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   Activity, Award, Barcode, Beaker, Boxes, Check, ChevronDown, ClipboardList, Eye, FileCheck2,
   FlaskConical, Gauge, Layers, LayoutDashboard, LogOut, Menu, Moon, Receipt, ScrollText,
-  Settings, ShieldCheck, Sun, TableProperties, TestTubes, Upload, Users, Wallet, X,
+  RotateCcw, Settings, ShieldCheck, Sun, TableProperties, TestTubes, Upload, Users, Wallet, X,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -24,6 +24,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { useAcoes, useBancada, useFilaPh } from '../data/store';
 import { nomeCurto } from '../lib/format';
 import { Assistente } from './Assistente';
+import { DialogoRecomecar } from './Recomecar';
 import { COMERCIAL_ADIADO, adiado } from '../escopo';
 import { ROTULO_MODULO } from '../lib/rbac';
 import { MODULOS } from '../types';
@@ -354,6 +355,7 @@ function AvisoVerComo() {
 function Topo({ aoAbrirMenu }: { aoAbrirMenu: () => void }) {
   const { usuario, papel, tema, alternarTema, estado, modo, sair, demonstracao } = useBancada();
   const { trocarUsuario } = useAcoes();
+  const [recomecarAberto, setRecomecarAberto] = useState(false);
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-[hsl(var(--line-soft))] bg-[hsl(var(--background)/0.85)] px-5 backdrop-blur-xl sm:px-8">
@@ -468,8 +470,20 @@ function Topo({ aoAbrirMenu }: { aoAbrirMenu: () => void }) {
                 </DropdownMenuItem>
               );
             })}
+            {modo === 'banco' ? null : (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setRecomecarAberto(true)} className="gap-2.5">
+                  <RotateCcw className="h-4 w-4" />
+                  <span className="text-xs">
+                    {demonstracao ? 'Recomeçar a demonstração' : 'Apagar o que foi lançado'}
+                  </span>
+                </DropdownMenuItem>
+              </>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
+        <DialogoRecomecar aberto={recomecarAberto} aoMudar={setRecomecarAberto} />
       </div>
     </header>
   );

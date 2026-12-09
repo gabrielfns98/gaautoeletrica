@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 
 import * as catalogo from './catalogo';
 import { COM_BANCO, supabase } from './supabase';
+import { apagarEstado, deslocarDatas, gravarEstado, lerEstado, type Gaveta } from './persistencia';
 import {
   apagarEnsaio,
   carregarBancada, gravarAmostra, gravarCadastro, gravarCalibracao, gravarCliente, gravarCurva,
@@ -294,6 +295,7 @@ type Acao =
   | { tipo: 'auditar'; registro: RegistroAuditoria }
   | { tipo: 'carregar'; carga: CargaBancada }
   | { tipo: 'carregar-demonstracao'; dados: Demonstracao }
+  | { tipo: 'carregar-salvo'; estado: EstadoBancada }
   | { tipo: 'restaurar' };
 
 const substituir = <T extends { id: UUID }>(lista: T[], item: T): T[] => {
@@ -486,6 +488,12 @@ function redutor(estado: EstadoBancada, acao: Acao): EstadoBancada {
     case 'carregar-demonstracao':
       return { ...estado, ...acao.dados, unidadeAtivaId: acao.dados.unidades?.[0]?.id ?? estado.unidadeAtivaId };
 
+    /* O que estava guardado neste navegador. Por baixo vai o estado
+       vazio: uma coleção que surgiu depois de guardado chega vazia em
+       vez de indefinida. */
+    case 'carregar-salvo':
+      return { ...estadoVazio(), ...acao.estado };
+
     case 'restaurar':
       return estadoVazio();
 
@@ -527,6 +535,13 @@ interface ContextoBancada {
   verComo: (papelId: string | null) => void;
   /** Liga a massa de demonstração, ou devolve o sistema ao estado de recém-instalado. */
   alternarDemonstracao: (ligada: boolean) => void;
+  /**
+   * Descarta o que foi feito neste navegador e começa de novo: a
+   * demonstração recém-gerada, ou o sistema recém-instalado.
+   */
+  recomecar: () => Promise<void>;
+  /** Quando o estado foi guardado pela última vez neste navegador. */
+  salvoEm: Date | null;
 }
 
 const Contexto = createContext<ContextoBancada | null>(null);
@@ -601,26 +616,106 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
      Uma instalação com banco nunca entra aqui: ali os dados são do
      laboratório. */
   const [demonstracao, setDemonstracao] = useState(() => !COM_BANCO && demonstracaoPedida());
+  const gaveta: Gaveta = demonstracao ? 'demonstracao' : 'zerado';
+
+  /* Sem banco, o estado mora no navegador (persistencia.ts): recarregar
+     a página não apaga o que foi feito. Cada modo tem a sua gaveta, e
+     a gaveta aberta é a única que recebe o que se grava. Enquanto ela
+     abre, nada é desenhado — melhor um instante de "abrindo" que o
+     sistema vazio piscando antes dos dados. */
+  const [aberta, setAberta] = useState<Gaveta | null>(null);
+  const [salvoEm, setSalvoEm] = useState<Date | null>(null);
+  const primeiraAbertura = useRef(true);
+  const pendente = useRef<number | null>(null);
+  const aGravar = useRef<{ gaveta: Gaveta; estado: EstadoBancada } | null>(null);
+
+  const gravarAgora = useCallback(() => {
+    if (pendente.current !== null) { window.clearTimeout(pendente.current); pendente.current = null; }
+    const a = aGravar.current;
+    aGravar.current = null;
+    if (!a) return;
+    void gravarEstado(a.gaveta, a.estado).then((ok) => { if (ok) setSalvoEm(new Date()); });
+  }, []);
+
+  const descartarPendente = useCallback(() => {
+    if (pendente.current !== null) { window.clearTimeout(pendente.current); pendente.current = null; }
+    aGravar.current = null;
+  }, []);
+
+  /** Estado de partida da gaveta: a massa recém-gerada ou o vazio. */
+  const partir = useCallback(async (g: Gaveta, limpar: boolean) => {
+    if (limpar) despachar({ tipo: 'restaurar' });
+    if (g === 'demonstracao') despachar({ tipo: 'carregar-demonstracao', dados: await carregarMassa() });
+  }, []);
 
   useEffect(() => {
-    if (COM_BANCO || !demonstracao) return;
+    if (COM_BANCO) return;
     let cancelado = false;
-    void carregarMassa().then((dados) => {
-      if (!cancelado) despachar({ tipo: 'carregar-demonstracao', dados });
-    });
+    setAberta(null);
+    void (async () => {
+      const guardado = await lerEstado<EstadoBancada>(gaveta);
+      if (cancelado) return;
+      if (guardado) {
+        /* A demonstração anda com o relógio: guardada ontem, abre hoje
+           com as mesmas distâncias de tempo. Dado de laboratório de
+           verdade nunca tem a data mexida. */
+        const passou = Date.now() - guardado.salvoEm.getTime();
+        const estadoGuardado = gaveta === 'demonstracao' && passou > 10 * 60_000
+          ? deslocarDatas(guardado.estado, passou)
+          : guardado.estado;
+        despachar({ tipo: 'carregar-salvo', estado: estadoGuardado });
+        setSalvoEm(guardado.salvoEm);
+      } else {
+        // Na primeira abertura o estado já é o vazio de partida, com o
+        // usuário que este navegador lembrava; não há o que limpar.
+        await partir(gaveta, !primeiraAbertura.current);
+        if (cancelado) return;
+        setSalvoEm(null);
+      }
+      primeiraAbertura.current = false;
+      setAberta(gaveta);
+    })();
     return () => { cancelado = true; };
-  }, [demonstracao]);
+  }, [gaveta, partir]);
+
+  /* Grava um instante depois da última mudança: digitar numa grade não
+     grava a cada tecla. E só com a gaveta aberta — antes disso o estado
+     é o de partida, e gravá-lo apagaria o que estava guardado. */
+  useEffect(() => {
+    if (COM_BANCO || aberta !== gaveta) return;
+    aGravar.current = { gaveta, estado };
+    if (pendente.current !== null) window.clearTimeout(pendente.current);
+    pendente.current = window.setTimeout(gravarAgora, 700);
+  }, [estado, aberta, gaveta, gravarAgora]);
+
+  // Fechar a aba ou trocar de janela não perde o último segundo.
+  useEffect(() => {
+    if (COM_BANCO) return;
+    const aoEsconder = () => { if (document.visibilityState === 'hidden') gravarAgora(); };
+    document.addEventListener('visibilitychange', aoEsconder);
+    window.addEventListener('pagehide', gravarAgora);
+    return () => {
+      document.removeEventListener('visibilitychange', aoEsconder);
+      window.removeEventListener('pagehide', gravarAgora);
+    };
+  }, [gravarAgora]);
 
   const alternarDemonstracao = useCallback((ligada: boolean) => {
+    // O que foi feito na gaveta atual fica guardado nela antes da troca.
+    gravarAgora();
     lembrarDemonstracao(ligada);
-    if (ligada) { setDemonstracao(true); return; }
-    /* Desligar devolve o sistema ao estado de recém-instalado. Não
-       dá para "tirar" a massa de um estado que já foi mexido: o que
-       o laboratório gravou por cima dela some junto, e é isso que
-       limpar significa. */
-    setDemonstracao(false);
-    despachar({ tipo: 'restaurar' });
-  }, []);
+    setDemonstracao(ligada);
+  }, [gravarAgora]);
+
+  const recomecar = useCallback(async () => {
+    if (COM_BANCO) return;
+    descartarPendente();
+    setAberta(null);
+    await apagarEstado(gaveta);
+    await partir(gaveta, true);
+    setSalvoEm(null);
+    setAberta(gaveta);
+  }, [gaveta, partir, descartarPendente]);
 
   const [tema, setTema] = useState<Tema>(() =>
     (lerPreferencia(CHAVE_TEMA) as Tema) ?? 'dark');
@@ -700,10 +795,11 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
     () => ({
       estado, despachar, usuario, papel, unidade, tema, alternarTema, pode, podeVerModulo,
       auditar, sair, recarregar, modo: COM_BANCO ? 'banco' : 'demonstracao',
-      demonstracao, alternarDemonstracao, papelReal, podeVerComo, verComo,
+      demonstracao, alternarDemonstracao, papelReal, podeVerComo, verComo, recomecar, salvoEm,
     }),
     [estado, usuario, papel, unidade, tema, alternarTema, pode, podeVerModulo, auditar,
-      sair, recarregar, demonstracao, alternarDemonstracao, papelReal, podeVerComo, verComo],
+      sair, recarregar, demonstracao, alternarDemonstracao, papelReal, podeVerComo, verComo,
+      recomecar, salvoEm],
   );
 
   if (COM_BANCO) {
@@ -713,6 +809,8 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
     if (fase === 'erro') {
       return <FalhaCarga erro={erroCarga} aoTentar={() => void recarregar()} aoSair={() => void sair()} />;
     }
+  } else if (aberta !== gaveta) {
+    return <Carregando mensagem={demonstracao ? 'Abrindo a demonstração…' : 'Abrindo o sistema…'} />;
   }
 
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
