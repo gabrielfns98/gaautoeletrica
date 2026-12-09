@@ -38,7 +38,7 @@ function Timbre({ unidade, modelo }: { unidade: Unidade; modelo: ModeloLaudo }) 
           />
         )}
         <div className="min-w-0">
-          <p className="font-display text-base leading-tight text-foreground">{unidade.nome}</p>
+          <p className="font-marca text-base leading-tight text-foreground">{unidade.nome}</p>
           <p className="num text-[0.66rem] text-muted-foreground">
             CNPJ {unidade.cnpj} · {unidade.municipio}/{unidade.uf}
           </p>
@@ -136,7 +136,7 @@ export function FolhaRecomendacao({
         >
           <header>
             <Timbre unidade={unidade} modelo={modelo} />
-            <h2 className="mt-4 font-display text-lg leading-tight text-foreground">
+            <h2 className="mt-4 font-marca text-lg leading-tight text-foreground">
               Recomendação de calagem e adubação
             </h2>
             <p className="num text-[0.66rem] text-muted-foreground">

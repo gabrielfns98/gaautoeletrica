@@ -236,12 +236,12 @@ export default function Calibracao() {
                   <CartesianGrid stroke="hsl(var(--line-soft))" strokeDasharray="2 4" />
                   <XAxis
                     type="number" dataKey="ph" domain={[3, 11]} name="pH"
-                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={{ stroke: 'hsl(var(--line-soft))' }}
                   />
                   <YAxis
                     type="number" dataKey="mV" name="mV"
-                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={false} width={52}
                   />
                   <ZAxis range={[90, 90]} />
@@ -251,7 +251,7 @@ export default function Calibracao() {
                     cursor={{ strokeDasharray: '3 3' }}
                     contentStyle={{
                       background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))',
-                      borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-mono)',
+                      borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-ui)',
                     }}
                     formatter={(v: number, n: string) => [n === 'mV' ? `${v} mV` : v, n]}
                   />
@@ -280,18 +280,18 @@ export default function Calibracao() {
                   <ReferenceLine y={criterio.slopeMin} stroke="hsl(var(--destructive))" strokeDasharray="4 4" />
                   <XAxis
                     dataKey="data"
-                    tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={{ stroke: 'hsl(var(--line-soft))' }} interval="preserveStartEnd"
                   />
                   <YAxis
                     domain={[90, 106]} unit="%"
-                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={false} width={46}
                   />
                   <Tooltip
                     contentStyle={{
                       background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))',
-                      borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-mono)',
+                      borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-ui)',
                     }}
                     formatter={(v: number) => [`${v}%`, 'slope']}
                   />

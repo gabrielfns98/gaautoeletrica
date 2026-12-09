@@ -1,72 +1,98 @@
 /* ============================================================
    BANCADA — Sistema de Gestão Laboratorial
-   Design system: "painel de instrumento"
-   Graphite instrument panel (dark) / paper lab notebook (light)
-   The pH scale itself is the data colour language.
+   Design system, versão 2: claro por padrão, na paleta da DSM.
+
+   A primeira versão era um "painel de instrumento": grafite, papel
+   quadriculado, títulos em serifa e rótulos em monoespaçada caixa-
+   alta. Bonita, mas lida como coisa de outra época — e quem foi
+   apresentar o sistema achou a paleta pouco intuitiva.
+
+   Agora: fundo claro e limpo, cartões brancos, azul-marinho para o
+   texto e verde-água para a ação — as cores do material comercial
+   da DSM. Inter na interface, Lexend nos títulos (a mesma do material
+   da DSM), números tabulares na própria Inter. A serifa fica só na
+   marca "Bancada". O escuro continua, repaginado no mesmo espírito.
+
+   As variáveis valem em `.bancada`, que o sistema põe também no
+   <html>: diálogos, menus e avisos são desenhados fora da casca, e
+   sem isso herdavam o tema do site principal — anel amarelo, diálogo
+   claro no tema escuro.
    ============================================================ */
 
-.bancada {
-  /* --- shadcn token overrides, scoped to the LIMS shell --- */
-  --background: 222 28% 6%;
-  --foreground: 210 22% 95%;
+/* `html.bancada` pesa mais que o `:root` do site principal, que vem
+   depois no CSS: sem isso, no <html> as cores do site venciam e o
+   item destacado de menus e seletores saía amarelo. */
+.bancada,
+html.bancada {
+  /* --- shadcn token overrides --- */
+  --background: 204 33% 97%;
+  --foreground: 205 57% 14%;
 
-  --card: 222 24% 9%;
-  --card-foreground: 210 22% 95%;
+  --card: 0 0% 100%;
+  --card-foreground: 205 57% 14%;
 
-  --popover: 222 26% 8%;
-  --popover-foreground: 210 22% 95%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 205 57% 14%;
 
-  --primary: 172 66% 46%;
-  --primary-foreground: 195 60% 6%;
-  --primary-light: 172 60% 58%;
-  --primary-dark: 174 70% 32%;
+  /* Verde-água da DSM, escurecido até o branco passar no contraste AA. */
+  --primary: 174 78% 28%;
+  --primary-foreground: 0 0% 100%;
+  --primary-light: 174 72% 39%;
+  --primary-dark: 176 80% 21%;
 
-  --secondary: 222 18% 14%;
-  --secondary-foreground: 210 20% 92%;
+  --secondary: 204 26% 94%;
+  --secondary-foreground: 205 57% 14%;
 
-  --muted: 222 18% 13%;
-  --muted-foreground: 215 14% 60%;
+  --muted: 204 26% 95%;
+  --muted-foreground: 205 14% 42%;
 
-  --accent: 222 18% 15%;
-  --accent-foreground: 210 20% 94%;
+  --accent: 186 32% 95%;
+  --accent-foreground: 205 57% 14%;
 
-  --destructive: 356 76% 56%;
+  --destructive: 356 72% 48%;
   --destructive-foreground: 0 0% 100%;
 
-  --success: 152 58% 44%;
-  --success-foreground: 150 60% 6%;
+  --success: 158 64% 30%;
+  --success-foreground: 0 0% 100%;
 
-  --warning: 38 92% 55%;
-  --warning-foreground: 30 60% 8%;
+  --warning: 32 90% 40%;
+  --warning-foreground: 0 0% 100%;
 
-  --border: 220 14% 17%;
-  --input: 220 16% 15%;
-  --ring: 172 66% 46%;
+  --border: 204 20% 89%;
+  --input: 204 20% 86%;
+  --ring: 174 72% 36%;
 
-  --radius: 10px;
-  --radius-sm: 6px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --radius-lg: 16px;
+  --radius-xl: 22px;
 
-  /* --- bancada-specific surfaces --- */
-  --surface-sunken: 222 30% 4%;
-  --surface-raised: 222 20% 12%;
-  --line-soft: 220 14% 14%;
-  --line-strong: 220 12% 24%;
-  --grid-line: 220 30% 100% / 0.028;
-  --glow: 172 66% 46%;
+  /* --- superfícies da Bancada --- */
+  --surface-sunken: 204 33% 97.5%;
+  --surface-raised: 204 30% 95.5%;
+  /* `--line` aparecia em telas sem nunca ter sido definida: a borda
+     caía na cor do texto. Agora é a mesma da borda comum. */
+  --line: var(--border);
+  --line-soft: 204 22% 92%;
+  --line-strong: 204 16% 80%;
+  --grid-line: 205 57% 14% / 0.05;
+  --glow: 174 72% 39%;
+  /* azul-marinho da DSM, para quando o verde-água não é o assunto */
+  --marinho: 205 57% 14%;
+  --chart-marinho: 205 52% 24%;
 
-  --gradient-primary: linear-gradient(135deg, hsl(172 66% 46%), hsl(186 70% 42%));
-  --gradient-card: linear-gradient(168deg, hsl(222 22% 11%), hsl(222 26% 8%));
-  --gradient-glass: linear-gradient(145deg, hsl(220 20% 20% / 0.5), hsl(222 26% 10% / 0.3));
+  --gradient-primary: linear-gradient(135deg, hsl(174 72% 36%), hsl(190 70% 36%));
+  --gradient-card: linear-gradient(hsl(0 0% 100%), hsl(0 0% 100%));
+  --gradient-glass: linear-gradient(145deg, hsl(0 0% 100% / 0.85), hsl(204 33% 98% / 0.7));
 
-  --shadow-sm: 0 1px 2px hsl(222 40% 2% / 0.5);
-  --shadow: 0 6px 20px -6px hsl(222 40% 2% / 0.7);
-  --shadow-lg: 0 24px 48px -16px hsl(222 50% 1% / 0.8);
+  --shadow-sm: 0 1px 2px hsl(205 50% 15% / 0.05), 0 1px 3px hsl(205 50% 15% / 0.04);
+  --shadow: 0 6px 16px -6px hsl(205 50% 15% / 0.12), 0 2px 4px -2px hsl(205 50% 15% / 0.05);
+  --shadow-lg: 0 24px 48px -16px hsl(205 50% 15% / 0.22);
 
-  --font-display: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-  --font-ui: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Lexend", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-ui: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-marca: "Instrument Serif", "Iowan Old Style", Georgia, serif;
 
   /* --- pH spectrum (universal indicator), 0 → 14 --- */
   --ph-0:  350 84% 54%;
@@ -86,98 +112,115 @@
   --ph-14: 282 56% 58%;
 
   font-family: var(--font-ui);
-  color-scheme: dark;
-}
-
-/* ---------- Light mode: lab notebook paper ---------- */
-.bancada[data-theme="light"] {
-  --background: 40 24% 96%;
-  --foreground: 220 28% 12%;
-
-  --card: 40 40% 99%;
-  --card-foreground: 220 28% 12%;
-
-  --popover: 40 40% 99%;
-  --popover-foreground: 220 28% 12%;
-
-  --primary: 174 70% 30%;
-  --primary-foreground: 40 40% 99%;
-  --primary-light: 172 56% 44%;
-  --primary-dark: 176 78% 22%;
-
-  --secondary: 40 18% 91%;
-  --secondary-foreground: 220 28% 14%;
-
-  --muted: 40 16% 92%;
-  --muted-foreground: 220 12% 42%;
-
-  --accent: 40 20% 90%;
-  --accent-foreground: 220 28% 14%;
-
-  --destructive: 356 68% 48%;
-  --destructive-foreground: 0 0% 100%;
-
-  --success: 152 56% 32%;
-  --success-foreground: 0 0% 100%;
-
-  --warning: 32 86% 42%;
-  --warning-foreground: 0 0% 100%;
-
-  --border: 38 16% 85%;
-  --input: 40 18% 93%;
-  --ring: 174 70% 30%;
-
-  --surface-sunken: 40 20% 93%;
-  --surface-raised: 0 0% 100%;
-  --line-soft: 38 16% 88%;
-  --line-strong: 38 14% 76%;
-  --grid-line: 220 40% 20% / 0.05;
-
-  --gradient-card: linear-gradient(168deg, hsl(40 40% 100%), hsl(40 26% 97%));
-  --gradient-glass: linear-gradient(145deg, hsl(0 0% 100% / 0.8), hsl(40 30% 98% / 0.6));
-
-  --shadow-sm: 0 1px 2px hsl(220 20% 20% / 0.06);
-  --shadow: 0 6px 20px -8px hsl(220 20% 20% / 0.16);
-  --shadow-lg: 0 24px 48px -18px hsl(220 20% 20% / 0.22);
-
   color-scheme: light;
 }
 
-/* ============================================================
-   Typography
-   ============================================================ */
-.bancada { font-feature-settings: "cv05" 1, "ss01" 1; }
+/* ---------- Escuro: azul-marinho profundo, não grafite ---------- */
+.bancada[data-theme="dark"] {
+  --background: 206 38% 7%;
+  --foreground: 200 25% 94%;
 
-.font-display { font-family: var(--font-display); font-weight: 400; letter-spacing: -0.01em; }
-.font-mono-lab { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  --card: 206 32% 10%;
+  --card-foreground: 200 25% 94%;
 
-.bancada .num {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  --popover: 206 32% 11%;
+  --popover-foreground: 200 25% 94%;
+
+  --primary: 174 66% 45%;
+  --primary-foreground: 206 60% 8%;
+  --primary-light: 174 60% 56%;
+  --primary-dark: 174 70% 32%;
+
+  --secondary: 206 26% 15%;
+  --secondary-foreground: 200 25% 92%;
+
+  --muted: 206 26% 14%;
+  --muted-foreground: 205 15% 66%;
+
+  --accent: 206 26% 16%;
+  --accent-foreground: 200 25% 94%;
+
+  --destructive: 356 76% 58%;
+  --destructive-foreground: 0 0% 100%;
+
+  --success: 152 58% 46%;
+  --success-foreground: 150 60% 6%;
+
+  --warning: 38 92% 56%;
+  --warning-foreground: 30 60% 8%;
+
+  --border: 206 22% 18%;
+  --input: 206 22% 17%;
+  --ring: 174 66% 45%;
+
+  --surface-sunken: 206 36% 8%;
+  --surface-raised: 206 28% 14%;
+  --line-soft: 206 22% 15%;
+  --line-strong: 206 18% 26%;
+  --grid-line: 200 30% 100% / 0.03;
+  --glow: 174 66% 45%;
+  --chart-marinho: 205 40% 70%;
+
+  --gradient-card: linear-gradient(hsl(206 32% 10%), hsl(206 32% 10%));
+  --gradient-glass: linear-gradient(145deg, hsl(206 26% 18% / 0.5), hsl(206 32% 10% / 0.3));
+
+  --shadow-sm: 0 1px 2px hsl(206 50% 2% / 0.5);
+  --shadow: 0 8px 20px -8px hsl(206 50% 2% / 0.7);
+  --shadow-lg: 0 24px 48px -16px hsl(206 50% 1% / 0.8);
+
+  color-scheme: dark;
 }
 
+/* ============================================================
+   Tipografia
+   ============================================================ */
+.bancada {
+  font-feature-settings: "cv11" 1;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.font-display { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; }
+.font-marca { font-family: var(--font-marca); font-weight: 400; letter-spacing: -0.01em; }
+.font-mono-lab { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+/* Números alinhados em coluna, na fonte da interface: a monoespaçada
+   em todo número deixava a tela com cara de terminal. */
+.bancada .num {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
+}
+
+/* Rótulo pequeno, em frase normal: caixa-alta espaçada em toda parte
+   gritava mais do que informava. */
 .label-micro {
-  font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  line-height: 1;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
   color: hsl(var(--muted-foreground));
 }
 
+/* Título de grupo do menu lateral: aí, sim, a caixa-alta ajuda a separar. */
+.rotulo-grupo {
+  font-family: var(--font-ui);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground) / 0.8);
+}
+
 /* ============================================================
-   Surfaces & texture
+   Superfícies
    ============================================================ */
 
-/* Graph-paper grid — the bench surface */
-.bench-grid {
-  background-image:
-    linear-gradient(hsl(var(--grid-line)) 1px, transparent 1px),
-    linear-gradient(90deg, hsl(var(--grid-line)) 1px, transparent 1px);
-  background-size: 28px 28px;
-  background-position: -1px -1px;
-}
+/* O papel quadriculado da página saiu: fundo limpo. Fica a versão
+   fina, que é o mostrador do instrumento na bancada de pH. */
+.bench-grid { background-image: none; }
 
 .bench-grid-fine {
   background-image:
@@ -187,7 +230,7 @@
 }
 
 .panel {
-  background: var(--gradient-card);
+  background: hsl(var(--card));
   border: 1px solid hsl(var(--border));
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sm);
@@ -197,11 +240,34 @@
   background: hsl(var(--surface-sunken));
   border: 1px solid hsl(var(--line-soft));
   border-radius: var(--radius);
-  box-shadow: inset 0 1px 3px hsl(222 40% 2% / 0.4);
 }
 
-.bancada[data-theme="light"] .panel-sunken {
-  box-shadow: inset 0 1px 3px hsl(220 20% 20% / 0.07);
+.bancada[data-theme="dark"] .panel-sunken {
+  box-shadow: inset 0 1px 3px hsl(206 50% 2% / 0.35);
+}
+
+/* Aviso de atenção no topo de uma tela: âmbar limpo no claro. */
+.faixa-alerta {
+  background: hsl(40 100% 96.5%);
+  border-color: hsl(38 80% 82%);
+}
+.bancada[data-theme="dark"] .faixa-alerta {
+  background: hsl(var(--warning) / 0.08);
+  border-color: hsl(var(--warning) / 0.3);
+}
+
+/* Ícone em ladrilho colorido, como no material da DSM. */
+.ladrilho {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius);
+  background: hsl(var(--primary-light) / 0.12);
+  color: hsl(var(--primary));
+}
+.bancada[data-theme="dark"] .ladrilho {
+  background: hsl(var(--primary) / 0.14);
+  color: hsl(var(--primary-light));
 }
 
 /* Hairline rule used between dense rows */
@@ -225,7 +291,8 @@
   color: hsl(var(--ph-hue));
 }
 
-.bancada[data-theme="light"] .ph-chip {
+/* No claro, a cor do pH escurece para ser lida sobre branco. */
+.bancada:not([data-theme="dark"]) .ph-chip {
   background: hsl(var(--ph-hue) / 0.12);
   color: hsl(var(--ph-hue) / 0.95);
   filter: saturate(1.1) brightness(0.82);
@@ -333,10 +400,13 @@
 
 /* Focus ring consistent across the shell */
 .bancada :focus-visible {
-  outline: 2px solid hsl(var(--ring));
+  outline: 2px solid hsl(var(--ring) / 0.7);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
+
+/* Seleção de texto na cor da marca. */
+.bancada ::selection { background: hsl(var(--primary-light) / 0.25); }
 
 /* ============================================================
    Impressão de etiquetas

@@ -558,7 +558,11 @@ interface ContextoBancada {
 
 const Contexto = createContext<ContextoBancada | null>(null);
 
-const CHAVE_TEMA = 'bancada:tema';
+/* v2: o tema claro passou a ser o padrão. A chave antiga guardava
+   "dark" para todo mundo que já tinha aberto o sistema — era gravada
+   na primeira visita, sem ninguém escolher —, e com ela ninguém veria
+   o padrão novo. Só a escolha feita no botão fica guardada agora. */
+const CHAVE_TEMA = 'bancada:tema:v2';
 const CHAVE_USUARIO = 'bancada:usuario';
 
 function lerPreferencia(chave: string): string | null {
@@ -730,9 +734,21 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
   }, [gaveta, partir, descartarPendente]);
 
   const [tema, setTema] = useState<Tema>(() =>
-    (lerPreferencia(CHAVE_TEMA) as Tema) ?? 'dark');
+    (lerPreferencia(CHAVE_TEMA) === 'dark' ? 'dark' : 'light'));
 
-  useEffect(() => { gravarPreferencia(CHAVE_TEMA, tema); }, [tema]);
+  /* O tema vale também no <html>: diálogo, menu, seletor e aviso são
+     desenhados fora da casca (portais), e sem as variáveis da Bancada
+     herdavam as do site principal. */
+  useEffect(() => {
+    const raiz = document.documentElement;
+    raiz.classList.add('bancada');
+    raiz.dataset.theme = tema;
+    raiz.classList.toggle('dark', tema === 'dark');
+    return () => {
+      raiz.classList.remove('bancada', 'dark');
+      delete raiz.dataset.theme;
+    };
+  }, [tema]);
   useEffect(() => {
     if (!COM_BANCO) gravarPreferencia(CHAVE_USUARIO, estado.usuarioAtualId);
   }, [estado.usuarioAtualId]);
@@ -800,7 +816,11 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
   );
 
   const alternarTema = useCallback(() => {
-    setTema((t) => (t === 'dark' ? 'light' : 'dark'));
+    setTema((t) => {
+      const novo = t === 'dark' ? 'light' : 'dark';
+      gravarPreferencia(CHAVE_TEMA, novo);
+      return novo;
+    });
   }, []);
 
   const valor = useMemo<ContextoBancada>(

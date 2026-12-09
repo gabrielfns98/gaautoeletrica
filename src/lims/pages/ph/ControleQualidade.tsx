@@ -177,19 +177,19 @@ export default function ControleQualidade() {
                 <ReferenceLine y={limites.alvo} stroke="hsl(var(--primary))" strokeWidth={1.5} />
                 <XAxis
                   dataKey="data"
-                  tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                  tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                   tickLine={false} axisLine={{ stroke: 'hsl(var(--line-soft))' }} interval="preserveStartEnd"
                 />
                 <YAxis
                   domain={[limites.alvo - 3.8 * limites.s1, limites.alvo + 3.8 * limites.s1]}
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                   tickLine={false} axisLine={false} width={54}
                   tickFormatter={(v: number) => v.toFixed(2)}
                 />
                 <Tooltip
                   contentStyle={{
                     background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))',
-                    borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-mono)',
+                    borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-ui)',
                   }}
                   formatter={(v: number, _n, p) => [`${v}  (z = ${p.payload.z})`, 'medido']}
                 />

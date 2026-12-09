@@ -26,12 +26,14 @@ export function CabecalhoPagina({
     <header className="animate-rise mb-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          {eyebrow && <p className="label-micro mb-2">{eyebrow}</p>}
-          <h1 className="font-display text-[2.1rem] leading-[1.05] tracking-tight text-foreground sm:text-[2.6rem]">
+          {eyebrow && (
+            <p className="mb-1.5 text-[0.8rem] font-semibold text-[hsl(var(--primary))]">{eyebrow}</p>
+          )}
+          <h1 className="font-display text-[1.75rem] leading-tight text-foreground sm:text-[2rem]">
             {titulo}
           </h1>
           {descricao && (
-            <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">{descricao}</p>
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted-foreground">{descricao}</p>
           )}
         </div>
         {acoes && <div className="flex shrink-0 flex-wrap items-center gap-2">{acoes}</div>}
@@ -58,20 +60,21 @@ export function Indicador({
   return (
     <div
       className={cn(
-        'panel relative overflow-hidden p-5 transition-colors duration-200',
-        destaque && 'border-primary/35',
+        'panel relative overflow-hidden p-5 transition-shadow duration-200 hover:shadow-[var(--shadow)]',
+        destaque && 'border-[hsl(var(--primary-light)/0.45)] bg-[linear-gradient(180deg,hsl(var(--primary-light)/0.06),transparent_60%)]',
         className,
       )}
     >
-      {destaque && (
-        <span className="faixa-marca absolute inset-x-0 top-0 h-px opacity-70" aria-hidden />
-      )}
       <div className="flex items-start justify-between gap-3">
-        <p className="label-micro">{rotulo}</p>
-        {Icone && <Icone className="h-4 w-4 shrink-0 text-muted-foreground" />}
+        <p className="text-[0.8125rem] font-medium leading-snug text-muted-foreground">{rotulo}</p>
+        {Icone && (
+          <span className="ladrilho h-9 w-9 shrink-0">
+            <Icone className="h-[1.05rem] w-[1.05rem]" />
+          </span>
+        )}
       </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <span className="num text-[1.85rem] font-semibold leading-none text-foreground">{valor}</span>
+      <div className="mt-2 flex items-baseline gap-1.5">
+        <span className="num font-display text-[1.9rem] font-semibold leading-none tracking-tight text-foreground">{valor}</span>
         {sufixo && <span className="num text-sm text-muted-foreground">{sufixo}</span>}
       </div>
       <div className="mt-2.5 flex items-center gap-2">
@@ -99,12 +102,12 @@ export function Indicador({
 export type TomStatus = 'neutro' | 'info' | 'sucesso' | 'alerta' | 'erro' | 'primario';
 
 const TONS: Record<TomStatus, string> = {
-  neutro: 'bg-muted text-muted-foreground border-border',
-  info: 'bg-[hsl(var(--ph-11)/0.14)] text-[hsl(var(--ph-11))] border-[hsl(var(--ph-11)/0.3)]',
-  sucesso: 'bg-[hsl(var(--success)/0.14)] text-[hsl(var(--success))] border-[hsl(var(--success)/0.3)]',
-  alerta: 'bg-[hsl(var(--warning)/0.16)] text-[hsl(var(--warning))] border-[hsl(var(--warning)/0.32)]',
-  erro: 'bg-destructive/14 text-destructive border-destructive/30',
-  primario: 'bg-primary/14 text-primary border-primary/30',
+  neutro: 'bg-[hsl(var(--secondary))] text-[hsl(var(--foreground)/0.7)] border-transparent',
+  info: 'bg-[hsl(var(--ph-11)/0.12)] text-[hsl(214_70%_42%)] border-transparent',
+  sucesso: 'bg-[hsl(var(--success)/0.12)] text-[hsl(var(--success))] border-transparent',
+  alerta: 'bg-[hsl(var(--warning)/0.12)] text-[hsl(var(--warning))] border-transparent',
+  erro: 'bg-destructive/10 text-destructive border-transparent',
+  primario: 'bg-[hsl(var(--primary-light)/0.12)] text-[hsl(var(--primary))] border-transparent',
 };
 
 export function Pilula({
@@ -118,7 +121,7 @@ export function Pilula({
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-medium',
         TONS[tom],
         className,
       )}
@@ -146,8 +149,8 @@ export function Secao({
       {(titulo || acoes) && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[hsl(var(--line-soft))] px-5 py-4">
           <div className="min-w-0">
-            {titulo && <h2 className="text-sm font-semibold tracking-tight text-foreground">{titulo}</h2>}
-            {descricao && <p className="mt-0.5 text-xs text-muted-foreground">{descricao}</p>}
+            {titulo && <h2 className="text-[0.95rem] font-semibold tracking-tight text-foreground">{titulo}</h2>}
+            {descricao && <p className="mt-0.5 text-[0.8rem] text-muted-foreground">{descricao}</p>}
           </div>
           {acoes && <div className="flex items-center gap-2">{acoes}</div>}
         </div>
@@ -170,8 +173,8 @@ export function Vazio({
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
       {Icone && (
-        <div className="panel-sunken mb-4 flex h-12 w-12 items-center justify-center">
-          <Icone className="h-5 w-5 text-muted-foreground" />
+        <div className="ladrilho mb-4 h-12 w-12 rounded-[14px]">
+          <Icone className="h-5 w-5" />
         </div>
       )}
       <p className="text-sm font-medium text-foreground">{titulo}</p>
@@ -237,7 +240,7 @@ export function BarraFiltros({
           value={busca}
           onChange={(e) => aoBuscar(e.target.value)}
           placeholder={placeholder}
-          className="h-9 border-border bg-[hsl(var(--surface-sunken))] pl-9 text-sm"
+          className="h-10 rounded-[10px] border-[hsl(var(--input))] bg-[hsl(var(--card))] pl-9 text-sm shadow-[var(--shadow-sm)]"
         />
       </div>
       {children}
@@ -335,13 +338,13 @@ export function Tabela<T>({
       <div ref={caixa} className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">
         <thead>
-          <tr className="border-b border-[hsl(var(--line-soft))]">
+          <tr className="border-b border-[hsl(var(--line-soft))] bg-[hsl(var(--surface-sunken))]">
             {colunas.map((c) => (
               <th
                 key={c.chave}
                 style={c.largura ? { width: c.largura } : undefined}
                 className={cn(
-                  'label-micro whitespace-nowrap px-4 py-2.5 font-medium',
+                  'whitespace-nowrap px-4 py-2.5 text-xs font-semibold text-muted-foreground',
                   alinhar(c.alinhamento),
                   c.secundaria && 'hidden lg:table-cell',
                 )}

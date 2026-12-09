@@ -229,14 +229,14 @@ export default function Curvas() {
                   <CartesianGrid stroke="hsl(var(--line-soft))" strokeDasharray="2 4" />
                   <XAxis
                     type="number" dataKey="concentracao" domain={[0, 'dataMax']}
-                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={{ stroke: 'hsl(var(--line-soft))' }}
                     label={{ value: `concentração${parametro?.unidade ? ` (${parametro.unidade})` : ''}`,
                              position: 'insideBottom', offset: -2, fontSize: 10,
                              fill: 'hsl(var(--muted-foreground))' }}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={false} width={58}
                     label={{ value: 'sinal', angle: -90, position: 'insideLeft', offset: 16,
                              fontSize: 10, fill: 'hsl(var(--muted-foreground))' }}
@@ -245,7 +245,7 @@ export default function Curvas() {
                   <Tooltip
                     contentStyle={{
                       background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))',
-                      borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-mono)',
+                      borderRadius: 'var(--radius-sm)', fontSize: 12, fontFamily: 'var(--font-ui)',
                     }}
                     labelFormatter={(v) => `concentração ${numero(Number(v), 2)}`}
                   />

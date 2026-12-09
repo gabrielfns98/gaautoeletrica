@@ -25,13 +25,18 @@ import { ChipPh } from '../components/ph-visual';
 import type { Amostra } from '../types';
 import { rota } from '../base';
 
+/* Duas séries que precisam se distinguir de relance: o que chega em
+   azul-marinho, o que sai em verde-água — as duas cores da DSM. */
+const COR_RECEBIDAS = 'hsl(var(--chart-marinho))';
+const COR_LIBERADAS = 'hsl(var(--primary-light))';
+
 const CORES_STATUS: Record<string, string> = {
-  recebida: 'hsl(var(--primary))',
-  preparo: 'hsl(var(--primary) / 0.6)',
-  'em-analise': 'hsl(var(--primary))',
+  recebida: 'hsl(var(--chart-marinho))',
+  preparo: 'hsl(var(--chart-marinho) / 0.45)',
+  'em-analise': 'hsl(var(--primary-light))',
   'aguardando-revisao': 'hsl(var(--warning))',
   liberada: 'hsl(var(--success))',
-  cancelada: 'hsl(var(--muted-foreground))',
+  cancelada: 'hsl(var(--muted-foreground) / 0.6)',
 };
 
 const ROTULO_STATUS: Record<string, string> = {
@@ -279,7 +284,7 @@ export default function Painel() {
       </div>
 
       {kpis.atrasadas.length > 0 && (
-        <div className="animate-rise mt-5 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-5 py-4">
+        <div className="faixa-alerta animate-rise mt-5 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border px-5 py-4">
           <TriangleAlert className="h-4 w-4 shrink-0 text-[hsl(var(--warning))]" />
           <p className="flex-1 text-sm text-foreground">
             <span className="num font-semibold">{kpis.atrasadas.length}</span> amostras ultrapassaram o
@@ -302,22 +307,22 @@ export default function Painel() {
               <AreaChart data={fluxo} margin={{ top: 8, right: 10, bottom: 0, left: -20 }}>
                 <defs>
                   <linearGradient id="g-rec" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
+                    <stop offset="0%" stopColor={COR_RECEBIDAS} stopOpacity={0.16} />
+                    <stop offset="100%" stopColor={COR_RECEBIDAS} stopOpacity={0} />
                   </linearGradient>
                   <linearGradient id="g-lib" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--success))" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="hsl(var(--success))" stopOpacity={0} />
+                    <stop offset="0%" stopColor={COR_LIBERADAS} stopOpacity={0.28} />
+                    <stop offset="100%" stopColor={COR_LIBERADAS} stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid stroke="hsl(var(--line-soft))" strokeDasharray="2 4" vertical={false} />
                 <XAxis
                   dataKey="rotulo"
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                   tickLine={false} axisLine={{ stroke: 'hsl(var(--line-soft))' }}
                 />
                 <YAxis
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                   tickLine={false} axisLine={false} width={40}
                 />
                 <Tooltip
@@ -326,14 +331,14 @@ export default function Painel() {
                     borderRadius: 'var(--radius-sm)', fontSize: 12,
                   }}
                 />
-                <Area type="monotone" dataKey="recebidas" name="Recebidas" stroke="hsl(var(--primary))" strokeWidth={2} fill="url(#g-rec)" isAnimationActive={false} />
-                <Area type="monotone" dataKey="liberadas" name="Liberadas" stroke="hsl(var(--success))" strokeWidth={2} fill="url(#g-lib)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="recebidas" name="Recebidas" stroke={COR_RECEBIDAS} strokeWidth={2} fill="url(#g-rec)" isAnimationActive={false} />
+                <Area type="monotone" dataKey="liberadas" name="Liberadas" stroke={COR_LIBERADAS} strokeWidth={2.25} fill="url(#g-lib)" isAnimationActive={false} />
               </AreaChart>
             </ResponsiveContainer>
           </div>
           <div className="mt-3 flex gap-5">
-            <Legenda cor="hsl(var(--primary))" rotulo="Recebidas" />
-            <Legenda cor="hsl(var(--success))" rotulo="Liberadas em laudo" />
+            <Legenda cor={COR_RECEBIDAS} rotulo="Recebidas" />
+            <Legenda cor={COR_LIBERADAS} rotulo="Liberadas em laudo" />
           </div>
         </Secao>
 
@@ -497,7 +502,7 @@ export default function Painel() {
                 <CartesianGrid stroke="hsl(var(--line-soft))" strokeDasharray="2 4" horizontal={false} />
                 <XAxis
                   type="number"
-                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                  tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                   tickLine={false} axisLine={false}
                 />
                 <YAxis

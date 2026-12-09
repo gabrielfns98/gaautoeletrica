@@ -73,7 +73,7 @@ export function FolhaLaudo({
               />
             )}
             <div className="min-w-0">
-            <p className="font-display text-xl leading-tight text-foreground">{unidade.nome}</p>
+            <p className="font-marca text-xl leading-tight text-foreground">{unidade.nome}</p>
             <p className="num mt-1 text-[0.68rem] text-muted-foreground">
               CNPJ {unidade.cnpj} · {unidade.municipio}/{unidade.uf}
             </p>

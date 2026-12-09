@@ -242,7 +242,7 @@ function DetalheAmostra({
             </SheetHeader>
 
             {!amostra.conformeNoRecebimento && (
-              <div className="mt-5 flex items-start gap-2.5 rounded-[var(--radius-sm)] border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.1)] px-3.5 py-3">
+              <div className="mt-5 flex items-start gap-2.5 rounded-[var(--radius-sm)] faixa-alerta border px-3.5 py-3">
                 <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning))]" />
                 <div>
                   <p className="text-xs font-medium text-[hsl(var(--warning))]">Não conformidade no recebimento</p>

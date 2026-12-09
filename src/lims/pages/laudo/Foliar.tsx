@@ -102,7 +102,7 @@ function PaginaDaAmostra({
               />
             )}
             <div className="min-w-0">
-              <p className="font-display text-base leading-tight text-foreground">{unidade.nome}</p>
+              <p className="font-marca text-base leading-tight text-foreground">{unidade.nome}</p>
               <p className="num text-[0.66rem] text-muted-foreground">
                 CNPJ {unidade.cnpj} · {unidade.municipio}/{unidade.uf}
               </p>

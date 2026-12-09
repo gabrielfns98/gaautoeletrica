@@ -408,7 +408,7 @@ export default function Resultados() {
       ) : (
         <div className="space-y-5">
           {!podeLancar && (
-            <div className="flex items-start gap-2.5 rounded-[var(--radius-lg)] border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-5 py-4">
+            <div className="flex items-start gap-2.5 rounded-[var(--radius-lg)] faixa-alerta border px-5 py-4">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning))]" />
               <p className="text-xs leading-relaxed text-foreground">
                 Seu papel permite consultar, mas não lançar resultados. A grade está em leitura.

@@ -99,8 +99,8 @@ export default function Shell() {
         {/* --- Barra lateral --- */}
         <aside
           className={cn(
-            'fixed inset-y-0 left-0 z-50 flex w-[15.5rem] flex-col border-r border-[hsl(var(--line-soft))]',
-            'bg-[hsl(var(--surface-sunken))] transition-transform duration-300 lg:static lg:translate-x-0',
+            'fixed inset-y-0 left-0 z-50 flex w-[16rem] flex-col border-r border-[hsl(var(--border))]',
+            'bg-[hsl(var(--card))] transition-transform duration-300 lg:sticky lg:top-0 lg:h-screen lg:translate-x-0',
             menuAberto ? 'translate-x-0' : '-translate-x-full',
           )}
         >
@@ -116,14 +116,14 @@ export default function Shell() {
             type="button"
             aria-label="Fechar menu"
             onClick={() => setMenuAberto(false)}
-            className="fixed inset-0 z-40 bg-black/60 lg:hidden"
+            className="fixed inset-0 z-40 bg-[hsl(var(--marinho,205_57%_14%)/0.45)] backdrop-blur-[2px] lg:hidden"
           />
         )}
 
         {/* --- Conteúdo --- */}
         <div className="flex min-w-0 flex-1 flex-col">
           <Topo aoAbrirMenu={() => setMenuAberto(true)} />
-          <main key={local.pathname} className="bench-grid flex-1 px-5 py-7 sm:px-8 sm:py-9">
+          <main key={local.pathname} className="flex-1 px-5 py-7 sm:px-8 sm:py-8">
             <div className="mx-auto w-full max-w-[86rem]">
               <AvisoVerComo />
               <Outlet />
@@ -140,13 +140,16 @@ export default function Shell() {
 
 function Marca({ aoFechar }: { aoFechar: () => void }) {
   return (
-    <div className="relative border-b border-[hsl(var(--line-soft))] px-5 pb-4 pt-5">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="font-display text-[1.6rem] leading-none tracking-tight text-foreground">
-            Bancada
-          </p>
-          <p className="label-micro mt-1.5">Gestão laboratorial</p>
+    <div className="relative px-4 pb-3 pt-5">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_4px_12px_-4px_hsl(var(--primary)/0.6)]">
+            <FlaskConical className="h-[1.15rem] w-[1.15rem]" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-marca text-[1.55rem] leading-none text-foreground">Bancada</p>
+            <p className="mt-1 text-[0.68rem] font-medium leading-none text-muted-foreground">Gestão laboratorial</p>
+          </div>
         </div>
         <Button
           variant="ghost"
@@ -158,7 +161,6 @@ function Marca({ aoFechar }: { aoFechar: () => void }) {
           <X className="h-4 w-4" />
         </Button>
       </div>
-      <span className="faixa-marca absolute inset-x-0 bottom-0 h-px opacity-60" aria-hidden />
     </div>
   );
 }
@@ -170,14 +172,14 @@ function Navegacao({ aoNavegar }: { aoNavegar: () => void }) {
   const fila = useFilaPh();
 
   return (
-    <nav className="space-y-6 px-3 py-5">
+    <nav className="space-y-5 px-3 pb-5 pt-2">
       {GRUPOS_NAV.map((grupo) => {
         const visiveis = grupo.itens.filter((i) => podeVerModulo(i.modulo));
         if (visiveis.length === 0) return null;
 
         return (
           <div key={grupo.titulo}>
-            <p className="label-micro mb-2 px-2">{grupo.titulo}</p>
+            <p className="rotulo-grupo mb-1.5 px-3">{grupo.titulo}</p>
             <ul className="space-y-0.5">
               {visiveis.map((item) => (
                 <li key={item.caminho}>
@@ -187,27 +189,21 @@ function Navegacao({ aoNavegar }: { aoNavegar: () => void }) {
                     onClick={aoNavegar}
                     className={({ isActive }) =>
                       cn(
-                        'group relative flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm transition-all duration-150',
+                        'group relative flex items-center gap-3 rounded-[10px] px-3 py-2 text-[0.875rem] transition-colors duration-150',
                         isActive
-                          ? 'bg-[hsl(var(--surface-raised))] font-medium text-foreground'
-                          : 'text-muted-foreground hover:bg-[hsl(var(--surface-raised)/0.6)] hover:text-foreground',
+                          ? 'bg-[hsl(var(--primary-light)/0.1)] font-semibold text-[hsl(var(--primary))]'
+                          : 'font-medium text-[hsl(var(--foreground)/0.7)] hover:bg-[hsl(var(--surface-raised))] hover:text-foreground',
                       )
                     }
                   >
                     {({ isActive }) => (
                       <>
-                        {isActive && (
-                          <span
-                            className="absolute inset-y-1.5 -left-3 w-[3px] rounded-r-full bg-primary"
-                            aria-hidden
-                          />
-                        )}
                         <item.icone
-                          className={cn('h-4 w-4 shrink-0', isActive && 'text-primary')}
+                          className={cn('h-[1.05rem] w-[1.05rem] shrink-0', isActive ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground')}
                         />
                         <span className="truncate">{item.rotulo}</span>
                         {item.modulo === 'ph' && fila.length > 0 && (
-                          <span className="num ml-auto rounded-full bg-primary/15 px-1.5 py-0.5 text-[0.65rem] font-medium text-primary">
+                          <span className="num ml-auto rounded-full bg-[hsl(var(--primary))] px-1.5 py-0.5 text-[0.65rem] font-semibold leading-none text-[hsl(var(--primary-foreground))]">
                             {fila.length}
                           </span>
                         )}
@@ -236,9 +232,9 @@ function RodapeLateral() {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="panel-sunken flex w-full items-center gap-2.5 px-3 py-2.5 text-left transition-colors hover:bg-[hsl(var(--surface-raised))]"
+            className="flex w-full items-center gap-2.5 rounded-[12px] border border-[hsl(var(--border))] bg-[hsl(var(--surface-sunken))] px-3 py-2.5 text-left transition-colors hover:bg-[hsl(var(--surface-raised))]"
           >
-            <span className="num flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] bg-primary/15 text-xs font-semibold text-primary">
+            <span className="ladrilho num h-8 w-8 shrink-0 text-xs font-semibold">
               {unidade.codigo}
             </span>
             <span className="min-w-0 flex-1">
@@ -358,7 +354,7 @@ function Topo({ aoAbrirMenu }: { aoAbrirMenu: () => void }) {
   const [recomecarAberto, setRecomecarAberto] = useState(false);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-[hsl(var(--line-soft))] bg-[hsl(var(--background)/0.85)] px-5 backdrop-blur-xl sm:px-8">
+    <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-[hsl(var(--border))] bg-[hsl(var(--card)/0.85)] px-5 backdrop-blur-xl sm:px-8">
       <Button
         variant="ghost"
         size="icon"
@@ -373,7 +369,7 @@ function Topo({ aoAbrirMenu }: { aoAbrirMenu: () => void }) {
           a demonstração precisa saber disso em toda tela, inclusive
           antes de imprimir um laudo. */}
       {demonstracao ? (
-        <div className="flex items-center gap-2 rounded-[var(--radius-sm)] border border-[hsl(var(--warning))]/40 bg-[hsl(var(--warning))]/10 px-2 py-1 text-xs text-[hsl(var(--warning))]">
+        <div className="flex items-center gap-2 rounded-full bg-[hsl(var(--warning)/0.1)] px-3 py-1.5 text-xs font-medium text-[hsl(var(--warning))]">
           <FlaskConical className="h-3.5 w-3.5" />
           <span>Dados de demonstração</span>
         </div>

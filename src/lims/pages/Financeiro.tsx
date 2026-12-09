@@ -166,7 +166,7 @@ export default function Financeiro() {
                   />
                   <YAxis
                     tickFormatter={(v: number) => moedaCompacta(v).replace('R$', '').trim()}
-                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                    tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                     tickLine={false} axisLine={false} width={56}
                   />
                   <Tooltip
@@ -215,7 +215,7 @@ export default function Financeiro() {
                     <CartesianGrid stroke="hsl(var(--line-soft))" strokeDasharray="2 4" horizontal={false} />
                     <XAxis
                       type="number" tickFormatter={(v: number) => moedaCompacta(v).replace('R$', '').trim()}
-                      tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+                      tick={{ fontSize: 9, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
                       tickLine={false} axisLine={false}
                     />
                     <YAxis

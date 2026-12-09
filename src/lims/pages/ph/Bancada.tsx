@@ -419,7 +419,7 @@ export default function Bancada() {
           )}
 
           {erroFonte && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-[var(--radius-sm)] border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.1)] px-3.5 py-3">
+            <div className="mt-4 flex items-start gap-2.5 rounded-[var(--radius-sm)] faixa-alerta border px-3.5 py-3">
               <Plug className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning))]" />
               <p className="text-xs leading-relaxed text-[hsl(var(--warning))]">{erroFonte}</p>
             </div>

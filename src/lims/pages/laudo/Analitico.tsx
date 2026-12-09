@@ -96,7 +96,7 @@ function BlocoDaAmostra({
         >
           <Timbre unidade={unidade} modelo={modelo} />
 
-          <h2 className="mt-3 text-center font-display text-lg text-foreground">Laudo Analítico</h2>
+          <h2 className="mt-3 text-center font-marca text-lg text-foreground">Laudo Analítico</h2>
           <p className="num mt-0.5 text-center text-xs text-muted-foreground">
             Laudo Nº: {laudo.numero}
             {folhas.length > 1 && ` · folha ${f + 1} de ${folhas.length}`}
@@ -140,7 +140,7 @@ function Timbre({ unidade, modelo }: { unidade: Unidade; modelo: ModeloLaudo }) 
           />
         )}
         <div className="min-w-0">
-          <p className="font-display text-base leading-tight text-foreground">{unidade.nome}</p>
+          <p className="font-marca text-base leading-tight text-foreground">{unidade.nome}</p>
           <p className="num text-[0.64rem] text-muted-foreground">
             CNPJ {unidade.cnpj} · {unidade.municipio}/{unidade.uf}
           </p>

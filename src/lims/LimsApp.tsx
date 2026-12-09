@@ -93,7 +93,13 @@ export default function LimsApp() {
           <Route path="*" element={<Navigate to={rota()} replace />} />
         </Route>
       </Routes>
-      <Toaster position="bottom-right" richColors closeButton />
+      <AvisosDoSistema />
     </BancadaProvider>
   );
+}
+
+/* Os avisos seguem o tema da Bancada, não o do sistema operacional. */
+function AvisosDoSistema() {
+  const { tema } = useBancada();
+  return <Toaster position="bottom-right" richColors closeButton theme={tema} />;
 }

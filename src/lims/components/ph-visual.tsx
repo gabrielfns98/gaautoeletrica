@@ -250,7 +250,7 @@ export function GraficoTrace({
             dataKey="t"
             type="number"
             domain={['dataMin', 'dataMax']}
-            tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+            tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
             tickLine={false}
             axisLine={{ stroke: 'hsl(var(--line-soft))' }}
             tickFormatter={(v: number) => `${Math.round(v)}s`}
@@ -258,7 +258,7 @@ export function GraficoTrace({
           />
           <YAxis
             domain={['auto', 'auto']}
-            tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-mono)' }}
+            tick={{ fontSize: 10, fill: 'hsl(var(--muted-foreground))', fontFamily: 'var(--font-ui)' }}
             tickLine={false}
             axisLine={false}
             width={46}
@@ -269,7 +269,7 @@ export function GraficoTrace({
               border: '1px solid hsl(var(--border))',
               borderRadius: 'var(--radius-sm)',
               fontSize: 12,
-              fontFamily: 'var(--font-mono)',
+              fontFamily: 'var(--font-ui)',
             }}
             labelFormatter={(v) => `${v} s`}
             formatter={(v: number) => [mostrarMv ? `${v} mV` : `pH ${v}`, '']}

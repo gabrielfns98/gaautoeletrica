@@ -28,7 +28,7 @@ function Marca() {
         <FlaskConical className="h-5 w-5" />
       </span>
       <div>
-        <p className="font-display text-xl leading-none tracking-tight">Bancada</p>
+        <p className="font-marca text-2xl leading-none">Bancada</p>
         <p className="label-micro mt-1">Gestão laboratorial</p>
       </div>
     </div>

@@ -101,7 +101,7 @@ export default function Estoque() {
       </div>
 
       {kpis.abaixoMinimo.length > 0 && (
-        <div className="animate-rise mb-5 rounded-[var(--radius-lg)] border border-[hsl(var(--warning)/0.3)] bg-[hsl(var(--warning)/0.08)] px-5 py-4">
+        <div className="animate-rise mb-5 rounded-[var(--radius-lg)] faixa-alerta border px-5 py-4">
           <div className="flex items-start gap-2.5">
             <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning))]" />
             <div className="min-w-0">
