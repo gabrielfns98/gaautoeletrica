@@ -157,7 +157,7 @@ function PreVisualizacao({
   laudoId, aoFechar, podeEmitir,
 }: { laudoId: string | null; aoFechar: () => void; podeEmitir: boolean }) {
   const { estado, unidade } = useBancada();
-  const { emitirLaudo } = useAcoes();
+  const { emitirLaudo, enviarLaudo } = useAcoes();
   const { clientePorId, grupoPorId, usuarioPorId } = useIndices();
 
   const [disposicao, setDisposicao] = useState<Disposicao | undefined>();
@@ -465,7 +465,16 @@ function PreVisualizacao({
               {laudo.status === 'emitido' && (
                 <Button
                   variant="outline"
-                  onClick={() => toast.success('Laudo enviado', { description: `Encaminhado para ${cliente?.email}.` })}
+                  onClick={() => {
+                    if (!cliente?.email) {
+                      toast.error('Cliente sem e-mail cadastrado', {
+                        description: 'Cadastre o e-mail em Clientes para enviar o laudo.',
+                      });
+                      return;
+                    }
+                    enviarLaudo(laudo.id, cliente.email);
+                    toast.success('Laudo enviado', { description: `Encaminhado para ${cliente.email}.` });
+                  }}
                   className="gap-2"
                 >
                   <Mail className="h-4 w-4" /> Enviar ao cliente

@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import * as catalogo from './catalogo';
 import { COM_BANCO, supabase } from './supabase';
 import { apagarEstado, deslocarDatas, gravarEstado, lerEstado, type Gaveta } from './persistencia';
+import { liberarAmostras } from '../lib/liberacao';
 import {
   apagarEnsaio,
   carregarBancada, gravarAmostra, gravarCadastro, gravarCalibracao, gravarCliente, gravarCurva,
@@ -296,6 +297,7 @@ type Acao =
   | { tipo: 'carregar'; carga: CargaBancada }
   | { tipo: 'carregar-demonstracao'; dados: Demonstracao }
   | { tipo: 'carregar-salvo'; estado: EstadoBancada }
+  | { tipo: 'liberar-amostras'; amostraIds: UUID[]; agora: string }
   | { tipo: 'restaurar' };
 
 const substituir = <T extends { id: UUID }>(lista: T[], item: T): T[] => {
@@ -493,6 +495,16 @@ function redutor(estado: EstadoBancada, acao: Acao): EstadoBancada {
        vez de indefinida. */
     case 'carregar-salvo':
       return { ...estadoVazio(), ...acao.estado };
+
+    /* Vem logo depois de uma aprovação, e por isso enxerga o estado já
+       com ela: aprovar em lote despacha uma de cada vez, e só a última
+       do lote encontra a amostra inteira aprovada. */
+    case 'liberar-amostras': {
+      const r = liberarAmostras(acao.amostraIds, estado, new Date(acao.agora));
+      return r.amostras === estado.amostras && r.laudos === estado.laudos
+        ? estado
+        : { ...estado, amostras: r.amostras, laudos: r.laudos };
+    }
 
     case 'restaurar':
       return estadoVazio();
@@ -962,7 +974,14 @@ export function useAcoes() {
     despachar({ tipo: 'atualizar-ensaio', ensaioId, dados });
     persistir('aprovação', () => gravarEnsaio(ensaioId, dados));
     auditar('Aprovou resultado', 'Ensaio', ensaioId, 'Resultado liberado após revisão técnica');
-  }, [despachar, usuario.id, auditar, persistir]);
+    /* Último ensaio da amostra aprovado: ela sai, e entra no laudo do
+       lote. Só sem banco por enquanto — com banco, criar o laudo é
+       trabalho do servidor, que ainda não o faz. */
+    const amostraId = estado.ensaios.find((e) => e.id === ensaioId)?.amostraId;
+    if (!COM_BANCO && amostraId) {
+      despachar({ tipo: 'liberar-amostras', amostraIds: [amostraId], agora: dados.dataAprovacao });
+    }
+  }, [despachar, usuario.id, auditar, persistir, estado.ensaios]);
 
   const repetirEnsaio = useCallback((ensaioId: UUID, motivo: string) => {
     const dados = { status: 'repetir' as const, valor: undefined, observacao: motivo };
@@ -1090,6 +1109,15 @@ export function useAcoes() {
     persistir('laudo', () => gravarLaudo(laudoId, dados));
     auditar('Emitiu laudo', 'Laudo', laudoId, 'Laudo assinado digitalmente pelo responsável técnico');
   }, [despachar, usuario.id, auditar, persistir]);
+
+  /* O envio fica registrado no laudo e na trilha: "mandei para o
+     cliente" é a pergunta que o atendimento mais ouve. */
+  const enviarLaudo = useCallback((laudoId: UUID, destino: string) => {
+    const dados = { enviadoEmail: true };
+    despachar({ tipo: 'atualizar-laudo', laudoId, dados });
+    persistir('envio do laudo', () => gravarLaudo(laudoId, dados));
+    auditar('Enviou laudo', 'Laudo', laudoId, `Encaminhado para ${destino}`);
+  }, [despachar, auditar, persistir]);
 
   const emitirNota = useCallback((
     clienteId: UUID, valorServicos: number, aliquotaIss: number,
@@ -1275,7 +1303,7 @@ export function useAcoes() {
     registrarLeitura, salvarCalibracao, lancarResultados, aprovarEnsaio, repetirEnsaio,
     mudarStatusAmostra, editarAmostra, cancelarAmostra, incluirEnsaios, removerEnsaio,
     salvarModeloImportacao,
-    registrarCQ, emitirLaudo, emitirNota, baixarTitulo,
+    registrarCQ, emitirLaudo, enviarLaudo, emitirNota, baixarTitulo,
     moverOportunidade, movimentarEstoque, salvarUsuario, salvarPapel,
     salvarCliente, salvarCurva, salvarLegenda, salvarCadastro, criarRecepcao, registrarImportacao,
     trocarUsuario, trocarUnidade,

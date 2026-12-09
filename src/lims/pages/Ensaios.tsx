@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { podeAprovarEnsaio } from '../lib/rbac';
+import { amostraPronta } from '../lib/liberacao';
 import { numero, tempoRelativo } from '../lib/format';
 import {
   BarraFiltros, CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
@@ -80,7 +81,25 @@ export default function Ensaios() {
     }
     validos.forEach((id) => aprovarEnsaio(id));
     setMarcados([]);
-    toast.success(`${validos.length} resultados aprovados.`);
+    avisarAprovacao(validos);
+  };
+
+  /* Quem aprova precisa saber quando a aprovação fechou uma amostra:
+     é aí que o laudo dela nasce, esperando a assinatura. A conta é a
+     mesma do redutor, feita sobre o estado como vai ficar. */
+  const avisarAprovacao = (aprovados: string[]) => {
+    const ids = new Set(aprovados);
+    const depois = estado.ensaios.map((e) => (ids.has(e.id) ? { ...e, status: 'aprovado' as const } : e));
+    const tocadas = new Set(estado.ensaios.filter((e) => ids.has(e.id)).map((e) => e.amostraId));
+    const fechadas = [...tocadas].filter((id) => {
+      const a = amostraPorId.get(id);
+      return a && a.status !== 'liberada' && a.status !== 'cancelada' && amostraPronta(id, depois);
+    });
+    const titulo = aprovados.length === 1 ? 'Resultado aprovado.' : `${aprovados.length} resultados aprovados.`;
+    if (fechadas.length === 0) { toast.success(titulo); return; }
+    toast.success(titulo, {
+      description: `${fechadas.length === 1 ? 'Uma amostra liberada' : `${fechadas.length} amostras liberadas`}: o laudo já está em Laudos, esperando a assinatura do responsável técnico.`,
+    });
   };
 
   const parametrosEmUso = useMemo(() => {
@@ -231,7 +250,7 @@ export default function Ensaios() {
                         ev.stopPropagation();
                         if (!v.permitido) { toast.error('Aprovação bloqueada', { description: v.motivo }); return; }
                         aprovarEnsaio(e.id);
-                        toast.success('Resultado aprovado.');
+                        avisarAprovacao([e.id]);
                       }}
                     >
                       <CheckCheck className="h-3.5 w-3.5" />

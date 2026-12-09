@@ -12,6 +12,7 @@
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Copy, Pencil, Plus, Power, PowerOff } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -200,6 +201,10 @@ export function PainelRegistro<T extends { id: string }>({
   const salvar = () => {
     if (!rascunho || erro) return;
     aoSalvar(rascunho);
+    // Sem retorno nenhum, quem salva fica sem saber se salvou.
+    toast.success(novoItem ? `Cadastrado em ${titulo}` : 'Alterações salvas', {
+      description: rotuloDe(rascunho),
+    });
     setRascunho(null);
   };
 
