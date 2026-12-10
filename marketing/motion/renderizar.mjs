@@ -30,6 +30,7 @@ const PW = process.env.PLAYWRIGHT_PATH ?? '/opt/node-tools/node_modules/playwrig
 const { values: opcoes } = parseArgs({
   options: {
     quadros: { type: 'string' },
+    pagina: { type: 'string', default: 'motion.html' },
     de: { type: 'string' },
     ate: { type: 'string' },
     nome: { type: 'string', default: 'bancada-dsm' },
@@ -44,6 +45,7 @@ const TIPOS = {
   '.js': 'text/javascript; charset=utf-8',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
+  '.jpg': 'image/jpeg',
   '.css': 'text/css; charset=utf-8',
 };
 const servidor = createServer((req, res) => {
@@ -60,7 +62,7 @@ const servidor = createServer((req, res) => {
 });
 servidor.listen(0, '127.0.0.1');
 await once(servidor, 'listening');
-const endereco = `http://127.0.0.1:${servidor.address().port}/motion.html`;
+const endereco = `http://127.0.0.1:${servidor.address().port}/${opcoes.pagina}`;
 
 const { default: playwright } = await import(PW);
 const navegador = await playwright.chromium.launch();

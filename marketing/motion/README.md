@@ -1,4 +1,14 @@
-# Vídeo promocional do Bancada
+# Vídeos do Bancada
+
+Dois vídeos, os dois com a marca da DSM, dona do software:
+
+- **Promocional** (`motion.html`, 29,5 s): chamada curta, para redes sociais.
+- **Apresentação comercial** (`comercial.html`, 60 s): mostra o sistema
+  funcionando — um cliente novo do cadastro ao laudo assinado, com o cursor
+  clicando, a tela antes e depois de cada ação e a leitura de pH
+  estabilizando ao vivo. Telas de `capturar-comercial.mjs`.
+
+## Vídeo promocional
 
 Vídeo de 29,5 s (1920×1080, 30 fps, sem áudio) com a marca da DSM, que
 distribui o sistema. A identidade segue o material comercial da DSM:
@@ -31,6 +41,10 @@ node marketing/motion/capturar.mjs
 
 # 3. vídeo inteiro em marketing/motion/saida/bancada-dsm.mp4
 node marketing/motion/renderizar.mjs
+
+# apresentação comercial: telas novas e vídeo de 60 s
+node marketing/motion/capturar-comercial.mjs
+node marketing/motion/renderizar.mjs --pagina comercial.html --nome bancada-dsm-apresentacao
 
 # só alguns instantes, em PNG, para revisar
 node marketing/motion/renderizar.mjs --quadros 3,8.2,15
