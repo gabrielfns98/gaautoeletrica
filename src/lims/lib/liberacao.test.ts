@@ -50,6 +50,8 @@ describe('liberarAmostras', () => {
       laudos: [laudo('LA-2026-03299')],
     }, AGORA);
     expect(r.amostras[0].status).toBe('liberada');
+    // Analisada, ela vai para o arquivo: a data conta o prazo de guarda.
+    expect(r.amostras[0].arquivadaEm).toBe(AGORA.toISOString());
     expect(r.laudos[0]).toMatchObject({
       numero: 'LA-2026-03300', status: 'rascunho', amostraIds: ['a1'], clienteId: 'cli-1', grupoId: 'solo',
     });

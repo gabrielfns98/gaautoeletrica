@@ -256,6 +256,11 @@ export interface Amostra {
   naoConformidade?: string;
   posicaoBandeja?: string;      // "B12-07"
   observacoes?: string;
+  /* ---- Arquivo: depois da análise a amostra é guardada com a etiqueta ---- */
+  /** quando entrou no arquivo (a liberação, quando o sistema registra) */
+  arquivadaEm?: ISODate;
+  /** quando saiu do arquivo, ao fim do prazo de guarda */
+  descartadaEm?: ISODate;
 }
 
 export interface LoteRecepcao {

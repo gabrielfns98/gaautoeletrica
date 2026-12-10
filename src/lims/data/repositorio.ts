@@ -398,6 +398,7 @@ const COLUNA_AMOSTRA: Record<string, string> = {
   massaRecebida: 'massa_recebida', temperaturaRecebimento: 'temperatura_recebimento',
   conformeNoRecebimento: 'conforme_no_recebimento', naoConformidade: 'nao_conformidade',
   status: 'status', tipoAnaliseId: 'tipo_analise_id',
+  arquivadaEm: 'arquivada_em', descartadaEm: 'descartada_em',
 };
 
 /** Como em `gravarEnsaio`: só viaja a coluna que veio em `dados`. */

@@ -19,6 +19,7 @@ import { useAcoes, useBancada, useIndices } from '../data/store';
 import { data as fData, dataHora, moeda, tempoRelativo } from '../lib/format';
 import { BarraFiltros, CabecalhoPagina, Pilula, Secao, SemPermissao, Tabela, Vazio, filtrar } from '../components/primitivos';
 import type { Amostra, Ensaio, GrupoAnaliseId, LoteRecepcao, Prioridade } from '../types';
+import { ComprovantePedido } from './recepcao/ComprovantePedido';
 
 export default function Recepcao() {
   const { estado, usuario, unidade, pode } = useBancada();
@@ -36,6 +37,9 @@ export default function Recepcao() {
   const [naoConformidade, setNaoConformidade] = useState('');
   const [observacoes, setObservacoes] = useState('');
   const [selecionados, setSelecionados] = useState<string[]>([]);
+  /* O protocolo do pedido aberto para imprimir: o recém-protocolado ou
+     um da lista, para reimpressão. */
+  const [comprovanteId, setComprovanteId] = useState<string | null>(null);
 
   const grupo = grupoPorId.get(grupoId);
   const parametrosDoGrupo = useMemo(
@@ -125,6 +129,8 @@ export default function Recepcao() {
 
     toast.success(`${lote.numero} protocolado`, {
       description: `${quantidade} amostras e ${novosEnsaios.length} ensaios criados. Prazo: ${fData(prazo)}.`,
+      action: { label: 'Imprimir protocolo', onClick: () => setComprovanteId(lote.id) },
+      duration: 8000,
     });
   };
 
@@ -327,13 +333,13 @@ export default function Recepcao() {
             </Secao>
           )}
 
-          <Secao titulo="Lotes recebidos" semPadding>
+          <Secao titulo="Pedidos recebidos" descricao="Clique no pedido para ver e reimprimir o protocolo entregue ao cliente." semPadding>
             <div className="px-5 pt-5">
               <BarraFiltros busca={busca} aoBuscar={setBusca} placeholder="Buscar por lote, cliente ou NF…" />
             </div>
             <Tabela
               colunas={[
-                { chave: 'numero', titulo: 'Lote', valor: (l) => l.numero, render: (l) => <span className="num text-xs font-medium">{l.numero}</span> },
+                { chave: 'numero', titulo: 'Pedido', valor: (l) => l.numero, render: (l) => <span className="num text-xs font-medium">{l.numero}</span> },
                 { chave: 'cliente', titulo: 'Cliente', valor: (l) => clientePorId.get(l.clienteId)?.nome ?? '', render: (l) => <span className="truncate text-xs">{clientePorId.get(l.clienteId)?.nome}</span> },
                 { chave: 'qtd', titulo: 'Amostras', alinhamento: 'direita', valor: (l) => l.quantidadeAmostras, render: (l) => <span className="num text-xs">{l.quantidadeAmostras}</span> },
                 { chave: 'transp', titulo: 'Transporte', secundaria: true, render: (l) => <span className="text-xs text-muted-foreground">{l.transportadora}</span> },
@@ -342,6 +348,7 @@ export default function Recepcao() {
               ]}
               dados={lotesFiltrados.slice(0, 40)}
               chaveDe={(l) => l.id}
+              aoClicar={(l) => setComprovanteId(l.id)}
               ordenacaoInicial={{ chave: 'data', direcao: 'desc' }}
               vazio={<Vazio icone={ClipboardCheck} titulo="Nenhum lote encontrado" />}
             />
@@ -390,6 +397,7 @@ export default function Recepcao() {
           </Secao>
         </div>
       </div>
+      <ComprovantePedido loteId={comprovanteId} aoFechar={() => setComprovanteId(null)} />
     </>
   );
 }

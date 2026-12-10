@@ -7,7 +7,7 @@
    ============================================================ */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Eraser, ListFilter, Save, Search, TableProperties, TriangleAlert } from 'lucide-react';
+import { Eraser, ListFilter, Printer, Save, Search, TableProperties, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
@@ -22,6 +22,7 @@ import { data as fData, numero } from '../lib/format';
 import { CabecalhoPagina, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
 import type { TomStatus } from '../components/primitivos';
 import type { Amostra, Ensaio, GrupoAnaliseId, Parametro, TipoAnalise } from '../types';
+import { PlanilhaTrabalho } from './resultados/PlanilhaTrabalho';
 
 type Modo = 'lista' | 'lancamento';
 type Situacao = 'pendente' | 'parcial' | 'lido' | 'aprovado';
@@ -64,6 +65,7 @@ export default function Resultados() {
   const [aplicados, setAplicados] = useState<Filtros | null>(null);
   const [modo, setModo] = useState<Modo>('lista');
   const [valores, setValores] = useState<Record<string, string>>({});
+  const [planilhaAberta, setPlanilhaAberta] = useState(false);
 
   const mudar = (campo: keyof Filtros, valor: string) =>
     setFiltros((f) => ({ ...f, [campo]: valor }));
@@ -343,6 +345,11 @@ export default function Resultados() {
           <Button variant="ghost" onClick={limpar} className="gap-2 text-xs">
             <Eraser className="h-3.5 w-3.5" /> limpar filtros
           </Button>
+          {aplicados && encontradas.length > 0 && (
+            <Button variant="outline" onClick={() => setPlanilhaAberta(true)} className="gap-2">
+              <Printer className="h-4 w-4" /> Planilha de trabalho
+            </Button>
+          )}
           {aplicados && (
             <span className="num ml-auto text-xs text-muted-foreground">
               {encontradas.length} {encontradas.length === 1 ? 'amostra' : 'amostras'}
@@ -493,6 +500,13 @@ export default function Resultados() {
           )}
         </div>
       )}
+
+      <PlanilhaTrabalho
+        aberta={planilhaAberta}
+        aoFechar={() => setPlanilhaAberta(false)}
+        blocos={blocos}
+        ensaioDe={ensaioDe}
+      />
     </>
   );
 }

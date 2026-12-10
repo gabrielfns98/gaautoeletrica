@@ -22,6 +22,7 @@ import { calcularCalibracao, mvDePh, phDeMv, corrigirPara25C, avaliarCQ, hMaisAl
 import { apurarNotaServico } from '../lib/fiscal';
 import { ajustarCurva } from '../lib/curva';
 import { avaliarVerificacao } from '../lib/equipamento';
+import { arquivoDaDemonstracao } from '../lib/arquivo';
 import { iniciais } from '../lib/format';
 import {
   grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
@@ -928,6 +929,12 @@ export const laudos: Laudo[] = [];
   }
 }
 
+
+/* ---------------- Arquivo ---------------- */
+
+/* A regra mora em lib/arquivo.ts, porque a demonstração guardada
+   antes de o arquivo existir é completada pela mesma conta. */
+for (const a of amostrasLiberadas) Object.assign(a, arquivoDaDemonstracao(a, AGORA));
 
 /* ---------------- Comercial ---------------- */
 

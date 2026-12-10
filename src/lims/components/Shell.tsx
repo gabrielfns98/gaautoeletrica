@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
-  Activity, Award, Barcode, Beaker, Boxes, Check, ChevronDown, ClipboardList, Eye, FileCheck2,
+  Activity, Archive, Award, Barcode, Beaker, Boxes, Check, ChevronDown, ClipboardList, Eye, FileCheck2,
   FlaskConical, Gauge, Layers, LayoutDashboard, LogOut, Menu, Moon, Receipt, ScrollText,
   RotateCcw, Settings, ShieldCheck, Sun, TableProperties, TestTubes, Upload, Users, Wallet, X,
 } from 'lucide-react';
@@ -59,6 +59,7 @@ const GRUPOS_NAV: Array<{ titulo: string; itens: ItemNav[] }> = [
       { modulo: 'analises', rotulo: 'Revisão', caminho: rota('/ensaios'), icone: FlaskConical },
       { modulo: 'analises', rotulo: 'Qualidade', caminho: rota('/qualidade'), icone: Award },
       { modulo: 'laudos', rotulo: 'Laudos', caminho: rota('/laudos'), icone: FileCheck2 },
+      { modulo: 'amostras', rotulo: 'Arquivo', caminho: rota('/arquivo'), icone: Archive },
     ],
   },
   {

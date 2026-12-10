@@ -59,16 +59,16 @@ A aba Papéis e permissões mostra e edita a matriz de módulo × ação de cada
   {
     id: 'recepcao',
     titulo: 'Receber amostras (protocolar lote)',
-    palavras: ['recepcao', 'recepção', 'lote', 'protocolar', 'protocolo', 'receber', 'entrada', 'amostra nova', 'nao conformidade', 'não conformidade', 'escopo'],
+    palavras: ['recepcao', 'recepção', 'lote', 'protocolar', 'protocolo', 'receber', 'entrada', 'amostra nova', 'nao conformidade', 'não conformidade', 'escopo', 'pedido', 'venda', 'comprovante', 'balcao', 'balcão'],
     texto: `Menu Recepção → Novo protocolo. Escolha o grupo de análise (Solo, Foliar, Fertilizantes…), o cliente, a quantidade de amostras, a prioridade, a transportadora e, se houver, a nota fiscal de remessa. Em Escopo de ensaios, marque o que será analisado. Desligue "Amostras conformes na entrada" para registrar uma não conformidade (massa insuficiente, embalagem danificada etc.) e descreva em Observações.
-Protocolar lote cria as amostras e os ensaios na hora; eles aparecem na fila da bancada. Para imprimir as etiquetas do lote, use o menu Etiquetas.
+Protocolar lote cria as amostras e os ensaios na hora; eles aparecem na fila da bancada. Logo depois aparece o botão Imprimir protocolo: é o comprovante do pedido para o cliente levar, com o número do pedido, as amostras numeradas, as análises e o valor. Para reimprimir, clique no pedido em Pedidos recebidos. Para imprimir as etiquetas do lote, use o menu Etiquetas.
 Se o cliente não aparece na lista, cadastre-o antes em Clientes.`,
   },
   {
     id: 'etiquetas',
     titulo: 'Etiquetas com código de barras',
-    palavras: ['etiqueta', 'etiquetas', 'codigo de barras', 'código de barras', 'imprimir etiqueta', 'termica', 'térmica', 'a4', 'code128'],
-    texto: `Menu Etiquetas: escolha o lote e o formato (folha A4 ou impressora térmica) e imprima. O código de barras (Code128) é o protocolo da amostra, e é ele que o leitor bipa em Resultados para achar a amostra. Para reimprimir a etiqueta de uma amostra só, abra a ficha dela em Amostras.`,
+    palavras: ['etiqueta', 'etiquetas', 'codigo de barras', 'código de barras', 'imprimir etiqueta', 'termica', 'térmica', 'a4', 'code128', 'quantidade de etiquetas', 'copias', 'cópias'],
+    texto: `Menu Etiquetas: escolha o lote, o formato (folha A4 ou impressora térmica) e quantas etiquetas cada amostra leva (Por amostra: 1× a 4× — por exemplo, uma no saco, uma no copo da bancada e uma na caixa do arquivo) e imprima. O código de barras (Code128) é o número da amostra, e é ele que o leitor bipa em Resultados e no Arquivo para achar a amostra. Para reimprimir a etiqueta de uma amostra só, abra a ficha dela em Amostras.`,
   },
   {
     id: 'importacao',
@@ -88,10 +88,11 @@ Na ficha: editar os dados da amostra, incluir ou retirar uma análise, cancelar 
   {
     id: 'resultados',
     titulo: 'Lançar resultados (trabalho do analista)',
-    palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases'],
+    palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases', 'planilha de trabalho', 'folha de trabalho', 'mapa de trabalho'],
     texto: `Menu Resultados. Primeiro defina a corrida: bipe o código de barras do copo, ou filtre por faixa de amostra, análise, tipo de análise, situação e data de entrada, e clique em Pesquisar.
 A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pelo SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula.
-Ao gravar, os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado.`,
+Ao gravar, os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado.
+Planilha de trabalho: depois de pesquisar, o botão Planilha de trabalho imprime a corrida para a bancada, uma folha por pacote, em paisagem, com uma casa em branco por leitura. Os calculados vêm hachurados (não se preenche à mão) e a análise não pedida vem em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado.`,
   },
   {
     id: 'bancada',
@@ -125,6 +126,14 @@ Proficiência: os programas interlaboratoriais (PAQLF/Embrapa, IAC) e as rodadas
 Assinar e emitir: assina com o usuário que está operando (precisa ser Responsável Técnico) e gera o código de verificação pública.
 Imprimir / salvar PDF: abre a caixa de impressão do navegador; escolha "Salvar como PDF". O arquivo já vem com o número do laudo.
 O formato vem do modelo configurado em Cadastros → Modelo do Laudo: Analítico (fertilizantes, com garantia), Tecido Vegetal (foliar, com barra de suficiência) ou genérico. Resultado abaixo do limite de quantificação sai como "< LQ".`,
+  },
+  {
+    id: 'arquivo',
+    titulo: 'Arquivo de amostras e descarte',
+    palavras: ['arquivo', 'arquivar', 'guarda', 'contraprova', 'descarte', 'descartar', 'caixa', 'retencao', 'retenção', 'prazo de guarda', 'cronologica', 'cronológica'],
+    texto: `Menu Arquivo. Quando os ensaios são aprovados e a amostra é liberada, ela entra no arquivo com a etiqueta. As caixas são uma por matriz e dia de entrada (por exemplo SOL-20261210) e aparecem em ordem cronológica: a mais antiga primeiro.
+Prazo de guarda: solo 90 dias; foliar e perecíveis 30; fertilizantes, corretivos e gesso 180. A caixa fica "Vence em N dias" na última semana e "Vencida" depois do prazo; aí o botão Registrar descarte dá baixa em todas as amostras da caixa, com a data. O registro continua no histórico.
+Localizar amostra: bipe a etiqueta ou digite o número, e o sistema diz em que caixa ela está ou quando foi descartada.`,
   },
   {
     id: 'recomendacao',
@@ -189,6 +198,7 @@ export const TELAS: Record<string, string> = {
   ensaios: 'Revisão',
   qualidade: 'Qualidade',
   laudos: 'Laudos',
+  arquivo: 'Arquivo',
   estoque: 'Estoque',
   equipamentos: 'Equipamentos',
   usuarios: 'Usuários e papéis',

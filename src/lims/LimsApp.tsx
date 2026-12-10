@@ -24,6 +24,7 @@ import Resultados from './pages/Resultados';
 import Ensaios from './pages/Ensaios';
 import Qualidade from './pages/Qualidade';
 import Laudos from './pages/Laudos';
+import Arquivo from './pages/Arquivo';
 import Crm from './pages/Crm';
 import Financeiro from './pages/Financeiro';
 import Fiscal from './pages/Fiscal';
@@ -69,6 +70,7 @@ export default function LimsApp() {
           <Route path="ensaios" element={<Protegido modulo="analises"><Ensaios /></Protegido>} />
           <Route path="qualidade" element={<Protegido modulo="analises"><Qualidade /></Protegido>} />
           <Route path="laudos" element={<Protegido modulo="laudos"><Laudos /></Protegido>} />
+          <Route path="arquivo" element={<Protegido modulo="amostras"><Arquivo /></Protegido>} />
           <Route path="crm" element={<Protegido modulo="crm"><Crm /></Protegido>} />
           {/* Adiados não respondem nem por endereço digitado: um link
               guardado do tempo da demonstração cai no painel. */}

@@ -101,6 +101,7 @@ export interface LinhaAmostra {
   data_fabricacao: string | null; data_validade: string | null;
   lote: string | null; fornecedor: string | null;
   quantidade: string | null; natureza_fisica: string | null;
+  arquivada_em: string | null; descartada_em: string | null;
 }
 
 export interface LinhaEnsaio {
@@ -215,6 +216,7 @@ export const deAmostra = (l: LinhaAmostra): Amostra => ({
   dataFabricacao: opc(l.data_fabricacao), dataValidade: opc(l.data_validade),
   lote: opc(l.lote), fornecedor: opc(l.fornecedor),
   quantidade: opc(l.quantidade), naturezaFisica: opc(l.natureza_fisica),
+  arquivadaEm: opc(l.arquivada_em), descartadaEm: opc(l.descartada_em),
 });
 
 export const deEnsaio = (l: LinhaEnsaio): Ensaio => ({
@@ -294,6 +296,7 @@ export const paraAmostra = (a: Amostra): LinhaAmostra => ({
   data_fabricacao: a.dataFabricacao ?? null, data_validade: a.dataValidade ?? null,
   lote: a.lote ?? null, fornecedor: a.fornecedor ?? null,
   quantidade: a.quantidade ?? null, natureza_fisica: a.naturezaFisica ?? null,
+  arquivada_em: a.arquivadaEm ?? null, descartada_em: a.descartadaEm ?? null,
 });
 
 export const paraEnsaio = (e: Ensaio): LinhaEnsaio => ({

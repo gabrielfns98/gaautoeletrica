@@ -405,6 +405,9 @@ html.bancada {
   border-radius: var(--radius-sm);
 }
 
+/* Planilha de trabalho: casa calculada pelo sistema, hachurada para ninguém preencher. */
+.celula-calculada { background: repeating-linear-gradient(135deg, #ececec 0 2px, #fff 2px 6px); }
+
 /* Seleção de texto na cor da marca. */
 .bancada ::selection { background: hsl(var(--primary-light) / 0.25); }
 
@@ -418,6 +421,7 @@ html.bancada {
 
 @media print {
   @page { size: A4; margin: 6mm; }
+  @page planilha { size: A4 landscape; margin: 8mm; }
 
   /**
    * O que vai ao papel.
@@ -431,12 +435,14 @@ html.bancada {
    * Então some de verdade o que não contém a folha, e os invólucros
    * entre o corpo e ela deixam de posicionar, cortar e espaçar.
    */
-  body > *:not(:has(.folha-laudo)):not(:has(.folha-etiquetas)) {
+  body > *:not(:has(.folha-laudo)):not(:has(.folha-etiquetas)):not(:has(.folha-protocolo)):not(:has(.folha-planilha)) {
     display: none !important;
   }
 
   body :has(.folha-laudo),
-  body :has(.folha-etiquetas) {
+  body :has(.folha-etiquetas),
+  body :has(.folha-protocolo),
+  body :has(.folha-planilha) {
     display: block !important;
     position: static !important;
     overflow: visible !important;
@@ -532,6 +538,40 @@ html.bancada {
    * virar de uma vez, inclusive o bloco do cliente, que saía como
    * uma tarja preta onde o modelo do laboratório tem cinza claro.
    */
+  /* Protocolo do pedido e planilha de trabalho: papel branco, sem moldura. */
+  .folha-protocolo,
+  .folha-planilha {
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    color: #000 !important;
+    box-shadow: none !important;
+  }
+  .folha-planilha { --foreground: 0 0% 10%; --muted-foreground: 0 0% 38%; }
+
+  /* A planilha vai deitada: a fertilidade completa tem dezenove
+     colunas, e cada casa precisa de espaço para a mão do analista. */
+  .folha-planilha {
+    page: planilha;
+    min-width: 0 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .folha-planilha .pagina-planilha {
+    break-after: page;
+    page-break-after: always;
+  }
+  .folha-planilha .pagina-planilha:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+  .folha-planilha thead { display: table-header-group; }
+  .folha-planilha tr { break-inside: avoid; page-break-inside: avoid; }
+  .folha-planilha .rodape-planilha { break-inside: avoid; page-break-inside: avoid; }
+  .folha-planilha .celula-nao-pedida { background: #e5e5e5 !important; }
+  .folha-planilha .celula-calculada { background: repeating-linear-gradient(135deg, #e8e8e8 0 2px, #fff 2px 6px) !important; }
+
   .folha-laudo {
     --background: 0 0% 100%;
     --foreground: 0 0% 10%;

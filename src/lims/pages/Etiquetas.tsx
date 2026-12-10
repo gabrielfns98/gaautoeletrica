@@ -23,6 +23,10 @@ import type { Amostra } from '../types';
 export default function Etiquetas() {
   const { estado, pode } = useBancada();
   const [formato, setFormato] = useState<FormatoEtiqueta>('a4-3x8');
+  /* Quantas etiquetas cada amostra leva: uma no saco, outra no copo da
+     bancada, outra na caixa do arquivo — cada laboratório tem o seu. */
+  const [copias, setCopias] = useState<'1' | '2' | '3' | '4'>('1');
+  const porAmostra = Number(copias);
   const [loteId, setLoteId] = useState<string>('todos');
   const [busca, setBusca] = useState('');
 
@@ -74,7 +78,7 @@ export default function Etiquetas() {
         acoes={
           <Button onClick={() => window.print()} disabled={amostras.length === 0}>
             <Printer className="h-4 w-4" />
-            Imprimir {amostras.length > 0 ? `(${amostras.length})` : ''}
+            Imprimir {amostras.length > 0 ? `(${amostras.length * porAmostra})` : ''}
           </Button>
         }
       />
@@ -100,17 +104,26 @@ export default function Etiquetas() {
         </BarraFiltros>
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <Segmentos
-            valor={formato}
-            aoMudar={setFormato}
-            opcoes={(Object.keys(FORMATOS_ETIQUETA) as FormatoEtiqueta[]).map((f) => ({
-              valor: f, rotulo: FORMATOS_ETIQUETA[f].rotulo,
-            }))}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Segmentos
+              valor={formato}
+              aoMudar={setFormato}
+              opcoes={(Object.keys(FORMATOS_ETIQUETA) as FormatoEtiqueta[]).map((f) => ({
+                valor: f, rotulo: FORMATOS_ETIQUETA[f].rotulo,
+              }))}
+            />
+            <span className="text-xs text-muted-foreground">Por amostra</span>
+            <Segmentos
+              valor={copias}
+              aoMudar={setCopias}
+              opcoes={(['1', '2', '3', '4'] as const).map((n) => ({ valor: n, rotulo: `${n}×` }))}
+            />
+          </div>
           <p className="text-xs text-muted-foreground">
             {amostras.length === 240
-              ? 'Mostrando as 240 primeiras — refine o filtro para imprimir o resto.'
-              : `${amostras.length} ${amostras.length === 1 ? 'etiqueta' : 'etiquetas'}`}
+              ? 'Mostrando as 240 primeiras amostras — refine o filtro para imprimir o resto.'
+              : `${amostras.length * porAmostra} ${amostras.length * porAmostra === 1 ? 'etiqueta' : 'etiquetas'}`
+                + (porAmostra > 1 ? ` · ${amostras.length} ${amostras.length === 1 ? 'amostra' : 'amostras'}` : '')}
           </p>
         </div>
       </Secao>
@@ -132,16 +145,16 @@ export default function Etiquetas() {
           className="folha-etiquetas grid w-max justify-start gap-2 bg-white p-3"
           style={{ gridTemplateColumns: `repeat(${medidas.colunas}, ${medidas.largura})` }}
         >
-          {amostras.map((a) => (
+          {amostras.flatMap((a) => Array.from({ length: porAmostra }, (_, i) => (
             <Etiqueta
-              key={a.id}
+              key={`${a.id}-${i}`}
               amostra={a}
               cliente={clientePorId.get(a.clienteId)?.nome ?? ''}
               grupo={grupoPorId.get(a.grupoId)?.abreviacao ?? ''}
               altura={medidas.altura}
               barras={medidas.barras}
             />
-          ))}
+          )))}
         </div>
         </div>
       )}

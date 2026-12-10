@@ -264,6 +264,15 @@ function DetalheAmostra({
                   { rotulo: 'Recepção', valor: dataHora(amostra.dataRecepcao) },
                   { rotulo: 'Prazo de entrega', valor: fData(amostra.prazoEntrega) },
                   { rotulo: 'Posição na bandeja', valor: <span className="num">{amostra.posicaoBandeja ?? '—'}</span> },
+                  // Depois da análise, onde a amostra está: no arquivo desde quando, ou quando saiu.
+                  ...(amostra.arquivadaEm
+                    ? [{
+                        rotulo: 'Arquivo',
+                        valor: amostra.descartadaEm
+                          ? `Descartada em ${fData(amostra.descartadaEm)}`
+                          : `Guardada desde ${fData(amostra.arquivadaEm)}`,
+                      }]
+                    : []),
                 ]}
               />
             </div>

@@ -52,7 +52,12 @@ export function liberarAmostras(candidatas: UUID[], base: Base, agora: Date): Ba
   if (prontas.length === 0) return base;
 
   const liberadas = new Set(prontas.map((a) => a.id));
-  const amostras = base.amostras.map((a) => (liberadas.has(a.id) ? { ...a, status: 'liberada' as const } : a));
+  // Liberada é analisada: a amostra segue para o arquivo com a etiqueta,
+  // e a data de entrada é a que conta o prazo de guarda.
+  const quando = agora.toISOString();
+  const amostras = base.amostras.map((a) => (liberadas.has(a.id)
+    ? { ...a, status: 'liberada' as const, arquivadaEm: a.arquivadaEm ?? quando }
+    : a));
 
   let laudos = base.laudos;
   const jaEmLaudo = new Set(

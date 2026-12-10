@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import * as catalogo from './catalogo';
 import { COM_BANCO, supabase } from './supabase';
 import { apagarEstado, deslocarDatas, gravarEstado, lerEstado, type Gaveta } from './persistencia';
+import { completarArquivoDemonstracao } from '../lib/arquivo';
 import { liberarAmostras } from '../lib/liberacao';
 import {
   apagarEnsaio,
@@ -272,6 +273,7 @@ type Acao =
   | { tipo: 'atualizar-ensaio'; ensaioId: UUID; dados: Partial<Ensaio> }
   | { tipo: 'lancar-resultados'; entradas: Array<{ ensaioId: UUID; valor: number }>; analistaId: UUID }
   | { tipo: 'atualizar-amostra'; amostraId: UUID; dados: Partial<Amostra> }
+  | { tipo: 'descartar-amostras'; amostraIds: UUID[]; quando: string }
   | { tipo: 'criar-recepcao'; lote: LoteRecepcao; amostras: Amostra[]; ensaios: Ensaio[] }
   | { tipo: 'incluir-ensaios'; ensaios: Ensaio[] }
   | { tipo: 'remover-ensaio'; ensaioId: UUID }
@@ -397,6 +399,16 @@ function redutor(estado: EstadoBancada, acao: Acao): EstadoBancada {
 
     case 'atualizar-amostra':
       return { ...estado, amostras: mesclar(estado.amostras, acao.amostraId, acao.dados) };
+
+    case 'descartar-amostras': {
+      const ids = new Set(acao.amostraIds);
+      return {
+        ...estado,
+        amostras: estado.amostras.map((a) => (ids.has(a.id) && !a.descartadaEm
+          ? { ...a, descartadaEm: acao.quando }
+          : a)),
+      };
+    }
 
     case 'salvar-modelo-importacao':
       return {
@@ -676,9 +688,13 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
            com as mesmas distâncias de tempo. Dado de laboratório de
            verdade nunca tem a data mexida. */
         const passou = Date.now() - guardado.salvoEm.getTime();
-        const estadoGuardado = gaveta === 'demonstracao' && passou > 10 * 60_000
+        const deslocado = gaveta === 'demonstracao' && passou > 10 * 60_000
           ? deslocarDatas(guardado.estado, passou)
           : guardado.estado;
+        // Guardada antes do arquivo de amostras: as liberadas entram nele.
+        const estadoGuardado = gaveta === 'demonstracao'
+          ? completarArquivoDemonstracao(deslocado, new Date())
+          : deslocado;
         despachar({ tipo: 'carregar-salvo', estado: estadoGuardado });
         setSalvoEm(guardado.salvoEm);
       } else {
@@ -1030,6 +1046,22 @@ export function useAcoes() {
   }, [despachar, auditar, persistir]);
 
   /**
+   * Descarte de uma caixa do arquivo, ao fim do prazo de guarda. A
+   * amostra não some: fica no histórico com a data em que saiu, que é
+   * o que o auditor pergunta quando o cliente contesta um laudo velho.
+   */
+  const descartarAmostras = useCallback((amostraIds: UUID[], caixa: string) => {
+    if (amostraIds.length === 0) return;
+    const quando = new Date().toISOString();
+    despachar({ tipo: 'descartar-amostras', amostraIds, quando });
+    persistir('descarte das amostras', async () => {
+      await Promise.all(amostraIds.map((id) => gravarAmostra(id, { descartadaEm: quando })));
+    });
+    auditar('Registrou descarte', 'Arquivo', caixa,
+      `${amostraIds.length} ${amostraIds.length === 1 ? 'amostra descartada' : 'amostras descartadas'} da caixa ${caixa}`);
+  }, [despachar, auditar, persistir]);
+
+  /**
    * Cancelamento guarda o motivo no próprio registro: "cancelada" sem
    * justificativa é exatamente o que o auditor pede para explicar.
    */
@@ -1321,7 +1353,7 @@ export function useAcoes() {
 
   return {
     registrarLeitura, salvarCalibracao, lancarResultados, aprovarEnsaio, repetirEnsaio,
-    mudarStatusAmostra, editarAmostra, cancelarAmostra, incluirEnsaios, removerEnsaio,
+    mudarStatusAmostra, editarAmostra, cancelarAmostra, descartarAmostras, incluirEnsaios, removerEnsaio,
     salvarModeloImportacao,
     registrarCQ, emitirLaudo, enviarLaudo, emitirNota, baixarTitulo,
     moverOportunidade, movimentarEstoque, salvarUsuario, salvarPapel,
