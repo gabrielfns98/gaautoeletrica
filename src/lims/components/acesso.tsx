@@ -5,12 +5,13 @@
    ============================================================ */
 
 import { useState } from 'react';
-import { FlaskConical, Loader2, TriangleAlert } from 'lucide-react';
+import { Loader2, TriangleAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+import { MarcaSistema } from './MarcaSistema';
 import { exigirBanco } from '../data/supabase';
 
 function Moldura({ children }: { children: React.ReactNode }) {
@@ -23,15 +24,7 @@ function Moldura({ children }: { children: React.ReactNode }) {
 
 function Marca() {
   return (
-    <div className="mb-8 flex items-center gap-3">
-      <span className="flex h-10 w-10 items-center justify-center rounded-[var(--radius)] bg-primary/15 text-primary">
-        <FlaskConical className="h-5 w-5" />
-      </span>
-      <div>
-        <p className="font-marca text-2xl leading-none">Bancada</p>
-        <p className="label-micro mt-1">Gestão laboratorial</p>
-      </div>
-    </div>
+    <MarcaSistema tamanho="grande" className="mb-8" />
   );
 }
 

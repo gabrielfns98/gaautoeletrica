@@ -102,7 +102,7 @@ export async function POST(request: Request): Promise<Response> {
 
         const final = await stream.finalMessage();
         if (final.stop_reason === 'refusal') {
-          escrever('\n\nNão consigo ajudar com essa pergunta. Posso explicar como usar alguma tela do Bancada?');
+          escrever('\n\nNão consigo ajudar com essa pergunta. Posso explicar como usar alguma tela do Safra LIMS?');
         } else if (final.stop_reason === 'max_tokens') {
           escrever('\n\n(A resposta ficou longa demais e foi interrompida. Pergunte por uma parte de cada vez.)');
         }

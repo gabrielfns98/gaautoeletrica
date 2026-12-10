@@ -25,6 +25,7 @@ import { useAcoes, useBancada, useFilaPh } from '../data/store';
 import { nomeCurto } from '../lib/format';
 import { Assistente } from './Assistente';
 import { DialogoRecomecar } from './Recomecar';
+import { MarcaSistema } from './MarcaSistema';
 import { COMERCIAL_ADIADO, adiado } from '../escopo';
 import { ROTULO_MODULO } from '../lib/rbac';
 import { MODULOS } from '../types';
@@ -142,15 +143,7 @@ function Marca({ aoFechar }: { aoFechar: () => void }) {
   return (
     <div className="relative px-4 pb-3 pt-5">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-[hsl(var(--primary))] text-[hsl(var(--primary-foreground))] shadow-[0_4px_12px_-4px_hsl(var(--primary)/0.6)]">
-            <FlaskConical className="h-[1.15rem] w-[1.15rem]" />
-          </span>
-          <div className="min-w-0">
-            <p className="font-marca text-[1.55rem] leading-none text-foreground">Bancada</p>
-            <p className="mt-1 text-[0.68rem] font-medium leading-none text-muted-foreground">Gestão laboratorial</p>
-          </div>
-        </div>
+        <MarcaSistema />
         <Button
           variant="ghost"
           size="icon"
@@ -376,7 +369,7 @@ function Topo({ aoAbrirMenu }: { aoAbrirMenu: () => void }) {
       ) : (
         <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
           <Activity className="h-3.5 w-3.5 text-[hsl(var(--success))]" />
-          <span>Bancada operante</span>
+          <span>Laboratório em operação</span>
           <span className="text-muted-foreground/40">·</span>
           <span className="num">{estado.amostras.filter((a) => a.status === 'em-analise').length} amostras em análise</span>
         </div>

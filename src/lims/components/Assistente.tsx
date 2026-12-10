@@ -21,6 +21,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
 import { useBancada } from '../data/store';
+import { NOME_SISTEMA } from '../marca';
 import {
   LIMITE_CARACTERES, SUGESTOES, TELAS, buscarNoGuia, telaDoCaminho,
 } from '../assistente/guia';
@@ -206,14 +207,14 @@ export function Assistente() {
       {aberto && (
         <section
           role="dialog"
-          aria-label="Assistente do Bancada"
+          aria-label={`Assistente do ${NOME_SISTEMA}`}
           onKeyDown={(e) => { if (e.key === 'Escape') setAberto(false); }}
           className="fixed bottom-20 right-4 z-50 flex max-h-[min(72vh,40rem)] w-[min(24rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-[var(--radius-lg)] border border-[hsl(var(--line))] bg-background shadow-2xl"
         >
           <header className="flex items-center gap-2 border-b border-[hsl(var(--line-soft))] px-4 py-3">
             <LifeBuoy className="h-4 w-4 text-primary" />
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold text-foreground">Assistente do Bancada</p>
+              <p className="text-sm font-semibold text-foreground">Assistente do {NOME_SISTEMA}</p>
               <p className="truncate text-[0.68rem] text-muted-foreground">
                 {soGuia ? 'Respondendo pelo guia do sistema' : `Ajuda sobre a tela ${tela}`}
               </p>
