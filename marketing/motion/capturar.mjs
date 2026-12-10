@@ -46,6 +46,9 @@ const navegador = await chromium.launch();
 const contexto = await navegador.newContext({
   viewport: { width: LARGURA, height: ALTURA },
   deviceScaleFactor: 2,
+  // Manhã em Tóquio: o painel cumprimenta com "Bom dia" a qualquer hora da gravação.
+  timezoneId: 'Asia/Tokyo',
+  locale: 'pt-BR',
 });
 // O tema fica guardado no navegador; definido antes de o sistema abrir.
 await contexto.addInitScript((tema) => localStorage.setItem('bancada:tema', tema), TEMA);

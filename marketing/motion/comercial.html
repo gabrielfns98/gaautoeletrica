@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Bancada — apresentação comercial</title>
+<title>Safra LIMS — apresentação comercial</title>
 <!--
-  Vídeo de apresentação comercial do Bancada, software da DSM
+  Vídeo de apresentação comercial do Safra LIMS, software da DSM
   Tecnologia Científica.
 
   Mostra o sistema funcionando: um cliente novo do cadastro ao laudo
@@ -71,6 +71,7 @@
   #marca { left: 0; top: 0; font: 400 230px/1 var(--serif); letter-spacing: -0.015em; color: var(--navy);
            white-space: nowrap; transform-origin: 0 0; }
   #marca span { display: inline-block; }
+  #marca .sufixo { margin-left: 0.14em; font: 600 0.28em/1 var(--sans); letter-spacing: 0.14em; color: var(--teal); }
   #marca-rotulo { top: 650px; font: 600 30px/1 var(--sans); text-transform: uppercase; color: var(--teal-titulo); }
   #marca-dsm { top: 716px; align-items: center; gap: 18px; font: 400 30px/1 var(--sans); color: var(--cinza); }
   #marca-dsm img { height: 56px; width: auto; }
@@ -87,6 +88,7 @@
   /* ---------- rodapé durante o fluxo ---------- */
   #rodape-marca { left: 120px; top: 1003px; display: flex; align-items: center; gap: 14px; }
   #rodape-marca .nome { font: 400 36px/1 var(--serif); color: var(--navy); }
+  #rodape-marca .sufixo { margin-left: 7px; font: 600 12px/1 var(--sans); letter-spacing: 0.14em; color: var(--teal); }
   #rodape-marca .sep { width: 1px; height: 26px; background: var(--linha); }
   #rodape-marca .de { display: flex; align-items: center; gap: 12px; font: 500 16px/1 var(--sans); color: var(--cinza); }
   #rodape-marca img { height: 38px; width: auto; }
@@ -203,10 +205,10 @@
 
   <p class="centro" id="ab-apresenta"><span>apresenta</span></p>
 
-  <div class="abs" id="marca" aria-label="Bancada"><span>B</span><span>a</span><span>n</span><span>c</span><span>a</span><span>d</span><span>a</span></div>
+  <div class="abs" id="marca" aria-label="Safra LIMS"><span>S</span><span>a</span><span>f</span><span>r</span><span>a</span><span class="sufixo">LIMS</span></div>
   <p class="centro" id="marca-rotulo"><span>Gestão laboratorial</span></p>
   <p class="centro" id="marca-dsm"><span>um software</span><img src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica"></p>
-  <p class="abs" id="pilula">Sistema web · LIMS</p>
+  <p class="abs" id="pilula">Sistema web</p>
   <p class="abs" id="slogan">Gestão completa do laboratório de <strong>solos, plantas e demais análises</strong> — da chegada da amostra ao laudo assinado.</p>
   <div class="abs" id="legenda-painel"><span>Painel do laboratório em tempo real</span></div>
 
@@ -214,14 +216,14 @@
   <div id="passos"></div>
 
   <div class="abs" id="rodape-marca">
-    <span class="nome">Bancada</span>
+    <span class="nome">Safra<span class="sufixo">LIMS</span></span>
     <span class="sep"></span>
     <span class="de">um software <img src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica"></span>
   </div>
   <p class="centro" id="aviso"><span>Telas reais do sistema · dados fictícios de demonstração</span></p>
 
   <div class="abs" id="janela">
-    <div id="barra"><i></i><i></i><i></i><span id="barra-titulo">Bancada</span></div>
+    <div id="barra"><i></i><i></i><i></i><span id="barra-titulo">Safra LIMS</span></div>
     <div id="tela">
       <div id="quadros"></div>
       <div class="abs" id="foco"></div>
@@ -258,7 +260,7 @@
 
   <div class="abs" id="fim-anel"></div>
   <img class="abs" id="fim-logo" src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica">
-  <h2 class="abs fim-linha" id="fim-l1">Leve o Bancada</h2>
+  <h2 class="abs fim-linha" id="fim-l1">Leve o Safra LIMS</h2>
   <h2 class="abs fim-linha" id="fim-l2">para o <b>seu laboratório</b></h2>
   <p class="abs" id="fim-sub">Agende uma demonstração on-line e veja o sistema funcionando com a rotina do seu laboratório.</p>
   <div class="abs" id="fim-cta">Agende sua demonstração
@@ -266,7 +268,7 @@
   </div>
   <div class="abs" id="fim-cartao">
     <img src="assets/marca/logo-dsm-branco-recorte.svg" alt="DSM Tecnologia Científica">
-    <p class="software"><strong>Bancada</strong> é um software da<br>DSM Tecnologia Científica.</p>
+    <p class="software"><strong>Safra LIMS</strong> é um software da<br>DSM Tecnologia Científica.</p>
     <div class="contatos">
       <strong id="contato-telefone"></strong>
       <span id="contato-email"></span>
@@ -366,28 +368,28 @@ const NUMERO = M['laudo-pdf'].numero;
    ao início do plano. `quadro` é a tela; `troca` põe a tela "depois"
    do clique por cima; `seq` é a leitura de pH quadro a quadro. */
 const PLANOS = [
-  { id: 'painel', quadro: 'painel', ini: 6.0, fim: 10.4, barra: 'Bancada — Painel',
+  { id: 'painel', quadro: 'painel', ini: 6.0, fim: 10.4, barra: 'Safra LIMS — Painel',
     camera: [[0, CHEIA], [2.0, CHEIA], [3.6, () => enquadrar('painel', 'indicadores', 1.3)]] },
-  { id: 'cliente', quadro: 'cliente', ini: 10.4, fim: 12.8, barra: 'Bancada — Clientes',
+  { id: 'cliente', quadro: 'cliente', ini: 10.4, fim: 12.8, barra: 'Safra LIMS — Clientes',
     camera: [[0, CHEIA]],
     cursor: { de: [760, 520], alvo: ['cliente', 'botao'], chega: 1.15, clica: 1.45 } },
-  { id: 'recepcao', quadro: 'recepcao-antes', ini: 12.8, fim: 17.4, barra: 'Bancada — Recepção',
+  { id: 'recepcao', quadro: 'recepcao-antes', ini: 12.8, fim: 17.4, barra: 'Safra LIMS — Recepção',
     troca: { quadro: 'recepcao-depois', t: 1.55 },
     camera: [[0, CHEIA], [2.0, CHEIA], [3.0, () => enquadrar('recepcao-depois', 'aviso', 2.0)]],
     cursor: { de: [700, 420], alvo: ['recepcao-antes', 'botao'], chega: 1.05, clica: 1.4, some: 2.1 },
     destaque: { quadro: 'recepcao-depois', caixa: 'aviso', ini: 2.75 } },
-  { id: 'etiquetas', quadro: 'etiquetas', ini: 17.4, fim: 21.9, barra: 'Bancada — Etiquetas',
+  { id: 'etiquetas', quadro: 'etiquetas', ini: 17.4, fim: 21.9, barra: 'Safra LIMS — Etiquetas',
     camera: [[0, CHEIA], [0.8, CHEIA], [1.9, () => enquadrar('etiquetas', 'etiqueta', 2.2)]],
     destaque: { quadro: 'etiquetas', caixa: 'etiqueta', ini: 1.6 } },
-  { id: 'bancada', quadro: 'bancada-antes', ini: 21.9, fim: 28.8, barra: 'Bancada — Aquisição',
+  { id: 'bancada', quadro: 'bancada-antes', ini: 21.9, fim: 28.8, barra: 'Safra LIMS — Aquisição',
     seq: { nome: 'bancada', ini: 1.35, fim: 5.9 },
     camera: [[0, CHEIA], [1.5, CHEIA], [2.5, () => enquadrar('bancada', 'mostrador', 1.6)]],
     cursor: { de: [520, 380], alvo: ['bancada-antes', 'botao'], chega: 0.95, clica: 1.25, some: 1.9 },
     destaque: { quadro: 'bancada', caixa: 'mostrador', ini: 5.7 } },
-  { id: 'resultados', quadro: 'resultados', ini: 28.8, fim: 32.2, barra: 'Bancada — Resultados',
+  { id: 'resultados', quadro: 'resultados', ini: 28.8, fim: 32.2, barra: 'Safra LIMS — Resultados',
     camera: [[0, CHEIA], [0.6, CHEIA], [1.6, () => enquadrar('resultados', 'calculados', 1.9)]],
     destaque: { quadro: 'resultados', caixa: 'calculados', ini: 1.35 } },
-  { id: 'revisao', quadro: 'revisao-antes', ini: 32.2, fim: 38.0, barra: 'Bancada — Revisão',
+  { id: 'revisao', quadro: 'revisao-antes', ini: 32.2, fim: 38.0, barra: 'Safra LIMS — Revisão',
     troca: { quadro: 'revisao-depois', t: 1.75 },
     camera: [[0, CHEIA], [2.2, CHEIA], [3.2, () => enquadrar('revisao-depois', 'aviso', 2.0)]],
     cursor: { de: [600, 520], alvo: ['revisao-antes', 'botao'], chega: 1.25, clica: 1.6, some: 2.3 },

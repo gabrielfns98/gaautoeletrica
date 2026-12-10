@@ -2,9 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Bancada — vídeo promocional</title>
+<title>Safra LIMS — vídeo promocional</title>
 <!--
-  Vídeo promocional do Bancada, com a marca da DSM, que distribui.
+  Vídeo promocional do Safra LIMS, software da DSM Tecnologia Científica.
 
   A identidade segue o material comercial que a DSM já mostra aos
   clientes: fundo claro, azul-marinho e verde-água, o fluxo em setas
@@ -72,10 +72,11 @@
               font: 700 84px/1.12 var(--sans); letter-spacing: -0.02em; color: var(--navy); }
   #ab-frase span { display: block; }
 
-  /* ---------- marca Bancada ---------- */
+  /* ---------- marca Safra LIMS ---------- */
   #marca { left: 0; top: 0; font: 400 230px/1 var(--serif); letter-spacing: -0.015em; color: var(--navy);
            white-space: nowrap; transform-origin: 0 0; }
   #marca span { display: inline-block; }
+  #marca .sufixo { margin-left: 0.14em; font: 600 0.28em/1 var(--sans); letter-spacing: 0.14em; color: var(--teal); }
   #marca-rotulo { top: 640px; font: 600 30px/1 var(--sans); text-transform: uppercase; color: var(--teal-escuro); }
   #pilula { left: 120px; top: 0; padding: 12px 22px 11px; border: 2px solid var(--navy); border-radius: 999px;
             font: 600 16px/1 var(--sans); letter-spacing: 0.2em; text-transform: uppercase; color: var(--navy); }
@@ -163,6 +164,9 @@
   #fim-cartao { left: 120px; top: 800px; width: 1680px; height: 196px; border-radius: 30px; background: #0f2a3d;
                 display: flex; align-items: center; justify-content: space-between; padding: 0 64px; }
   #fim-cartao img { height: 92px; width: auto; }
+  #fim-cartao .software { flex: 1; margin-left: 40px; padding-left: 40px; border-left: 1px solid rgba(255, 255, 255, 0.18);
+                          font: 400 26px/1.4 var(--sans); color: rgba(255, 255, 255, 0.78); }
+  #fim-cartao .software strong { font-weight: 600; color: #fff; }
   .contatos { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
   .contatos strong { font: 600 42px/1 var(--sans); color: #2fd1bf; letter-spacing: -0.01em; }
   .contatos span { font: 400 27px/1 var(--sans); color: #fff; }
@@ -184,9 +188,9 @@
   </h1>
 
   <!-- marca e apresentação -->
-  <div class="abs" id="marca" aria-label="Bancada"><span>B</span><span>a</span><span>n</span><span>c</span><span>a</span><span>d</span><span>a</span></div>
+  <div class="abs" id="marca" aria-label="Safra LIMS"><span>S</span><span>a</span><span>f</span><span>r</span><span>a</span><span class="sufixo">LIMS</span></div>
   <p class="centro" id="marca-rotulo"><span>Gestão laboratorial</span></p>
-  <p class="abs" id="pilula">Sistema web · LIMS</p>
+  <p class="abs" id="pilula">Sistema web</p>
   <p class="abs" id="slogan">Gestão completa do laboratório de <strong>solos, plantas e demais análises</strong>.</p>
   <p class="abs" id="rodape-rotulo">Gestão laboratorial</p>
 
@@ -199,7 +203,7 @@
 
   <!-- janela do sistema -->
   <div class="abs" id="janela">
-    <div id="barra"><i></i><i></i><i></i><span id="barra-titulo">Bancada — Painel</span></div>
+    <div id="barra"><i></i><i></i><i></i><span id="barra-titulo">Safra LIMS — Painel</span></div>
     <div id="tela">
       <div id="camera"></div>
       <div class="abs" id="foco"></div>
@@ -229,8 +233,8 @@
 
   <!-- encerramento -->
   <div class="abs" id="fim-anel"></div>
-  <p class="abs" id="fim-pilula">Bancada · Gestão laboratorial</p>
-  <h2 class="abs fim-linha" id="fim-l1">Leve o Bancada</h2>
+  <p class="abs" id="fim-pilula">Safra LIMS · Gestão laboratorial</p>
+  <h2 class="abs fim-linha" id="fim-l1">Leve o Safra LIMS</h2>
   <h2 class="abs fim-linha" id="fim-l2">para o <b>seu laboratório</b></h2>
   <p class="abs" id="fim-sub">Agende uma demonstração on-line e veja o sistema funcionando com a rotina do seu laboratório.</p>
   <div class="abs" id="fim-cta">Agende sua demonstração
@@ -238,6 +242,7 @@
   </div>
   <div class="abs" id="fim-cartao">
     <img src="assets/marca/logo-dsm-branco-recorte.svg" alt="DSM Tecnologia Científica">
+    <p class="software"><strong>Safra LIMS</strong> é um software da<br>DSM Tecnologia Científica.</p>
     <div class="contatos">
       <strong id="contato-telefone"></strong>
       <span id="contato-email"></span>
@@ -261,16 +266,16 @@ const M = window.MANIFESTO;
    ============================================================ */
 
 const PASSOS = [
-  { tela: 'recepcao', dur: 3.15, seta: 'Recepção', barra: 'Bancada — Recepção', zoom: 2.0,
+  { tela: 'recepcao', dur: 3.15, seta: 'Recepção', barra: 'Safra LIMS — Recepção', zoom: 2.0,
     titulo: 'Protocolo por <b>lote</b>.',
     sub: 'Abertura automática dos ensaios e conferência na entrada.' },
-  { tela: 'etiquetas', dur: 3.15, seta: 'Etiquetas', barra: 'Bancada — Etiquetas', zoom: 2.4,
+  { tela: 'etiquetas', dur: 3.15, seta: 'Etiquetas', barra: 'Safra LIMS — Etiquetas', zoom: 2.4,
     titulo: 'Código de barras em <b>cada amostra</b>.',
     sub: 'Etiquetas em A4 ou térmica; o leitor acha a amostra.' },
-  { tela: 'bancada', dur: 3.15, seta: 'Bancada', barra: 'Bancada — Aquisição', zoom: 2.0,
+  { tela: 'bancada', dur: 3.15, seta: 'Bancada', barra: 'Safra LIMS — Aquisição', zoom: 2.0,
     titulo: 'O aparelho <b>envia</b> o valor.',
     sub: 'pHmetro integrado; calibração vencida bloqueia a leitura.' },
-  { tela: 'revisao', dur: 3.15, seta: 'Revisão', barra: 'Bancada — Revisão', zoom: 2.0,
+  { tela: 'revisao', dur: 3.15, seta: 'Revisão', barra: 'Safra LIMS — Revisão', zoom: 2.0,
     titulo: 'Ninguém aprova o <b>próprio</b> resultado.',
     sub: 'Segregação de funções e trilha de auditoria, no padrão ISO/IEC 17025.' },
   { tela: 'laudo', dur: 3.35, seta: 'Laudo', barra: `${M.laudo.numero}.pdf`, zoom: 2.2,
@@ -682,7 +687,7 @@ function camera(t) {
   // Título da janela troca no meio da passagem.
   const trocas = PASSOS.map((p) => p.ini + 0.45);
   const atual = trocas.filter((x) => t >= x).length;
-  const texto = atual === 0 ? 'Bancada — Painel' : PASSOS[atual - 1].barra;
+  const texto = atual === 0 ? 'Safra LIMS — Painel' : PASSOS[atual - 1].barra;
   if (el['barra-titulo'].textContent !== texto) el['barra-titulo'].textContent = texto;
   const perto = Math.min(...trocas.map((x) => Math.abs(t - x)));
   el['barra-titulo'].style.opacity = clamp(perto / 0.2).toFixed(4);

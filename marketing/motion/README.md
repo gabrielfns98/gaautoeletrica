@@ -1,6 +1,6 @@
-# Vídeos do Bancada
+# Vídeos do Safra LIMS
 
-Dois vídeos, os dois com a marca da DSM, dona do software:
+Dois vídeos do Safra LIMS, software da DSM Tecnologia Científica:
 
 - **Promocional** (`motion.html`, 29,5 s): chamada curta, para redes sociais.
 - **Apresentação comercial** (`comercial.html`, 60 s): mostra o sistema
@@ -34,17 +34,17 @@ em PDF), com a massa de demonstração.
 
 ```bash
 # 1. sistema rodando, com a massa de demonstração
-npx vite --host 127.0.0.1 --port 8080
+npx vite --config vite.bancada.config.ts --host 127.0.0.1 --port 8090
 
 # 2. telas (tema claro; --tema escuro para o outro)
-node marketing/motion/capturar.mjs
+node marketing/motion/capturar.mjs http://127.0.0.1:8090
 
-# 3. vídeo inteiro em marketing/motion/saida/bancada-dsm.mp4
-node marketing/motion/renderizar.mjs
+# 3. vídeo inteiro em marketing/motion/saida/safra-lims-promocional.mp4
+node marketing/motion/renderizar.mjs --nome safra-lims-promocional
 
 # apresentação comercial: telas novas e vídeo de 60 s
-node marketing/motion/capturar-comercial.mjs
-node marketing/motion/renderizar.mjs --pagina comercial.html --nome bancada-dsm-apresentacao
+node marketing/motion/capturar-comercial.mjs http://127.0.0.1:8090
+node marketing/motion/renderizar.mjs --pagina comercial.html --nome safra-lims-apresentacao
 
 # só alguns instantes, em PNG, para revisar
 node marketing/motion/renderizar.mjs --quadros 3,8.2,15
