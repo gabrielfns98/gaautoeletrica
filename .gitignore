@@ -28,3 +28,5 @@ dist-ssr
 # ficam fora do repositório (ele é público e a logo é da DSM).
 marketing/motion/assets/
 marketing/motion/saida/
+marketing/apresentacao/telas/
+marketing/apresentacao/saida/
