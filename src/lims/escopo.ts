@@ -15,10 +15,29 @@
 
 import type { Modulo } from './types';
 
-/** Módulos guardados para depois. */
-const ADIADOS: ReadonlySet<Modulo> = new Set<Modulo>(['financeiro', 'fiscal']);
+/**
+ * Módulos guardados para depois.
+ *
+ * 'ph' é a Bancada (estação de aquisição: fila por equipamento,
+ * calibração do pHmetro, leitura pela porta serial). No teste o
+ * laboratório pediu para tirar ("pode remover esse BANCADA tbm"):
+ * a leitura de pH é digitada em Resultados, como todas as outras.
+ * A estação fica no código para quando o pHmetro for ligado ao
+ * computador.
+ */
+const ADIADOS: ReadonlySet<Modulo> = new Set<Modulo>(['financeiro', 'fiscal', 'ph']);
 
 export const adiado = (modulo: Modulo): boolean => ADIADOS.has(modulo);
+
+/**
+ * Dos adiados, os que têm volta marcada para a próxima fase. O aviso
+ * do "Ver como" cita só estes: a Bancada saiu a pedido, e dizer que
+ * ela "volta na próxima fase" seria prometer o que ninguém pediu.
+ */
+const PROXIMA_FASE: ReadonlySet<Modulo> = new Set<Modulo>(['financeiro', 'fiscal']);
+
+export const previstoParaProximaFase = (modulo: Modulo): boolean =>
+  adiado(modulo) && PROXIMA_FASE.has(modulo);
 
 /**
  * A parte comercial do CRM — funil de oportunidades e propostas —

@@ -7,24 +7,35 @@
    ============================================================ */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Eraser, ListFilter, Printer, Save, Search, TableProperties, TriangleAlert } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  CheckCheck, Eraser, ListFilter, Lock, Printer, Save, Search, TableProperties, TriangleAlert,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription,
+  AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { useAcoes, useBancada, useIndices } from '../data/store';
+import { COM_BANCO } from '../data/supabase';
+import { MOTIVO_BLOQUEIO, bloqueioDaLiberacao } from '../lib/liberacao';
+import type { BloqueioLiberacao } from '../lib/liberacao';
 import { classificarPh, corDoPh } from '../lib/ph';
 import { data as fData, numero } from '../lib/format';
-import { CabecalhoPagina, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
+import { BarraFixa, CabecalhoPagina, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
 import { SelecaoBusca } from '../components/SelecaoBusca';
 import type { TomStatus } from '../components/primitivos';
 import type { Amostra, Ensaio, GrupoAnaliseId, Parametro, TipoAnalise } from '../types';
 import { PlanilhaTrabalho } from './resultados/PlanilhaTrabalho';
+import { rota } from '../base';
 
 type Modo = 'lista' | 'lancamento';
 type Situacao = 'pendente' | 'parcial' | 'lido' | 'aprovado';
@@ -59,8 +70,9 @@ const FILTROS_VAZIOS: Filtros = {
 const digitosProtocolo = (p: string) => Number(p.replace(/\D/g, '')) || 0;
 
 export default function Resultados() {
-  const { estado, unidade, pode } = useBancada();
-  const { lancarResultados } = useAcoes();
+  const { estado, unidade, pode, papel, usuario } = useBancada();
+  const { lancarResultados, aprovarEnsaio } = useAcoes();
+  const irPara = useNavigate();
   const { clientePorId, grupoPorId, parametroPorId, tipoAnalisePorId, ensaiosPorAmostra } = useIndices();
 
   const [filtros, setFiltros] = useState<Filtros>({ ...FILTROS_VAZIOS, unidadeId: unidade.id });
@@ -68,6 +80,9 @@ export default function Resultados() {
   const [modo, setModo] = useState<Modo>('lista');
   const [valores, setValores] = useState<Record<string, string>>({});
   const [planilhaAberta, setPlanilhaAberta] = useState(false);
+  /* Amostras marcadas na Lista para liberar (quem aprova resultado). */
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set());
+  const [confirmarLiberacao, setConfirmarLiberacao] = useState(false);
 
   /* Atalhos de outras telas (ficha da amostra, Amostras): já chegam com a
      corrida filtrada e, se pedido, com a planilha aberta ou a grade pronta. */
@@ -227,15 +242,83 @@ export default function Resultados() {
   const pesquisar = () => {
     setAplicados({ ...filtros });
     setValores({});
+    setMarcadas(new Set());
   };
 
   const limpar = () => {
     setFiltros({ ...FILTROS_VAZIOS, unidadeId: unidade.id });
     setAplicados(null);
     setValores({});
+    setMarcadas(new Set());
   };
 
   const podeLancar = pode('analises:editar');
+
+  /* ---------------- liberação (responsável técnico) ---------------- */
+
+  /* "Como eu seleciono para enviar o resultado?" — quem aprova marca as
+     amostras LIDAS na Lista e libera de uma vez: os ensaios são
+     aprovados e a amostra entra no laudo, que espera a assinatura em
+     Laudos. A regra de cada ensaio é a mesma da Revisão. */
+  const podeLiberar = pode('analises:aprovar');
+  const visiveis = useMemo(() => encontradas.slice(0, 200), [encontradas]);
+
+  const bloqueios = useMemo(() => {
+    const mapa = new Map<string, BloqueioLiberacao | undefined>();
+    if (!podeLiberar) return mapa;
+    for (const a of visiveis) {
+      mapa.set(a.id, bloqueioDaLiberacao(ensaiosPorAmostra.get(a.id) ?? [], papel, usuario));
+    }
+    return mapa;
+  }, [podeLiberar, visiveis, ensaiosPorAmostra, papel, usuario]);
+
+  const prontas = useMemo(
+    () => (podeLiberar ? visiveis.filter((a) => bloqueios.get(a.id) === undefined) : []),
+    [podeLiberar, visiveis, bloqueios],
+  );
+  const lidasPorVoce = useMemo(
+    () => visiveis.filter((a) => bloqueios.get(a.id) === 'lida-por-voce').length,
+    [visiveis, bloqueios],
+  );
+  const selecionadas = useMemo(() => prontas.filter((a) => marcadas.has(a.id)), [prontas, marcadas]);
+  const ensaiosALiberar = useMemo(
+    () => selecionadas.flatMap(
+      (a) => (ensaiosPorAmostra.get(a.id) ?? []).filter((e) => e.status !== 'aprovado')),
+    [selecionadas, ensaiosPorAmostra],
+  );
+  const todasProntasMarcadas = prontas.length > 0 && selecionadas.length === prontas.length;
+
+  const marcarAmostra = (id: string, marcar: boolean) => setMarcadas((atual) => {
+    const nova = new Set(atual);
+    if (marcar) nova.add(id); else nova.delete(id);
+    return nova;
+  });
+  const marcarTodasProntas = () =>
+    setMarcadas(todasProntasMarcadas ? new Set() : new Set(prontas.map((a) => a.id)));
+
+  const liberar = () => {
+    const amostras = selecionadas;
+    const ids = ensaiosALiberar.map((e) => e.id);
+    if (amostras.length === 0 || ids.length === 0) {
+      toast.error('Nenhuma amostra pronta selecionada.');
+      return;
+    }
+    ids.forEach((id) => aprovarEnsaio(id));
+    setMarcadas(new Set());
+    const resultados = `${ids.length} ${ids.length === 1 ? 'resultado aprovado' : 'resultados aprovados'}`;
+    toast.success(
+      amostras.length === 1 ? `Amostra ${amostras[0].protocolo} liberada.` : `${amostras.length} amostras liberadas.`,
+      {
+        // Com banco, o laudo é montado pelo servidor; não prometer o que a tela não fez.
+        description: COM_BANCO
+          ? `${resultados}.`
+          : `${resultados}. O laudo está em Laudos, esperando a assinatura do responsável técnico; de lá ele é enviado ao cliente.`,
+        action: !COM_BANCO && pode('laudos:ver')
+          ? { label: 'Abrir Laudos', onClick: () => irPara(rota('/laudos')) }
+          : undefined,
+      },
+    );
+  };
 
   /* A planilha sai da corrida filtrada; sem pesquisa feita, vale o filtro
      que está na tela (por padrão, tudo o que está em aberto). */
@@ -249,7 +332,7 @@ export default function Resultados() {
       <CabecalhoPagina
         eyebrow="Análises"
         titulo="Resultados"
-        descricao="Onde o analista lança o que leu na bancada. Bipe o copo ou informe a faixa de amostras, imprima a planilha de trabalho e digite na grade: Enter e as setas andam na coluna."
+        descricao="Onde o analista lança o que leu na bancada e o responsável técnico libera para o laudo. Bipe o copo ou informe a faixa de amostras, imprima a planilha de trabalho e digite na grade: Enter e as setas andam na coluna."
         acoes={
           aplicados && (
             <Segmentos
@@ -397,7 +480,8 @@ export default function Resultados() {
           <Vazio
             icone={ListFilter}
             titulo="Defina a corrida"
-            descricao="1. Bipe o código de barras do copo, ou informe a amostra inicial e a final do pedido. 2. Pesquisar. 3. Imprima a planilha de trabalho para a bancada e, com as leituras, lance os valores na aba Lançamento."
+            descricao={`1. Bipe o código de barras do copo, ou informe a amostra inicial e a final do pedido. 2. Pesquisar. 3. Imprima a planilha de trabalho para a bancada e, com as leituras, lance os valores na aba Lançamento.${
+              podeLiberar ? ' 4. Para liberar: na Lista, marque as amostras LIDAS e clique em Liberar resultados.' : ''}`}
             acao={(
               <Button variant="outline" onClick={pesquisar} className="gap-2">
                 <Search className="h-4 w-4" /> Ver tudo o que está em aberto
@@ -410,11 +494,22 @@ export default function Resultados() {
           <Vazio icone={Search} titulo="Nenhuma amostra nesse filtro" descricao="Confira a faixa, a análise e o período." />
         </Secao>
       ) : modo === 'lista' ? (
+        <>
         <Secao semPadding>
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-sm">
               <thead>
                 <tr className="border-b border-[hsl(var(--line-soft))]">
+                  {podeLiberar && (
+                    <th className="w-10 py-2.5 pl-4 pr-0 text-left">
+                      <Checkbox
+                        checked={selecionadas.length === 0 ? false : todasProntasMarcadas ? true : 'indeterminate'}
+                        onCheckedChange={marcarTodasProntas}
+                        disabled={prontas.length === 0}
+                        aria-label="Marcar todas as amostras prontas para liberar"
+                      />
+                    </th>
+                  )}
                   {['Amostra', 'Análise', 'Tipo de análise', 'Profundidade', 'Propriedade', 'Talhão', 'Cultura', 'Situação']
                     .map((t, i) => (
                       <th key={t} className={cn('label-micro whitespace-nowrap px-4 py-2.5 font-medium',
@@ -423,10 +518,39 @@ export default function Resultados() {
                 </tr>
               </thead>
               <tbody>
-                {encontradas.slice(0, 200).map((a) => {
+                {visiveis.map((a) => {
                   const sit = situacao(a);
+                  const bloqueio = bloqueios.get(a.id);
+                  const marcavel = podeLiberar && bloqueio === undefined;
+                  const marcada = marcavel && marcadas.has(a.id);
                   return (
-                    <tr key={a.id} className="border-b border-[hsl(var(--line-soft))] last:border-0">
+                    <tr
+                      key={a.id}
+                      onClick={marcavel ? () => marcarAmostra(a.id, !marcada) : undefined}
+                      className={cn('border-b border-[hsl(var(--line-soft))] last:border-0',
+                        marcavel && 'cursor-pointer hover:bg-[hsl(var(--surface-raised))]',
+                        marcada && 'bg-primary/5')}
+                    >
+                      {podeLiberar && (
+                        <td className="w-10 py-2.5 pl-4 pr-0" onClick={(e) => e.stopPropagation()}>
+                          {sit === 'aprovado' ? (
+                            <CheckCheck className="h-4 w-4 text-[hsl(var(--success))]" aria-label="Já liberada" />
+                          ) : bloqueio === 'lida-por-voce' ? (
+                            <span title={MOTIVO_BLOQUEIO[bloqueio]} className="inline-flex">
+                              <Lock className="h-3.5 w-3.5 text-muted-foreground/60" aria-label={MOTIVO_BLOQUEIO[bloqueio]} />
+                            </span>
+                          ) : (
+                            <span title={bloqueio ? MOTIVO_BLOQUEIO[bloqueio] : undefined} className="inline-flex">
+                              <Checkbox
+                                checked={marcada}
+                                disabled={!marcavel}
+                                onCheckedChange={(v) => marcarAmostra(a.id, v === true)}
+                                aria-label={`Marcar a amostra ${a.protocolo} para liberar`}
+                              />
+                            </span>
+                          )}
+                        </td>
+                      )}
                       <td className="num whitespace-nowrap px-4 py-2.5 text-xs font-medium">{a.protocolo}</td>
                       <td className="px-4 py-2.5 text-xs uppercase text-muted-foreground">{grupoPorId.get(a.grupoId)?.nome}</td>
                       <td className="num px-4 py-2.5 text-xs">{a.tipoAnaliseId ? tipoAnalisePorId.get(a.tipoAnaliseId)?.codigo : '—'}</td>
@@ -449,6 +573,41 @@ export default function Resultados() {
             </p>
           )}
         </Secao>
+
+        {podeLiberar && (
+          <BarraFixa className="mt-4">
+            <CheckCheck className="h-4 w-4 shrink-0 text-primary" />
+            <div className="min-w-0 flex-1">
+              <p className="num text-sm text-foreground">
+                {selecionadas.length > 0
+                  ? `${selecionadas.length} de ${prontas.length} ${prontas.length === 1 ? 'amostra pronta marcada' : 'amostras prontas marcadas'} · ${ensaiosALiberar.length} ${ensaiosALiberar.length === 1 ? 'resultado' : 'resultados'}`
+                  : prontas.length > 0
+                    ? `${prontas.length} ${prontas.length === 1 ? 'amostra pronta' : 'amostras prontas'} para liberar. Marque na lista e clique em Liberar resultados.`
+                    : 'Nenhuma amostra pronta para liberar nesta pesquisa: só sai a amostra com todas as leituras lançadas (LIDO).'}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {lidasPorVoce > 0
+                  ? `${lidasPorVoce} ${lidasPorVoce === 1 ? 'amostra lida' : 'amostras lidas'} por você: outro responsável técnico libera (ISO/IEC 17025). `
+                  : ''}
+                Liberar aprova os resultados; o laudo vai para Laudos, onde é assinado e enviado ao cliente.
+              </p>
+            </div>
+            {selecionadas.length > 0 ? (
+              <Button variant="ghost" size="sm" onClick={() => setMarcadas(new Set())} className="text-xs">
+                limpar
+              </Button>
+            ) : prontas.length > 0 && (
+              <Button variant="outline" size="sm" onClick={marcarTodasProntas} className="text-xs">
+                Marcar todas as prontas
+              </Button>
+            )}
+            <Button onClick={() => setConfirmarLiberacao(true)} disabled={selecionadas.length === 0} className="gap-2">
+              <CheckCheck className="h-4 w-4" />
+              Liberar resultados{selecionadas.length > 0 ? ` (${selecionadas.length})` : ''}
+            </Button>
+          </BarraFixa>
+        )}
+        </>
       ) : (
         <div id="grade-lancamento" className="scroll-mt-24 space-y-5">
           {!podeLancar && (
@@ -518,7 +677,7 @@ export default function Resultados() {
           ))}
 
           {podeLancar && (
-            <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-[hsl(var(--line-strong))] bg-[hsl(var(--card))] px-5 py-3.5 shadow-lg">
+            <BarraFixa>
               <TableProperties className="h-4 w-4 shrink-0 text-primary" />
               <p className="num flex-1 text-sm text-foreground">
                 {pendencias.length === 0
@@ -531,12 +690,35 @@ export default function Resultados() {
                 </Button>
               )}
               <Button onClick={gravar} disabled={pendencias.length === 0} className="gap-2">
-                <Save className="h-4 w-4" /> Gravar
+                <Save className="h-4 w-4" /> Gravar e enviar para revisão
               </Button>
-            </div>
+            </BarraFixa>
           )}
         </div>
       )}
+
+      <AlertDialog open={confirmarLiberacao} onOpenChange={setConfirmarLiberacao}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {selecionadas.length === 1
+                ? `Liberar a amostra ${selecionadas[0].protocolo}?`
+                : `Liberar ${selecionadas.length} amostras?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {ensaiosALiberar.length} {ensaiosALiberar.length === 1 ? 'resultado será aprovado' : 'resultados serão aprovados'} no
+              nome de {usuario.nome}.
+              {!COM_BANCO && ' As amostras saem para o laudo, que fica em Laudos esperando a assinatura do responsável técnico; depois de assinado, é de lá que ele é enviado ao cliente.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={liberar} className="gap-2">
+              <CheckCheck className="h-4 w-4" /> Liberar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <PlanilhaTrabalho
         aberta={planilhaAberta}

@@ -31,7 +31,7 @@ import {
 import { lerXlsx, matrizParaTexto } from '../lib/xlsx';
 import type { LinhaValidada, SituacaoLinha, TabelaLida } from '../lib/importacao';
 import { dataHora, numero } from '../lib/format';
-import { CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
+import { BarraFixa, CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
 import type { TomStatus } from '../components/primitivos';
 import { SelecaoBusca } from '../components/SelecaoBusca';
 import { opcoesClientesAtivos } from '../lib/clientes';
@@ -624,7 +624,7 @@ function ImportarResultados() {
             </div>
           </Secao>
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-[hsl(var(--line-strong))] bg-[hsl(var(--card))] px-5 py-3.5 shadow-lg">
+          <BarraFixa>
             <CheckCircle2 className="h-4 w-4 shrink-0 text-primary" />
             <p className="num flex-1 text-sm text-foreground">
               {paraGravar.length} {paraGravar.length === 1 ? 'resultado será gravado' : 'resultados serão gravados'}
@@ -632,7 +632,7 @@ function ImportarResultados() {
             <Button onClick={importar} disabled={paraGravar.length === 0 || !pode('analises:editar')} className="gap-2">
               <Upload className="h-4 w-4" /> Importar
             </Button>
-          </div>
+          </BarraFixa>
         </>
       )}
     </div>
@@ -943,7 +943,7 @@ function ImportarAmostras() {
             </div>
           </Secao>
 
-          <div className="sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-[hsl(var(--line-strong))] bg-[hsl(var(--card))] px-5 py-3.5 shadow-lg">
+          <BarraFixa>
             <Download className="h-4 w-4 shrink-0 text-primary" />
             <p className="num flex-1 text-sm text-foreground">
               {aceitas.length} {aceitas.length === 1 ? 'amostra será criada' : 'amostras serão criadas'}
@@ -952,7 +952,7 @@ function ImportarAmostras() {
             <Button onClick={importar} disabled={aceitas.length === 0 || !pode('amostras:criar')} className="gap-2">
               <Upload className="h-4 w-4" /> Importar
             </Button>
-          </div>
+          </BarraFixa>
         </>
       )}
     </div>

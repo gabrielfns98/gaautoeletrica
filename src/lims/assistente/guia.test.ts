@@ -113,6 +113,18 @@ describe('buscarNoGuia', () => {
     expect(buscarNoGuia('recepcao de lote')[0].id).toBe('recepcao');
   });
 
+  /* A segunda rodada de perguntas do João. */
+  it('acha como selecionar e enviar o resultado', () => {
+    expect(buscarNoGuia('como eu seleciono para enviar o resultado?')[0].id).toBe('resultados');
+  });
+
+  it('pH é lançado em Resultados; a Bancada explica que saiu do menu', () => {
+    expect(buscarNoGuia('onde lanço o pH?')[0].id).toBe('resultados');
+    const bancada = buscarNoGuia('cadê o menu bancada?')[0];
+    expect(bancada.id).toBe('bancada');
+    expect(bancada.texto).toMatch(/saiu do menu/);
+  });
+
   it('pergunta sem relação não devolve nada', () => {
     expect(buscarNoGuia('qual a capital da França')).toEqual([]);
   });

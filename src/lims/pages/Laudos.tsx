@@ -440,7 +440,7 @@ function PreVisualizacao({
                   onClick={() => {
                     if (montado.totalResultados === 0) {
                       toast.error('Laudo sem resultado aprovado', {
-                        description: 'Aprove os ensaios na tela de Revisão antes de assinar.',
+                        description: 'Libere a amostra em Resultados (ou aprove os ensaios na Revisão) antes de assinar.',
                       });
                       return;
                     }

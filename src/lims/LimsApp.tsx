@@ -62,10 +62,19 @@ export default function LimsApp() {
           <Route path="importacao" element={<Protegido modulo="amostras"><Importacao /></Protegido>} />
           <Route path="etiquetas" element={<Protegido modulo="amostras"><Etiquetas /></Protegido>} />
           <Route path="amostras" element={<Protegido modulo="amostras"><Amostras /></Protegido>} />
-          <Route path="bancada" element={<Protegido modulo="ph"><EstacaoAquisicao /></Protegido>} />
-          {/* O endereço antigo continua respondendo: ele já está em
-              favorito e no histórico de quem usou a demonstração. */}
-          <Route path="ph" element={<Navigate to={rota('/bancada')} replace />} />
+          {/* A Bancada saiu do menu a pedido do laboratório: a leitura
+              de pH é lançada em Resultados. Quem tinha o endereço em
+              favorito (ou o antigo /ph) cai lá. */}
+          <Route
+            path="bancada"
+            element={adiado('ph')
+              ? <Navigate to={rota('/resultados')} replace />
+              : <Protegido modulo="ph"><EstacaoAquisicao /></Protegido>}
+          />
+          <Route
+            path="ph"
+            element={<Navigate to={rota(adiado('ph') ? '/resultados' : '/bancada')} replace />}
+          />
           <Route path="resultados" element={<Protegido modulo="analises"><Resultados /></Protegido>} />
           <Route path="ensaios" element={<Protegido modulo="analises"><Ensaios /></Protegido>} />
           <Route path="qualidade" element={<Protegido modulo="analises"><Qualidade /></Protegido>} />

@@ -12,7 +12,8 @@
    continua sendo ato do responsável técnico, na tela de laudos.
    ============================================================ */
 
-import type { Amostra, Ensaio, Laudo, UUID } from '../types';
+import { podeAprovarEnsaio } from './rbac';
+import type { Amostra, Ensaio, Laudo, Papel, Usuario, UUID } from '../types';
 
 interface Base {
   amostras: Amostra[];
@@ -88,4 +89,52 @@ export function liberarAmostras(candidatas: UUID[], base: Base, agora: Date): Ba
     jaEmLaudo.add(a.id);
   }
   return { ...base, amostras, laudos };
+}
+
+/* ---------------- liberar a amostra inteira ---------------- */
+
+/**
+ * Por que a amostra ainda não pode ser liberada de uma vez — todos os
+ * ensaios em aberto aprovados juntos — por quem está operando.
+ */
+export type BloqueioLiberacao =
+  | 'sem-ensaio'
+  | 'ja-aprovada'
+  | 'faltam-leituras'
+  | 'fora-de-revisao'
+  | 'lida-por-voce'
+  | 'sem-permissao';
+
+export const MOTIVO_BLOQUEIO: Record<BloqueioLiberacao, string> = {
+  'sem-ensaio': 'Amostra sem ensaio.',
+  'ja-aprovada': 'Já liberada.',
+  'faltam-leituras': 'Faltam leituras: lance todos os elementos antes de liberar.',
+  'fora-de-revisao': 'Há ensaio que ainda não foi lido (em bancada ou para repetir).',
+  'lida-por-voce': 'Lida por você: outro responsável técnico libera (ISO/IEC 17025).',
+  'sem-permissao': 'Seu papel não permite liberar resultados.',
+};
+
+/**
+ * A regra é a da Revisão, aplicada a cada ensaio em aberto da amostra:
+ * precisa estar lido (ou revisado) e não pode ter sido lido por quem
+ * aprova. Devolve o primeiro impedimento, ou nada quando pode liberar.
+ */
+export function bloqueioDaLiberacao(
+  ensaiosDaAmostra: Ensaio[],
+  papel: Papel | undefined,
+  usuario: Usuario | undefined,
+): BloqueioLiberacao | undefined {
+  if (ensaiosDaAmostra.length === 0) return 'sem-ensaio';
+  const abertos = ensaiosDaAmostra.filter((e) => e.status !== 'aprovado');
+  if (abertos.length === 0) return 'ja-aprovada';
+
+  const naoLidos = abertos.filter((e) => e.status !== 'lido' && e.status !== 'revisado');
+  if (naoLidos.some((e) => e.valor === undefined)) return 'faltam-leituras';
+  if (naoLidos.length > 0) return 'fora-de-revisao';
+
+  for (const e of abertos) {
+    if (podeAprovarEnsaio(papel, usuario, e.analistaId).permitido) continue;
+    return usuario && e.analistaId === usuario.id ? 'lida-por-voce' : 'sem-permissao';
+  }
+  return undefined;
 }

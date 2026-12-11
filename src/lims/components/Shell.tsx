@@ -26,7 +26,7 @@ import { nomeCurto } from '../lib/format';
 import { Assistente } from './Assistente';
 import { DialogoRecomecar } from './Recomecar';
 import { MarcaSistema } from './MarcaSistema';
-import { COMERCIAL_ADIADO, adiado } from '../escopo';
+import { COMERCIAL_ADIADO, adiado, previstoParaProximaFase } from '../escopo';
 import { ROTULO_MODULO } from '../lib/rbac';
 import { MODULOS } from '../types';
 import type { Modulo, Papel } from '../types';
@@ -257,7 +257,7 @@ function RodapeLateral() {
 /** Os módulos do papel que estão guardados para a próxima fase. */
 function alcanceDoPapel(papel: Papel | undefined) {
   const vistos = MODULOS.filter((m) => papel?.permissoes.includes(`${m}:ver`));
-  return { adiados: vistos.filter((m) => adiado(m)) };
+  return { adiados: vistos.filter((m) => previstoParaProximaFase(m)) };
 }
 
 /**
@@ -325,8 +325,9 @@ function AvisoVerComo() {
         Você está vendo o sistema como <strong>{papel.nome}</strong>. {papel.descricao}
         {nomesAdiados.length > 0 && (
           <span className="mt-1 block text-muted-foreground">
-            Os módulos {nomesAdiados.join(' e ')} deste papel estão previstos para a próxima fase
-            e ainda não aparecem no menu.
+            {nomesAdiados.length === 1
+              ? `O módulo ${nomesAdiados[0]} deste papel está previsto para a próxima fase e ainda não aparece no menu.`
+              : `Os módulos ${nomesAdiados.join(' e ')} deste papel estão previstos para a próxima fase e ainda não aparecem no menu.`}
           </span>
         )}
         <span className="mt-1 block text-xs text-muted-foreground">

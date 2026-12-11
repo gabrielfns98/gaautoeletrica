@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Amostra, Ensaio, Laudo } from '../types';
-import { amostraPronta, liberarAmostras, proximoNumeroLaudo } from './liberacao';
+import type { Amostra, Ensaio, Laudo, Papel, Usuario } from '../types';
+import { PAPEIS_PADRAO } from './rbac';
+import {
+  MOTIVO_BLOQUEIO, amostraPronta, bloqueioDaLiberacao, liberarAmostras, proximoNumeroLaudo,
+} from './liberacao';
 
 const amostra = (id: string, extra: Partial<Amostra> = {}) => ({
   id, clienteId: 'cli-1', grupoId: 'solo', loteRecepcaoId: 'lote-1', status: 'em-analise', ...extra,
@@ -86,5 +89,52 @@ describe('liberarAmostras', () => {
     const r = liberarAmostras(['a1', 'a2'], base, AGORA);
     expect(r.amostras.map((a) => a.status)).toEqual(['cancelada', 'liberada']);
     expect(r.laudos).toHaveLength(1);
+  });
+});
+
+describe('bloqueioDaLiberacao', () => {
+  const papel = (id: string) => PAPEIS_PADRAO.find((p) => p.id === id) as Papel;
+  const rt = papel('papel-rt');
+  const analista = papel('papel-analista');
+  const helena = { id: 'u-rt', nome: 'Helena' } as Usuario;
+  const lido = (id: string, analistaId = 'u-analista', valor: number | undefined = 5.2) =>
+    ({ id, amostraId: 'a1', status: 'lido', valor, analistaId }) as Ensaio;
+
+  it('libera quando todo ensaio em aberto está lido por outra pessoa', () => {
+    const ensaios = [lido('e1'), lido('e2'), { ...lido('e3'), status: 'aprovado' } as Ensaio];
+    expect(bloqueioDaLiberacao(ensaios, rt, helena)).toBeUndefined();
+  });
+
+  it('revisado também pode sair', () => {
+    expect(bloqueioDaLiberacao([{ ...lido('e1'), status: 'revisado' } as Ensaio], rt, helena)).toBeUndefined();
+  });
+
+  it('segura a amostra enquanto falta leitura', () => {
+    const ensaios = [lido('e1'), { id: 'e2', amostraId: 'a1', status: 'pendente' } as Ensaio];
+    expect(bloqueioDaLiberacao(ensaios, rt, helena)).toBe('faltam-leituras');
+    const repetir = { id: 'e3', amostraId: 'a1', status: 'repetir' } as Ensaio;
+    expect(bloqueioDaLiberacao([lido('e1'), repetir], rt, helena)).toBe('faltam-leituras');
+  });
+
+  it('não libera ensaio com valor que não chegou a "lido"', () => {
+    const emBancada = { ...lido('e2'), status: 'em-bancada' } as Ensaio;
+    expect(bloqueioDaLiberacao([lido('e1'), emBancada], rt, helena)).toBe('fora-de-revisao');
+  });
+
+  it('ninguém libera o que leu (ISO/IEC 17025)', () => {
+    expect(bloqueioDaLiberacao([lido('e1'), lido('e2', 'u-rt')], rt, helena)).toBe('lida-por-voce');
+  });
+
+  it('analista não libera', () => {
+    expect(bloqueioDaLiberacao([lido('e1')], analista, helena)).toBe('sem-permissao');
+  });
+
+  it('amostra já aprovada ou sem ensaio não entra', () => {
+    expect(bloqueioDaLiberacao([{ ...lido('e1'), status: 'aprovado' } as Ensaio], rt, helena)).toBe('ja-aprovada');
+    expect(bloqueioDaLiberacao([], rt, helena)).toBe('sem-ensaio');
+  });
+
+  it('todo impedimento tem explicação', () => {
+    for (const texto of Object.values(MOTIVO_BLOQUEIO)) expect(texto.length).toBeGreaterThan(5);
   });
 });

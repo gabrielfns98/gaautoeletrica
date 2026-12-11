@@ -18,6 +18,7 @@ import {
 } from '../components/primitivos';
 import type { Calibracao, Equipamento } from '../types';
 import { rota } from '../base';
+import { adiado } from '../escopo';
 
 const ROTULO_VERIFICACAO: Record<string, string> = {
   'calibracao-multiponto': 'Calibração multiponto',
@@ -93,9 +94,13 @@ export default function Equipamentos() {
         titulo="Equipamentos"
         descricao="Parque instalado, controle metrológico de todo aparelho que gera resultado e cronograma de manutenção preventiva."
         acoes={
-          <Button asChild variant="outline" className="gap-2">
-            <Link to={rota('/bancada')}><Gauge className="h-4 w-4" /> Abrir bancada</Link>
-          </Button>
+          /* Com a Bancada guardada, o botão levaria a uma tela que não
+             existe mais no menu. */
+          !adiado('ph') && (
+            <Button asChild variant="outline" className="gap-2">
+              <Link to={rota('/bancada')}><Gauge className="h-4 w-4" /> Abrir bancada</Link>
+            </Button>
+          )
         }
       />
 

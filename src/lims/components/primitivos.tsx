@@ -134,6 +134,25 @@ export function Pilula({
 
 /* ---------------- Seção com moldura ---------------- */
 
+/**
+ * Barra de ação que gruda no pé da tela enquanto a lista rola. Deixa
+ * livre o canto direito, onde fica o botão Ajuda (fixo): sem essa
+ * folga o botão cobre o fim da barra — justamente onde mora a ação
+ * principal ("Gravar e enviar para re…").
+ */
+export function BarraFixa({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div
+      className={cn(
+        'sticky bottom-4 z-20 mr-28 flex flex-wrap items-center gap-3 rounded-[var(--radius-lg)] border border-[hsl(var(--line-strong))] bg-[hsl(var(--card))] px-5 py-3.5 shadow-lg',
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function Secao({
   titulo, descricao, acoes, children, className, semPadding,
 }: {

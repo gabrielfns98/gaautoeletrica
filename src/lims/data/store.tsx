@@ -32,6 +32,7 @@ import {
 import type { CargaBancada } from './repositorio';
 import { Carregando, Entrar, FalhaCarga } from '../components/acesso';
 import { PAPEIS_PADRAO } from '../lib/rbac';
+import { adiado } from '../escopo';
 import { CRITERIOS, avaliarCQ, calcularCalibracao } from '../lib/ph';
 import { entradasDerivadas } from '../lib/formula';
 import { apurarNotaServico } from '../lib/fiscal';
@@ -823,8 +824,11 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
     (permissao: Permissao) => papel?.permissoes.includes(permissao) ?? false,
     [papel],
   );
+  /* Módulo guardado para depois não aparece para ninguém, qualquer
+     que seja o papel: nem no menu, nem na lista que o assistente
+     recebe das telas que a pessoa enxerga. */
   const podeVerModulo = useCallback(
-    (modulo: Modulo) => pode(`${modulo}:ver`),
+    (modulo: Modulo) => !adiado(modulo) && pode(`${modulo}:ver`),
     [pode],
   );
 

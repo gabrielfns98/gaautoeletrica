@@ -61,7 +61,7 @@ A aba Papéis e permissões mostra e edita a matriz de módulo × ação de cada
     titulo: 'Receber amostras (protocolar lote)',
     palavras: ['recepcao', 'recepção', 'lote', 'protocolar', 'protocolo', 'receber', 'entrada', 'amostra nova', 'nao conformidade', 'não conformidade', 'escopo', 'pedido', 'venda', 'comprovante', 'balcao', 'balcão'],
     texto: `Menu Recepção → Novo protocolo. Escolha o grupo de análise (Solo, Foliar, Fertilizantes…), o cliente, a quantidade de amostras, a prioridade, a transportadora e, se houver, a nota fiscal de remessa. Em Escopo de ensaios, marque o que será analisado. Desligue "Amostras conformes na entrada" para registrar uma não conformidade (massa insuficiente, embalagem danificada etc.) e descreva em Observações.
-Protocolar lote cria as amostras e os ensaios na hora; eles aparecem na fila da bancada. Logo depois aparece o botão Imprimir protocolo: é o comprovante do pedido para o cliente levar, com o número do pedido, as amostras numeradas, as análises e o valor. Para reimprimir, clique no pedido em Pedidos recebidos. Para imprimir as etiquetas do lote, use o menu Etiquetas.
+Protocolar lote cria as amostras e os ensaios na hora; eles já aparecem em Resultados, para o analista lançar. Logo depois aparece o botão Imprimir protocolo: é o comprovante do pedido para o cliente levar, com o número do pedido, as amostras numeradas, as análises e o valor. Para reimprimir, clique no pedido em Pedidos recebidos. Para imprimir as etiquetas do lote, use o menu Etiquetas.
 Se o cliente não aparece na lista, cadastre-o antes em Clientes.`,
   },
   {
@@ -86,31 +86,32 @@ Para não mapear as colunas toda vez, salve um modelo de importação por equipa
     titulo: 'Amostras: consultar, editar, cancelar',
     palavras: ['amostra', 'amostras', 'acervo', 'ficha', 'editar amostra', 'cancelar amostra', 'incluir analise', 'retirar analise', 'rastreabilidade'],
     texto: `Menu Amostras: lista de todas as amostras, com busca e filtros. Clique numa amostra para abrir a ficha completa, com os ensaios, o histórico e a interpretação dos resultados.
-Na ficha: Lançar resultados desta amostra e Planilha de trabalho do pedido (atalhos para a bancada), editar os dados da amostra, incluir ou retirar uma análise, cancelar a amostra (o histórico fica) e reimprimir a etiqueta.
+Na ficha: Lançar resultados desta amostra e Planilha de trabalho do pedido (atalhos para o lançamento), editar os dados da amostra, incluir ou retirar uma análise, cancelar a amostra (o histórico fica) e reimprimir a etiqueta.
 Para o analista: o botão Lançar resultados, no alto da tela Amostras, leva direto ao Menu Resultados.`,
   },
   {
     id: 'resultados',
-    titulo: 'Lançar resultados (trabalho do analista)',
-    palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases', 'planilha de trabalho', 'folha de trabalho', 'mapa de trabalho'],
+    titulo: 'Lançar e liberar resultados',
+    palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases', 'planilha de trabalho', 'folha de trabalho', 'mapa de trabalho', 'selecionar', 'seleciono', 'enviar resultado', 'enviar o resultado', 'liberar resultado', 'liberar resultados', 'liberar o resultado', 'marcar amostras', 'ph', 'phmetro'],
     texto: `Menu Resultados (também pelo botão Lançar resultados no Painel e em Amostras, e pela ficha da amostra). Primeiro defina a corrida: bipe o código de barras do copo, ou filtre por faixa de amostra, análise, tipo de análise, situação e data de entrada, e clique em Pesquisar. Para pegar tudo o que está em aberto, use o botão Ver tudo o que está em aberto.
 A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pelo SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula.
-Ao gravar, os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado.
+Ao gravar (botão Gravar e enviar para revisão), os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado. A leitura do pHmetro é lançada aqui também, como as outras.
+Para liberar (enviar o resultado para o laudo), quem tem papel de Responsável Técnico usa a aba Lista: marque a caixinha das amostras com situação LIDO (ou a caixinha do cabeçalho, ou o botão Marcar todas as prontas) e clique em Liberar resultados, na barra de baixo. Os resultados são aprovados, a amostra sai e o laudo vai para Laudos, onde é assinado e enviado ao cliente. Amostra PARCIAL ou PENDENTE ainda tem leitura faltando e não pode ser marcada; amostra com cadeado foi lida por você e precisa de outro responsável técnico.
 Planilha de trabalho: o botão Planilha de trabalho (no alto, ao lado de Pesquisar) imprime a corrida para a bancada; sem pesquisa feita, ela sai com o que está em aberto. Pela ficha da amostra, Planilha de trabalho do pedido já abre com as amostras daquele pedido. Sai uma folha por pacote, em paisagem, com uma casa em branco por leitura. Os calculados vêm hachurados (não se preenche à mão) e a análise não pedida vem em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado.`,
   },
   {
     id: 'bancada',
-    titulo: 'Bancada e leitura em equipamento',
-    palavras: ['bancada', 'phmetro', 'pHmetro', 'ph', 'leitura', 'calibracao', 'calibração', 'tampao', 'tampão', 'eletrodo', 'aquisicao', 'aquisição', 'serial'],
-    texto: `Menu Bancada: fila de leituras por equipamento e a estação de leitura. O número ao lado do item no menu é quanto está na fila.
-O pH é um equipamento entre outros. Para o pHmetro há calibração multiponto com os tampões, conferência de slope e offset, compensação de temperatura e captura automática quando a leitura estabiliza. Equipamento com calibração ou verificação vencida fica bloqueado para leitura até ser recalibrado.
-A leitura direta pela porta serial/USB funciona no Chrome ou no Edge; sem o aparelho conectado, há uma bancada virtual para treino.`,
+    titulo: 'Bancada (estação de leitura) e pH',
+    palavras: ['bancada', 'menu bancada', 'estacao', 'estação', 'aquisicao', 'aquisição', 'serial', 'usb', 'calibracao', 'calibração', 'tampao', 'tampão', 'eletrodo', 'potenciometria', 'potenciometro', 'potenciômetro'],
+    texto: `O menu Bancada (fila de leituras por equipamento, calibração do pHmetro e leitura direta pela porta USB) saiu do menu a pedido do laboratório. Fica guardado para quando o pHmetro for ligado ao computador.
+A leitura de pH é lançada em Resultados, como as outras: pesquise a corrida, abra a aba Lançamento, digite o valor lido e clique em Gravar e enviar para revisão.
+O cadastro dos aparelhos e o controle metrológico (calibração, verificação e manutenção) continuam no menu Equipamentos.`,
   },
   {
     id: 'revisao',
     titulo: 'Revisão e aprovação',
     palavras: ['revisao', 'revisão', 'aprovar', 'aprovacao', 'aprovação', 'liberar', 'repetir', 'segregacao', 'segregação', 'iso 17025', 'rsd', 'replica', 'réplica'],
-    texto: `Menu Revisão: os ensaios por situação (pendentes, em bancada, lidos, revisados, aprovados, repetir). Selecione e aprove, ou mande repetir.
+    texto: `Menu Revisão: os ensaios por situação (pendentes, em bancada, lidos, revisados, aprovados, repetir). Selecione e aprove, ou mande repetir. Para liberar a amostra inteira de uma vez, use Resultados → Lista: marque as amostras LIDAS e clique em Liberar resultados.
 Regra que não se desliga: ninguém aprova o próprio resultado. É a segregação de funções da ISO/IEC 17025, conferida na tela e no banco. Por isso o analista lança e outra pessoa, com papel de Responsável Técnico, aprova.
 Réplicas com RSD acima do critério de aceitação são sinalizadas; os critérios ficam em Configurações → Critérios de aceitação.`,
   },
@@ -125,9 +126,11 @@ Proficiência: os programas interlaboratoriais (PAQLF/Embrapa, IAC) e as rodadas
   {
     id: 'laudos',
     titulo: 'Laudos: emitir, assinar e salvar em PDF',
-    palavras: ['laudo', 'laudos', 'assinar', 'emitir', 'pdf', 'imprimir', 'baixar', 'modelo de laudo', 'foliar', 'analitico', 'analítico', 'lq', '< lq', 'enviar laudo'],
+    palavras: ['laudo', 'laudos', 'assinar', 'emitir', 'pdf', 'imprimir', 'baixar', 'modelo de laudo', 'foliar', 'analitico', 'analítico', 'lq', '< lq', 'enviar laudo', 'enviar ao cliente', 'mandar para o cliente'],
     texto: `Menu Laudos: clique no laudo para abrir. Só resultado aprovado entra no laudo; se não houver nenhum, o sistema avisa em vez de desenhar tabela vazia.
+O laudo nasce quando a amostra é liberada (Resultados → Lista → Liberar resultados, ou a aprovação na Revisão) e fica esperando a assinatura.
 Assinar e emitir: assina com o usuário que está operando (precisa ser Responsável Técnico) e gera o código de verificação pública.
+Enviar ao cliente: aparece depois de assinado e registra o envio para o e-mail do cliente cadastrado em Clientes.
 Imprimir / salvar PDF: abre a caixa de impressão do navegador; escolha "Salvar como PDF". O arquivo já vem com o número do laudo.
 O formato vem do modelo configurado em Cadastros → Modelo do Laudo: Analítico (fertilizantes, com garantia), Tecido Vegetal (foliar, com barra de suficiência) ou genérico. Resultado abaixo do limite de quantificação sai como "< LQ".`,
   },
