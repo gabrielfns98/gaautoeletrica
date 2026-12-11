@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  culturas, grupos, parametros, programasProficiencia, recomendacoesCultura,
+  culturas, formulas, grupos, parametros, programasProficiencia, recomendacoesCultura,
   tabelasRecomendacao, tiposAnalise, tiposEquipamento,
 } from './catalogo';
 import {
@@ -18,6 +18,7 @@ import {
   rodadasProficiencia, verificacoesEquipamento,
 } from './demonstracao';
 import { deRecomendacaoCultura, paraRecomendacaoCultura } from './mapas';
+import { calcularDerivados } from '../lib/formula';
 import { avaliarTendencia, calcularEscore } from '../lib/interlaboratorial';
 import { recomendar, soloDosResultados } from '../lib/recomendacao';
 
@@ -66,6 +67,53 @@ describe('amostras', () => {
       .filter((e) => e.status === 'aprovado' && e.valor === undefined)
       .map((e) => e.id);
     expect(sem).toEqual([]);
+  });
+});
+
+/* SB, CTC, V%, m%, o H+Al pela tabela do SMP e o silte são do sistema,
+   não do sorteio: quem confere à mão (Ca + Mg + K/391) tem de achar o
+   mesmo número que a tela mostra. */
+describe('calculados da demonstração', () => {
+  const parametroPorId = new Map(parametros.map((p) => [p.id, p]));
+  const porAmostra = new Map<string, typeof ensaios>();
+  for (const e of ensaios) porAmostra.set(e.amostraId, [...(porAmostra.get(e.amostraId) ?? []), e]);
+
+  const conferir = () => amostras.flatMap((a) => {
+    const daAmostra = porAmostra.get(a.id) ?? [];
+    const medidos: Record<string, number | undefined> = {};
+    for (const e of daAmostra) {
+      const p = parametroPorId.get(e.parametroId);
+      if (p && e.valor !== undefined) medidos[p.codigo.toUpperCase()] = e.valor;
+    }
+    return calcularDerivados(formulas, parametros, a.grupoId, medidos).flatMap((d) => {
+      const ensaio = daAmostra.find((e) => e.parametroId === d.parametroId);
+      return ensaio ? [{ amostra: a.protocolo, codigo: d.codigo, ensaio, calculado: d.valor }] : [];
+    });
+  });
+
+  it('há calculados gravados para conferir', () => {
+    expect(conferir().filter((c) => c.ensaio.valor !== undefined).length).toBeGreaterThan(400);
+  });
+
+  it('todo calculado gravado bate com a fórmula cadastrada', () => {
+    const diferentes = conferir()
+      .filter((c) => c.ensaio.valor !== undefined && Number.isFinite(c.calculado))
+      .filter((c) => {
+        const casas = parametroPorId.get(c.ensaio.parametroId)!.casasDecimais;
+        return Math.abs(c.ensaio.valor! - c.calculado) > 0.5 * 10 ** -casas + 1e-9;
+      })
+      .map((c) => `${c.amostra} ${c.codigo}: ${c.ensaio.valor} × ${c.calculado}`);
+    expect(diferentes).toEqual([]);
+  });
+
+  it('calculado só tem valor quando os componentes têm, e sai junto com eles', () => {
+    const semComponente = conferir()
+      .filter((c) => c.ensaio.valor !== undefined && !Number.isFinite(c.calculado))
+      .map((c) => `${c.amostra} ${c.codigo}`);
+    const esquecido = conferir()
+      .filter((c) => c.ensaio.valor === undefined && Number.isFinite(c.calculado))
+      .map((c) => `${c.amostra} ${c.codigo}`);
+    expect({ semComponente, esquecido }).toEqual({ semComponente: [], esquecido: [] });
   });
 });
 

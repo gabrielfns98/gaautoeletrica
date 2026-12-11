@@ -26,9 +26,9 @@ import { arquivoDaDemonstracao } from '../lib/arquivo';
 import { etiquetasDaDemonstracao } from '../lib/etiquetas';
 import { iniciais } from '../lib/format';
 import {
-  TABELA_HAL_SMP, grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
+  TABELA_HAL_SMP, formulas, grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
 } from './catalogo';
-import { consultarTabela } from '../lib/formula';
+import { calcularDerivados, consultarTabela } from '../lib/formula';
 import type {
   Amostra, AmostraControle, Calibracao, Cliente, Contato, Ensaio, Equipamento,
   GrupoAnaliseId, Interacao, ItemEstoque, Laudo, LeituraPh,
@@ -644,6 +644,72 @@ function phTipico(grupoId: GrupoAnaliseId, extrator: string): number {
   return entre(4.2, 6.9); // solo em água
 }
 
+const parametroPorId = new Map(parametros.map((p) => [p.id, p]));
+
+/**
+ * Os calculados da amostra (SB, CTC, V%, m%, o H+Al pela tabela do
+ * SMP, o silte) saem da fórmula cadastrada, a partir do que ficou
+ * gravado, como o sistema faz ao gravar. O perfil sorteado não serve
+ * para eles: a SB dele soma um sódio que o pacote não mede, e o H+Al
+ * sai do pH SMP verdadeiro, não do que o pHmetro leu.
+ *
+ * Calculado cujo componente a amostra ainda vai medir fica pendente;
+ * o que já tem todos os componentes saiu junto com o último deles.
+ * Nada aqui sorteia, para o resto da massa continuar o mesmo.
+ */
+function acertarCalculados(grupoId: GrupoAnaliseId, daAmostra: Ensaio[]) {
+  const medidos: Record<string, number | undefined> = {};
+  const aMedir = new Set<string>();
+  for (const e of daAmostra) {
+    const p = parametroPorId.get(e.parametroId);
+    if (!p) continue;
+    if (e.valor !== undefined) medidos[p.codigo.toUpperCase()] = e.valor;
+    else aMedir.add(p.codigo.toUpperCase());
+  }
+
+  const derivados = calcularDerivados(formulas, parametros, grupoId, medidos);
+  const calculados = new Set(derivados.map((d) => d.codigo.toUpperCase()));
+  const semValor = new Map(derivados.filter((d) => !Number.isFinite(d.valor)).map((d) => [d.codigo.toUpperCase(), d]));
+  /* O que falta é medida que a amostra ainda vai fazer, direto ou por
+     outro calculado (a CTC espera a SB, que espera o Ca)? */
+  const esperaMedida = (codigo: string, vistos: Set<string>): boolean => {
+    if (!calculados.has(codigo)) return aMedir.has(codigo);
+    const d = semValor.get(codigo);
+    if (!d || vistos.has(codigo)) return false;
+    vistos.add(codigo);
+    return d.faltando.some((c) => esperaMedida(c.toUpperCase(), vistos));
+  };
+
+  for (const d of derivados) {
+    const ensaio = daAmostra.find((e) => e.parametroId === d.parametroId);
+    const par = parametroPorId.get(d.parametroId);
+    if (!ensaio || !par) continue;
+
+    if (!Number.isFinite(d.valor)) {
+      // Componente que nem está na amostra: o sistema também não calcula, fica o que está.
+      if (!esperaMedida(d.codigo.toUpperCase(), new Set())) continue;
+      Object.assign(ensaio, {
+        status: 'pendente', valor: undefined, analistaId: undefined, revisorId: undefined,
+        dataLeitura: undefined, dataAprovacao: undefined, foraDeFaixa: undefined,
+      } satisfies Partial<Ensaio>);
+      continue;
+    }
+
+    if (ensaio.valor === undefined) {
+      const ultimo = daAmostra
+        .filter((e) => e.valor !== undefined && e.dataLeitura)
+        .sort((a, b) => b.dataLeitura!.localeCompare(a.dataLeitura!))[0];
+      ensaio.status = 'lido';
+      ensaio.analistaId = ultimo?.analistaId;
+      ensaio.dataLeitura = ultimo?.dataLeitura;
+    }
+    ensaio.valor = Number(d.valor.toFixed(par.casasDecimais));
+    if (par.limiteInferior !== undefined) {
+      ensaio.foraDeFaixa = ensaio.valor < par.limiteInferior || ensaio.valor > (par.limiteSuperior ?? Infinity);
+    }
+  }
+}
+
 let seqProtocolo = 14_200;
 const ano = String(HOJE.getFullYear()).slice(2);
 
@@ -743,6 +809,7 @@ for (let l = 0; l < 210; l++) {
       ? pacote.parametroIds.map((id) => parametros.find((p) => p.id === id)!).filter(Boolean)
       : doGrupo;
 
+    const primeiroEnsaio = ensaios.length;
     for (const par of selecionados) {
       const statusEnsaio: Ensaio['status'] =
         status === 'liberada' ? 'aprovado'
@@ -831,6 +898,7 @@ for (let l = 0; l < 210; l++) {
 
       ensaios.push(ensaio);
     }
+    acertarCalculados(grupoLote, ensaios.slice(primeiroEnsaio));
   }
 }
 
