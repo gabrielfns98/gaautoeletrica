@@ -75,11 +75,17 @@ function deslocar(d: number, horaDia?: number): Date {
  * 16h" sorteado às 10h da manhã cairia no futuro e a tela mostraria
  * "em 6 h" num lote já recebido — então o que passar de agora volta para
  * alguns minutos atrás.
+ *
+ * Os minutos são sorteados sempre, usados ou não: sorteados só quando
+ * a hora já passou, a sequência do gerador mudava com a hora em que a
+ * demonstração era aberta — de manhã saía uma massa, à tarde outra, e
+ * o solo podia amanhecer com quase nada em aberto.
  */
 function diasAtras(d: number, horaDia?: number): string {
   const dt = deslocar(d, horaDia);
+  const minutosAtras = inteiro(3, 190);
   return dt.getTime() > AGORA.getTime()
-    ? new Date(AGORA.getTime() - inteiro(3, 190) * 60_000).toISOString()
+    ? new Date(AGORA.getTime() - minutosAtras * 60_000).toISOString()
     : dt.toISOString();
 }
 
@@ -509,25 +515,37 @@ function perfilQuimico(grupoId: GrupoAnaliseId): Record<string, number> {
     const hAl = Math.min(9, Math.max(0.5, Number.isFinite(pelaTabela) ? pelaTabela : hMaisAlPorSmp(smp)));
     // 0 = solo ácido e pobre, 1 = solo corrigido
     const fertilidade = (phH2O - 4.2) / 2.7;
-    const ca = entre(0.4, 1.4) + fertilidade * entre(1.2, 3.4);
+    // De vez em quando um cálcio alto, para a conferência (FOR-SOL-001) mandar repetir.
+    const ca = chance(0.03) ? entre(5.05, 6.6) : entre(0.4, 1.4) + fertilidade * entre(1.2, 3.4);
     const mg = ca * entre(0.22, 0.45);
     const k = entre(28, 190);                 // mg/dm³
     const na = entre(0.01, 0.12);
     const sb = ca + mg + k / 391 + na;        // 391 = massa equivalente do K
     const ctc = sb + hAl;
-    const al = phH2O > 5.6 ? entre(0, 0.12) : entre(0.15, 1.6) * (1 - fertilidade);
+    // Acima de pH 5,6 o alumínio é quase sempre zero: é o que a conferência espera.
+    const al = phH2O > 5.6
+      ? (chance(0.08) ? entre(0.05, 0.12) : 0)
+      : entre(0.15, 1.6) * (1 - fertilidade);
+    // A CTC fica 0 a 5 cmolc acima de 2,5 × MO (%), como na conferência;
+    // uma ou outra amostra foge, para o alerta aparecer na demonstração.
+    const mo = chance(0.05) ? entre(8, 42) : Math.max(6, 4 * (ctc - entre(0.3, 4.4)));
+    // O pH em água fica 0,5 a 1,1 acima do pH em CaCl₂ — salvo uma ou outra leitura a conferir.
+    const phCaCl2 = phH2O - (chance(0.04) ? entre(0.2, 0.42) : entre(0.58, 0.95));
+    // Textura: argila do densímetro, silte por diferença, areia pesada; soma 1000 g/kg.
+    const argila = Math.round(entre(120, 620));
+    const silte = Math.round(entre(40, Math.min(260, 940 - argila)));
 
     return {
       'PH-H2O': phH2O,
-      'PH-CACL2': phH2O - entre(0.4, 0.7),
+      'PH-CACL2': phCaCl2,
       'PH-KCL': phH2O - entre(0.5, 0.9),
       'PH-SMP': smp,
       'H+AL': hAl, AL: al, CA: ca, MG: mg, K: k, NA: na,
       SB: sb, CTC: ctc, V: (sb / ctc) * 100, M: (al / (sb + al)) * 100,
-      MO: entre(8, 42), 'P-MEL': entre(2, 48), 'P-RES': entre(4, 62), 'P-REM': entre(8, 52),
+      MO: mo, 'P-MEL': entre(2, 48), 'P-RES': entre(4, 62), 'P-REM': entre(8, 52),
       S: entre(3, 38), B: entre(0.1, 0.9), CU: entre(0.4, 4.5),
       FE: entre(14, 160), MN: entre(2, 62), ZN: entre(0.3, 6.5),
-      ARG: entre(120, 620),
+      ARG: argila, SILTE: silte, AREIA: 1000 - argila - silte,
     };
   }
 
@@ -629,9 +647,17 @@ function phTipico(grupoId: GrupoAnaliseId, extrator: string): number {
 let seqProtocolo = 14_200;
 const ano = String(HOJE.getFullYear()).slice(2);
 
+const gruposDoCliente = (c: Cliente) => GRUPOS_POR_SEGMENTO[c.segmento] ?? GRUPOS_FREQUENTES;
+
 for (let l = 0; l < 210; l++) {
-  const cliente = escolher(clientes.filter((c) => c.ativo));
-  const diasAtrasRecepcao = inteiro(0, 115);
+  /* Os últimos lotes são a fila destes dias, e metade deles é de solo,
+     o carro-chefe do laboratório. Sem isso, a sorte da semente podia
+     deixar o solo sem nada em aberto, e a demonstração da grade de
+     Resultados (leituras, conferência, textura) ficava sem o que mostrar. */
+  const filaRecente = l >= 200;
+  const soloNaFila = filaRecente && l % 2 === 0;
+  const cliente = escolher(clientes.filter((c) => c.ativo && (!soloNaFila || gruposDoCliente(c).includes('solo'))));
+  const diasAtrasRecepcao = filaRecente ? inteiro(0, 5) : inteiro(0, 115);
   const qtd = inteiro(3, 17);
 
   const lote: LoteRecepcao = {
@@ -647,7 +673,7 @@ for (let l = 0; l < 210; l++) {
   };
   lotesRecepcao.push(lote);
 
-  const grupoLote = escolher(GRUPOS_POR_SEGMENTO[cliente.segmento] ?? GRUPOS_FREQUENTES);
+  const grupoLote: GrupoAnaliseId = soloNaFila ? 'solo' : escolher(gruposDoCliente(cliente));
   const grupo = grupos.find((g) => g.id === grupoLote)!;
 
   for (let a = 0; a < qtd; a++) {

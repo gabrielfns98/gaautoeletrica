@@ -8,7 +8,8 @@
      número à mão e marca na linha as análises que ela vai fazer.
      Para o setor que tem formulário próprio (os de controle dos
      fertilizantes), sai o formulário; para os outros, uma folha em
-     branco por pacote, com as colunas do pacote.
+     branco por pacote, com as colunas do pacote. O foliar leva os
+     dois: o formulário da matéria seca e as folhas dos pacotes.
 
    · Da corrida — as amostras pesquisadas já listadas, na ordem da
      bandeja, com uma casa em branco para cada leitura pedida. A
@@ -113,15 +114,18 @@ function Conteudo({
   ));
 
   /* O setor com formulário próprio imprime os formulários; o que não
-     tem, uma folha em branco por pacote ativo da análise. */
+     tem, uma folha em branco por pacote ativo da análise. Formulário
+     de uma etapa só (a matéria seca do foliar) sai junto das folhas. */
   const formularios = useMemo(() => planilhasDoGrupo(grupoId), [grupoId]);
+  const soFormularios = formularios.length > 0 && formularios.every((f) => !f.complementar);
   const pacotes = useMemo(
-    () => (formularios.length > 0 ? [] : estado.tiposAnalise.filter((t) => t.ativo && t.grupoId === grupoId)),
-    [formularios, estado.tiposAnalise, grupoId],
+    () => (soFormularios ? [] : estado.tiposAnalise.filter((t) => t.ativo && t.grupoId === grupoId)),
+    [soFormularios, estado.tiposAnalise, grupoId],
   );
-  const opcoes = formularios.length > 0
-    ? formularios.map((f) => ({ id: f.id, nome: f.nome }))
-    : pacotes.map((t) => ({ id: t.id, nome: t.codigo }));
+  const opcoes = [
+    ...formularios.map((f) => ({ id: f.id, nome: f.nome })),
+    ...pacotes.map((t) => ({ id: t.id, nome: t.codigo })),
+  ];
 
   const [desmarcadas, setDesmarcadas] = useState<ReadonlySet<string>>(() => new Set());
   const escolhidas = opcoes.filter((o) => !desmarcadas.has(o.id));
@@ -182,9 +186,11 @@ function Conteudo({
                 />
               </div>
               <p className="max-w-xl flex-1 text-xs leading-relaxed text-muted-foreground">
-                {formularios.length > 0
+                {soFormularios
                   ? 'Os formulários de controle do setor, como o laboratório usa. Escreva o número da amostra na linha e marque as análises que ela vai fazer.'
-                  : 'Este setor ainda não tem formulário próprio: sai uma folha em branco por pacote, com as colunas do pacote.'}
+                  : formularios.length > 0
+                    ? 'O formulário do setor, como o laboratório usa, e uma folha em branco por pacote, com as colunas do pacote.'
+                    : 'Este setor ainda não tem formulário próprio: sai uma folha em branco por pacote, com as colunas do pacote.'}
               </p>
             </div>
             {opcoes.length > 0 && (
@@ -215,13 +221,12 @@ function Conteudo({
           ) : (
             <div className="overflow-x-auto">
               <article className="folha-planilha folha-setor space-y-6 rounded-[var(--radius)] border border-[hsl(var(--border))] bg-white p-6 text-neutral-900">
-                {formularios.length > 0
-                  ? formularios.filter((f) => !desmarcadas.has(f.id)).map((f) => (
-                    <PaginaSetor key={f.id} planilha={f} rodapeEmissao={rodapeEmissao(f.nome, emitidaEm)} />
-                  ))
-                  : pacotes.filter((t) => !desmarcadas.has(t.id)).map((t) => (
-                    <FolhaPacoteEmBranco key={t.id} pacote={t} emitidaEm={emitidaEm} />
-                  ))}
+                {formularios.filter((f) => !desmarcadas.has(f.id)).map((f) => (
+                  <PaginaSetor key={f.id} planilha={f} rodapeEmissao={rodapeEmissao(f.nome, emitidaEm)} />
+                ))}
+                {pacotes.filter((t) => !desmarcadas.has(t.id)).map((t) => (
+                  <FolhaPacoteEmBranco key={t.id} pacote={t} emitidaEm={emitidaEm} />
+                ))}
               </article>
             </div>
           )}

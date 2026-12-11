@@ -129,6 +129,14 @@ describe('buscarNoGuia', () => {
     expect(bancada.texto).toMatch(/saiu do menu/);
   });
 
+  /* A quarta rodada: conferência, textura e a folha do foliar. */
+  it('acha a conferência, a textura e a matéria seca', () => {
+    expect(buscarNoGuia('o que é o aviso repetir Ca na conferência?')[0].id).toBe('conferencia');
+    expect(buscarNoGuia('por que a amostra ficou com contorno âmbar?')[0].id).toBe('conferencia');
+    expect(buscarNoGuia('como lanço a areia e a argila?')[0].id).toBe('formula-leitura');
+    expect(buscarNoGuia('onde imprimo a planilha de matéria seca do foliar?')[0].id).toBe('planilha-setor');
+  });
+
   it('pergunta sem relação não devolve nada', () => {
     expect(buscarNoGuia('qual a capital da França')).toEqual([]);
   });

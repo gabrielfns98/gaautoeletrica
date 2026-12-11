@@ -9,6 +9,10 @@
    CONTROLE FERTILIZANTES): as mesmas análises, as mesmas colunas e
    o mesmo número de linhas por folha.
 
+   No foliar, o formulário é o da matéria seca (PLANILHA RESULTADOS
+   FOLIAR): pesos antes e depois da estufa, umidade e matéria seca.
+   Ele cobre só a secagem; os nutrientes continuam na folha por pacote.
+
    O rodapé de rastreabilidade (balança, MP-AES, padrões, soluções)
    sai com as casas para preencher. TAG, lote e validade não moram
    aqui: mudam a cada calibração e a cada frasco aberto, e escritos
@@ -56,6 +60,11 @@ export interface PlanilhaSetor {
   orientacao: 'paisagem' | 'retrato';
   /** um formulário, ou dois lado a lado na mesma folha */
   formularios: FormularioSetor[];
+  /**
+   * O formulário cobre uma etapa, não as análises do setor: sai junto
+   * com a folha em branco de cada pacote, em vez de substituí-las.
+   */
+  complementar?: boolean;
 }
 
 /* ---------------- Rodapés que se repetem ---------------- */
@@ -275,6 +284,18 @@ export const PLANILHAS_SETOR: PlanilhaSetor[] = [
       ],
       linhas: 20,
       rodape: [balanca(['TAG', 'CAL.', 'VALIDADE'], 1)],
+    }],
+  },
+  {
+    /* A folha do laboratório, em pé e sem rodapé: só o número da amostra
+       e as quatro casas da secagem, 39 linhas por folha. */
+    id: 'fol-materia-seca', grupoId: 'foliar', nome: 'Matéria seca', orientacao: 'retrato', complementar: true,
+    formularios: [{
+      titulo: 'PLANILHA RESULTADOS FOLIAR',
+      identificacao: ['AMOSTRA Nº'],
+      grupos: [{ colunas: ['PESO INICIAL', 'PESO FINAL', 'UMIDADE', 'MATÉRIA SECA'] }],
+      linhas: 39,
+      rodape: [],
     }],
   },
 ];

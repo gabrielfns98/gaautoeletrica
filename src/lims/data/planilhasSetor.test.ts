@@ -39,6 +39,21 @@ describe('planilhas do setor', () => {
     }
   });
 
+  /* A folha do laboratório se chama "PANILHA RESULTADOS FOLIAR": o título
+     sai corrigido, com as mesmas colunas e as mesmas 39 linhas. */
+  it('o foliar tem a folha da matéria seca, em pé, que sai junto das folhas por pacote', () => {
+    const [p, ...outras] = planilhasDoGrupo('foliar');
+    expect(outras).toEqual([]);
+    expect(p.orientacao).toBe('retrato');
+    expect(p.complementar).toBe(true);
+    const [f] = p.formularios;
+    expect(f.titulo).toBe('PLANILHA RESULTADOS FOLIAR');
+    expect(f.identificacao).toEqual(['AMOSTRA Nº']);
+    expect(f.grupos.flatMap((g) => g.colunas)).toEqual(['PESO INICIAL', 'PESO FINAL', 'UMIDADE', 'MATÉRIA SECA']);
+    expect(f.linhas).toBe(39);
+    expect(PLANILHAS_SETOR.filter((x) => x.grupoId === 'fertilizantes').every((x) => !x.complementar)).toBe(true);
+  });
+
   it('o de enxofre e umidade vai em pé, com os dois formulários lado a lado', () => {
     const p = PLANILHAS_SETOR.find((x) => x.id === 'fert-s-umidade')!;
     expect(p.orientacao).toBe('retrato');

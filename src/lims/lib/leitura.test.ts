@@ -131,7 +131,7 @@ describe('formulaDeLeitura', () => {
       .filter((p) => p.grupoId === 'solo' && formulaDeLeitura(formulas, p.id, 'solo'))
       .map((p) => p.codigo)
       .sort();
-    expect(lidos).toEqual(['AL', 'MO', 'P-MEL', 'P-RES', 'S']);
+    expect(lidos).toEqual(['AL', 'AREIA', 'ARG', 'MO', 'P-MEL', 'P-RES', 'S']);
   });
 });
 

@@ -30,9 +30,12 @@ import { MOTIVO_BLOQUEIO, bloqueioDaLiberacao } from '../lib/liberacao';
 import type { BloqueioLiberacao } from '../lib/liberacao';
 import { classificarPh, corDoPh } from '../lib/ph';
 import { calcularPelaLeitura, formulaDeLeitura } from '../lib/formula';
+import { alertasDo, conferirSolo, gravidadeMaior, textoDosAlertas } from '../lib/conferencia';
+import type { AlertaConferencia, GravidadeConferencia, ValoresAmostra } from '../lib/conferencia';
 import { data as fData, numero } from '../lib/format';
 import { BarraFixa, CabecalhoPagina, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
 import { SelecaoBusca } from '../components/SelecaoBusca';
+import { SeloConferencia } from '../components/conferencia';
 import type { TomStatus } from '../components/primitivos';
 import type { Amostra, EntradaResultado, Ensaio, Formula, GrupoAnaliseId, Parametro, TipoAnalise } from '../types';
 import { PlanilhaTrabalho } from './resultados/PlanilhaTrabalho';
@@ -265,6 +268,27 @@ export default function Resultados() {
     }
     return { pendencias: lista, invalidas: ruins };
   }, [valores, estado.ensaios, amostraPorId, leituraDa]);
+
+  /* Conferência dos dados brutos (FOR-SOL-001): o que está gravado,
+     com o que acabou de ser digitado por cima, já convertido da leitura.
+     Aponta antes de gravar — é a rotina que a bancada fazia na planilha. */
+  const alertasPorAmostra = useMemo(() => {
+    const digitado = new Map(pendencias.map((e) => [e.ensaioId, e.valor]));
+    const mapa = new Map<string, AlertaConferencia[]>();
+    for (const b of blocos) {
+      for (const a of b.amostras) {
+        if (a.grupoId !== 'solo') continue;
+        const valoresDaAmostra: ValoresAmostra = {};
+        for (const e of ensaiosPorAmostra.get(a.id) ?? []) {
+          const codigo = parametroPorId.get(e.parametroId)?.codigo;
+          if (codigo) valoresDaAmostra[codigo] = digitado.get(e.id) ?? e.valor;
+        }
+        const alertas = conferirSolo(valoresDaAmostra);
+        if (alertas.length > 0) mapa.set(a.id, alertas);
+      }
+    }
+    return mapa;
+  }, [blocos, ensaiosPorAmostra, parametroPorId, pendencias]);
 
   const gravar = () => {
     if (pendencias.length === 0) {
@@ -737,14 +761,19 @@ export default function Resultados() {
                           <span className="block max-w-[11rem] truncate text-[0.64rem] text-muted-foreground">
                             {a.identificacaoCampo}
                           </span>
+                          <SeloConferencia alertas={alertasPorAmostra.get(a.id) ?? []} className="mt-0.5 max-w-[11rem]" />
                         </td>
                         {bloco.colunas.map((p, coluna) => {
                           const ensaio = ensaioDe(a.id, p.id);
+                          const daCelula = alertasDo(alertasPorAmostra.get(a.id) ?? [], p.codigo);
                           return (
                             <Celula
                               key={p.id}
                               ensaio={ensaio}
                               parametro={p}
+                              alerta={daCelula.length > 0
+                                ? { gravidade: gravidadeMaior(daCelula) ?? 'conferir', texto: textoDosAlertas(daCelula) }
+                                : undefined}
                               formula={leituraDa(p.id, a.grupoId)}
                               valor={ensaio ? valores[ensaio.id] : undefined}
                               somenteLeitura={!podeLancar || !ensaio || ensaio.status === 'aprovado'}
@@ -829,13 +858,30 @@ export default function Resultados() {
 
 /* ---------------- célula da grade ---------------- */
 
+/** Aviso da conferência sobre o valor da casa. */
+interface AlertaCelula {
+  gravidade: GravidadeConferencia;
+  texto: string;
+}
+
+/**
+ * O contorno da casa que a conferência aponta: vermelho repete, âmbar confere.
+ * Sai afastado da casa (ring-offset) porque a faixa de interpretação já pinta
+ * a borda de verde, amarelo ou laranja — colado, um parecia o outro.
+ */
+const anelDoAlerta = (alerta: AlertaCelula | undefined) => alerta && cn(
+  'ring-2 ring-offset-2 ring-offset-card',
+  alerta.gravidade === 'repetir' ? 'ring-destructive/60' : 'ring-[hsl(var(--warning)/0.75)]',
+);
+
 function Celula({
-  ensaio, parametro, formula, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
+  ensaio, parametro, formula, alerta, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
 }: {
   ensaio: Ensaio | undefined;
   parametro: Parametro;
   /** fórmula de leitura da coluna: o campo recebe a leitura, não o resultado */
   formula?: Formula;
+  alerta?: AlertaCelula;
   valor: string | undefined;
   somenteLeitura: boolean;
   refCelula: (el: HTMLInputElement | null) => void;
@@ -848,7 +894,7 @@ function Celula({
   if (formula?.leitura) {
     return (
       <CelulaLeitura
-        ensaio={ensaio} parametro={parametro} formula={formula} valor={valor}
+        ensaio={ensaio} parametro={parametro} formula={formula} alerta={alerta} valor={valor}
         somenteLeitura={somenteLeitura} refCelula={refCelula} aoMudar={aoMudar} aoNavegar={aoNavegar}
       />
     );
@@ -875,7 +921,7 @@ function Celula({
         readOnly={somenteLeitura}
         inputMode="decimal"
         aria-label={`${parametro.nome}${parametro.unidade ? ` em ${parametro.unidade}` : ''}`}
-        title={faixa ? `${faixa.rotulo} — ${faixa.descricao}` : parametro.nome}
+        title={[faixa ? `${faixa.rotulo} — ${faixa.descricao}` : parametro.nome, alerta?.texto].filter(Boolean).join('\n\n')}
         onChange={(e) => aoMudar(e.target.value)}
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
@@ -889,6 +935,7 @@ function Celula({
           foraDeFaixa ? 'border-destructive text-destructive'
             : sujo ? 'border-primary/60'
             : 'border-[hsl(var(--line-soft))]',
+          anelDoAlerta(alerta),
         )}
         style={cor && !foraDeFaixa ? { color: cor, borderColor: `${cor}66` } : undefined}
       />
@@ -914,11 +961,12 @@ const textoLeitura = (v: number | undefined) => (v === undefined ? '' : String(N
  * para ninguém achar que a casa está vazia.
  */
 function CelulaLeitura({
-  ensaio, parametro, formula, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
+  ensaio, parametro, formula, alerta, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
 }: {
   ensaio: Ensaio;
   parametro: Parametro;
   formula: Formula;
+  alerta?: AlertaCelula;
   valor: string | undefined;
   somenteLeitura: boolean;
   refCelula: (el: HTMLInputElement | null) => void;
@@ -951,7 +999,7 @@ function CelulaLeitura({
         inputMode="decimal"
         placeholder={!sujo && ensaio.valor !== undefined && ensaio.leitura === undefined ? 'leitura' : undefined}
         aria-label={`${parametro.nome}: ${formula.leitura?.rotulo ?? 'leitura'}`}
-        title={conta?.erro ?? `${formula.leitura?.rotulo}: o resultado sai de ${formula.expressao}`}
+        title={[conta?.erro ?? `${formula.leitura?.rotulo}: o resultado sai de ${formula.expressao}`, alerta?.texto].filter(Boolean).join('\n\n')}
         onChange={(e) => aoMudar(e.target.value)}
         onFocus={(e) => e.currentTarget.select()}
         onKeyDown={(e) => {
@@ -965,6 +1013,7 @@ function CelulaLeitura({
           semConta || foraDeFaixa ? 'border-destructive text-destructive'
             : sujo ? 'border-primary/60'
             : 'border-[hsl(var(--line-soft))]',
+          anelDoAlerta(alerta),
         )}
       />
       <span

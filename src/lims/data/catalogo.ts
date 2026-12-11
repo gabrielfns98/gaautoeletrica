@@ -111,6 +111,10 @@ export const parametros: Parametro[] = [
   { id: 'par-ctc', codigo: 'CTC', nome: 'CTC a pH 7,0', grupoId: 'solo', unidade: 'cmolc/dm³', tipo: 'numerico', metodo: 'Cálculo: SB + (H+Al)', casasDecimais: 2, preco: 0, ativo: true },
   { id: 'par-v', codigo: 'V', nome: 'Saturação por bases', grupoId: 'solo', unidade: '%', tipo: 'numerico', metodo: 'Cálculo: 100 · SB / CTC', casasDecimais: 1, preco: 0, ativo: true },
   { id: 'par-argila', codigo: 'ARG', nome: 'Argila', grupoId: 'solo', unidade: 'g/kg', tipo: 'numerico', metodo: 'Densímetro de Bouyoucos', casasDecimais: 0, preco: 18.0, ativo: true },
+  /* Textura como a planilha de Física do laboratório: a areia é peneirada,
+     seca e pesada; a argila sai do densímetro; o silte, da diferença. */
+  { id: 'par-areia', codigo: 'AREIA', nome: 'Areia total', grupoId: 'solo', unidade: 'g/kg', tipo: 'numerico', metodo: 'Peneiramento e pesagem (20 g de solo)', casasDecimais: 0, preco: 9.0, ativo: true },
+  { id: 'par-silte', codigo: 'SILTE', nome: 'Silte', grupoId: 'solo', unidade: 'g/kg', tipo: 'numerico', metodo: 'Calculado: 1000 − areia − argila', casasDecimais: 0, preco: 0, ativo: true },
 
   // --- Água e efluentes ---
   { id: 'par-ph-agua', codigo: 'PH-AGUA', nome: 'pH', grupoId: 'agua-efluentes', unidade: '', tipo: 'numerico', metodo: 'SMEWW 4500-H⁺ B — potenciometria direta', casasDecimais: 2, limiteInferior: 0, limiteSuperior: 14, incerteza: 0.05, preco: 22.0, ativo: true, ehPh: true, extrator: 'direto', proporcao: 'direto' },
@@ -287,7 +291,9 @@ const TIPOS_ANALISE: TipoAnalise[] = [
   {
     id: 'tpa-sol-textura', codigo: 'SOL GP TEXTURA', nome: 'Granulometria',
     grupoId: 'solo', prazoDias: 10, ativo: true,
-    parametroIds: por('solo', 'ARG'),
+    // Areia, silte e argila saem da mesma análise e são cobrados juntos.
+    parametroIds: por('solo', 'AREIA', 'SILTE', 'ARG'),
+    preco: 18,
   },
   {
     id: 'tpa-fol-completa', codigo: 'FOL GP COMPLETA', nome: 'Diagnose foliar completa',
@@ -468,7 +474,7 @@ export const modelosLaudo: ModeloLaudo[] = [
     ordemParametros: [
       'PH-H2O', 'PH-CACL2', 'PH-SMP', 'MO', 'P-MEL', 'P-RES', 'K', 'CA', 'MG',
       'S', 'H+AL', 'AL', 'B', 'CU', 'FE', 'MN', 'ZN', 'NA',
-      'SB', 'CTC', 'V', 'M', 'ARG',
+      'SB', 'CTC', 'V', 'M', 'AREIA', 'SILTE', 'ARG',
     ].map(idDe).filter(Boolean),
     agrupamento: 'nenhum', layout: 'generico', mostrarTabelaReferencia: false,
     observacaoIds: ['obs-01', 'obs-03'],
@@ -643,6 +649,33 @@ export const formulas: Formula[] = [
     ativa: true,
     observacao: '(volume gasto − branco 0,05 mL) × NaOH 0,025 mol/L × extrato 50 mL × 1000 ÷ (alíquota 25 mL × solo 5 cm³) dá mmolc/dm³; ÷ 10 dá cmolc/dm³, a unidade do laudo.',
   },
+  /* ---- Textura, da planilha de Física (Bahia) ----
+     A areia é pesada; a argila sai do densímetro; o silte é o que sobra.
+     Na planilha, a leitura 1 e a leitura 2 são refeitas a partir da areia
+     para caber no sistema antigo — aqui cada número entra como foi medido. */
+  {
+    id: 'frm-areia-leitura', parametroId: idDe('AREIA'), grupoId: 'solo',
+    expressao: '(PESO - 8,41) * 50',
+    leitura: { variavel: 'PESO', rotulo: 'Latinha + areia (g)' },
+    fonte: 'Planilha de Física, aba Tara Latinhas: (peso − tara) ÷ 20 g de solo × 1000',
+    ativa: true,
+    observacao: 'A areia retida na peneira, seca, pesada na latinha. 8,41 g é a tara da latinha; × 50 leva os 20 g de solo a g/kg. Latinha de outra tara: troque o 8,41.',
+  },
+  {
+    id: 'frm-arg-leitura', parametroId: idDe('ARG'), grupoId: 'solo',
+    expressao: '(L + (25 - 20) * 0,2) * 25',
+    leitura: { variavel: 'L', rotulo: 'Leitura 2 (g/L)' },
+    fonte: 'Planilha de Física, aba Correção: argila = (leitura 2 corrigida + fator) × 25, fator = (T − 20) × 0,2',
+    ativa: true,
+    observacao: 'Leitura 2 do densímetro, já descontado o branco. A temperatura da suspensão está fixa em 25 °C, como em todas as linhas da planilha; outra temperatura, troque o 25. Atenção: a planilha não lê a argila, estima ~80 % da fração fina a partir da areia. Aqui a argila vem da leitura.',
+  },
+  {
+    id: 'frm-silte', parametroId: idDe('SILTE'), grupoId: 'solo',
+    expressao: '1000 - AREIA - ARG',
+    fonte: 'Planilha de Física: silte = 1000 − (areia + argila)',
+    ativa: true,
+    observacao: 'Silte por diferença, em g/kg.',
+  },
   {
     id: 'frm-ph-h2o-estimado', parametroId: idDe('PH-H2O'), grupoId: 'solo',
     expressao: 'PH-CACL2 + 0,75',
@@ -677,6 +710,15 @@ export const formulas: Formula[] = [
  */
 export const FORMULAS_ANTERIORES: Record<string, string[]> = {
   'frm-hal': ['exp(7,76 - 1,053 * PH-SMP)'],
+};
+
+/**
+ * Composição que um pacote já teve no catálogo. A gaveta guardada com
+ * uma delas — ninguém mexeu no pacote — passa para a atual; o pacote
+ * que o laboratório montou do seu jeito fica como está.
+ */
+export const PACOTES_ANTERIORES: Record<string, string[][]> = {
+  'tpa-sol-textura': [['par-argila']],
 };
 
 

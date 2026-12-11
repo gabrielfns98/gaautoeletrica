@@ -79,7 +79,8 @@ function Formulario({
       <table className="mt-[1.5mm] w-full table-fixed border-collapse text-[7.5pt]">
         <colgroup>
           {f.identificacao.map((c, i) => (
-            <col key={c} style={{ width: i === 0 ? '9mm' : compacto ? '26mm' : '30mm' }} />
+            // "Nº" ao lado do nome é estreito; sozinho, o número da amostra pede espaço.
+            <col key={c} style={{ width: i === 0 && f.identificacao.length > 1 ? '9mm' : compacto ? '26mm' : '30mm' }} />
           ))}
           {f.grupos.flatMap((g, gi) => g.colunas.map((c, ci) => <col key={`${gi}-${ci}`} />))}
         </colgroup>

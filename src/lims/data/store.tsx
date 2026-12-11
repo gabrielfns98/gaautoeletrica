@@ -16,6 +16,7 @@ import type { ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import * as catalogo from './catalogo';
+import { completarCatalogo } from './completarCatalogo';
 import { COM_BANCO, supabase } from './supabase';
 import { apagarEstado, deslocarDatas, gravarEstado, lerEstado, type Gaveta } from './persistencia';
 import { completarArquivoDemonstracao } from '../lib/arquivo';
@@ -712,11 +713,13 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
         const daGaveta = gaveta === 'demonstracao'
           ? completarEtiquetasDemonstracao(completarArquivoDemonstracao(deslocado, new Date()))
           : deslocado;
-        // Guardada antes das fórmulas da planilha do laboratório: elas
-        // entram, e o que o laboratório editou fica como está.
+        // Guardada antes da textura (areia, silte) e das fórmulas da
+        // planilha do laboratório: o que é novo entra, e o que o
+        // laboratório cadastrou ou editou fica como está.
+        const comCatalogo = completarCatalogo(daGaveta, catalogo, catalogo.PACOTES_ANTERIORES);
         const estadoGuardado = {
-          ...daGaveta,
-          formulas: completarFormulas(daGaveta.formulas ?? [], catalogo.formulas, catalogo.FORMULAS_ANTERIORES),
+          ...comCatalogo,
+          formulas: completarFormulas(comCatalogo.formulas ?? [], catalogo.formulas, catalogo.FORMULAS_ANTERIORES),
         };
         despachar({ tipo: 'carregar-salvo', estado: estadoGuardado });
         setSalvoEm(guardado.salvoEm);

@@ -94,7 +94,7 @@ Para o analista: o botão Lançar resultados, no alto da tela Amostras, leva dir
     titulo: 'Lançar e liberar resultados',
     palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases', 'planilha de trabalho', 'folha de trabalho', 'mapa de trabalho', 'selecionar', 'seleciono', 'enviar resultado', 'enviar o resultado', 'liberar resultado', 'liberar resultados', 'liberar o resultado', 'marcar amostras', 'ph', 'phmetro'],
     texto: `Menu Resultados (também pelo botão Lançar resultados no Painel e em Amostras, e pela ficha da amostra). Primeiro defina a corrida: bipe o código de barras do copo, ou filtre por faixa de amostra, análise, tipo de análise, situação e data de entrada, e clique em Pesquisar. Para pegar tudo o que está em aberto, use o botão Ver tudo o que está em aberto.
-A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pela tabela do SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula. Em solos, P, S, M.O. e Al recebem a leitura (T % ou volume gasto) e o resultado sai da fórmula do laboratório.
+A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pela tabela do SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula. Em solos, P, S, M.O., Al, areia e argila recebem a leitura (T %, volume gasto, peso da latinha, leitura do densímetro) e o resultado sai da fórmula do laboratório. Ainda em solos, a conferência dos dados brutos (FOR-SOL-001) olha a amostra inteira enquanto se digita: embaixo da identificação aparece "repetir Ca" (vermelho) ou "conferir" (âmbar), e as casas envolvidas ganham contorno da mesma cor; parar o mouse em cima mostra a regra. Veja o tópico da conferência.
 Ao gravar (botão Gravar e enviar para revisão), os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado. A leitura do pHmetro é lançada aqui também, como as outras.
 Para liberar (enviar o resultado para o laudo), quem tem papel de Responsável Técnico usa a aba Lista: marque a caixinha das amostras com situação LIDO (ou a caixinha do cabeçalho, ou o botão Marcar todas as prontas) e clique em Liberar resultados, na barra de baixo. Os resultados são aprovados, a amostra sai e o laudo vai para Laudos, onde é assinado e enviado ao cliente. Amostra PARCIAL ou PENDENTE ainda tem leitura faltando e não pode ser marcada; amostra com cadeado foi lida por você e precisa de outro responsável técnico.
 Planilha de trabalho: o botão Planilha de trabalho (ao lado de Pesquisar) abre a planilha do setor, em branco, e a da corrida. Veja o tópico da planilha do setor.`,
@@ -102,17 +102,31 @@ Planilha de trabalho: o botão Planilha de trabalho (ao lado de Pesquisar) abre 
   {
     id: 'planilha-setor',
     titulo: 'Planilha do setor (em branco) e planilha da corrida',
-    palavras: ['planilha do setor', 'planilha em branco', 'planilha de trabalho', 'imprimir planilha', 'formulario', 'formulário', 'planilha de controle', 'setor', 'npk', 'macro', 'micros', 'metais pesados', 'umidade', 'dureza', 'material inerte', 'fisico quimico', 'físico-químico'],
-    texto: `Resultados → botão Planilha de trabalho. Abre em "Do setor (em branco)": escolha o setor (a análise) e marque as folhas; não é preciso escolher amostra. Em Fertilizantes saem os formulários de controle do laboratório (NPK, MACRO, MICROS, METAIS, METAIS PESADOS, ENXOFRE e UMIDADE, FÍSICO-QUÍMICO 01 e 02, DUREZA e MATERIAL INERTE), em A4 deitado (enxofre e umidade em pé), com o rodapé de balança, padrões e soluções para preencher à mão. O responsável escreve o número da amostra na linha e marca as análises. Setor sem formulário próprio sai com uma folha em branco por pacote.
+    palavras: ['planilha do setor', 'planilha em branco', 'planilha de trabalho', 'imprimir planilha', 'formulario', 'formulário', 'planilha de controle', 'setor', 'npk', 'macro', 'micros', 'metais pesados', 'umidade', 'dureza', 'material inerte', 'fisico quimico', 'físico-químico', 'foliar', 'materia seca', 'matéria seca', 'peso inicial', 'peso final'],
+    texto: `Resultados → botão Planilha de trabalho. Abre em "Do setor (em branco)": escolha o setor (a análise) e marque as folhas; não é preciso escolher amostra. Em Fertilizantes saem os formulários de controle do laboratório (NPK, MACRO, MICROS, METAIS, METAIS PESADOS, ENXOFRE e UMIDADE, FÍSICO-QUÍMICO 01 e 02, DUREZA e MATERIAL INERTE), em A4 deitado (enxofre e umidade em pé), com o rodapé de balança, padrões e soluções para preencher à mão. Em Foliar sai a folha da matéria seca (PLANILHA RESULTADOS FOLIAR: número da amostra, peso inicial, peso final, umidade e matéria seca, 39 linhas, em pé), junto com uma folha em branco por pacote para os nutrientes. O responsável escreve o número da amostra na linha e marca as análises. Setor sem formulário próprio sai com uma folha em branco por pacote.
 A aba "Da corrida" lista as amostras pesquisadas, na ordem, com uma casa por leitura; os calculados vêm hachurados e a análise não pedida em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado; nas colunas de leitura aparece a leitura (T, volume gasto). Pela ficha da amostra, Planilha de trabalho do pedido abre direto na corrida daquele pedido.`,
   },
   {
     id: 'formula-leitura',
     titulo: 'Fórmula de leitura (T, volume gasto) e tabela do H+Al',
-    palavras: ['transmitancia', 'transmitância', 'absorbancia', 'absorbância', 'leitura', 'volume gasto', 'bureta', 'titulacao', 'titulação', 'tabela', 'procv', 'smp', 'h+al', 'fosforo', 'fósforo', 'enxofre', 'materia organica', 'matéria orgânica', 'aluminio', 'alumínio', 'digitar a leitura', 'digitar o resultado'],
+    palavras: ['transmitancia', 'transmitância', 'absorbancia', 'absorbância', 'leitura', 'volume gasto', 'bureta', 'titulacao', 'titulação', 'tabela', 'procv', 'smp', 'h+al', 'fosforo', 'fósforo', 'enxofre', 'materia organica', 'matéria orgânica', 'aluminio', 'alumínio', 'digitar a leitura', 'digitar o resultado', 'textura', 'granulometria', 'areia', 'argila', 'silte', 'densimetro', 'densímetro', 'latinha', 'tara'],
     texto: `Em solos, P Mehlich, P resina, S, M.O. e Al são lançados pela leitura: na grade de Resultados (aba Lançamento) a coluna mostra T (%) ou Vol. gasto (mL), o analista digita o que leu e o resultado aparece embaixo, já calculado pela fórmula do laboratório. Ao gravar, ficam a leitura e o resultado. O botão "Digitar o resultado", acima da grade, volta a receber o número final.
 O H+Al sai do pH SMP pela tabela do laboratório (o PROCV da planilha, dividido por 10); entre dois valores da tabela, interpola; fora dela (abaixo de 3,88 ou acima de 7,72) não calcula, e CTC e V% esperam.
+Textura (pacote SOL GP TEXTURA: areia, silte e argila, em g/kg), como a planilha de Física: a areia pela pesagem — digita-se o peso da latinha com a areia e sai (peso − 8,41) × 50, para 20 g de solo; a argila pela leitura 2 do densímetro, corrigida para 25 °C: (leitura + (25 − 20) × 0,2) × 25; o silte por diferença, 1000 − areia − argila.
 As contas ficam em Cadastros → Fórmula. Para criar uma de leitura: "A conta parte de: Leitura da bancada", a variável (T, VG) e a equação, por exemplo (2 - log(T)) / 0,0048. A tabela de consulta é colada do Excel (duas colunas).`,
+  },
+  {
+    id: 'conferencia',
+    titulo: 'Conferência dos dados brutos de solo (FOR-SOL-001)',
+    palavras: ['conferencia', 'conferência', 'dados brutos', 'for-sol-001', 'repetir', 'conferir', 'alerta', 'alertas', 'aviso', 'contorno', 'âmbar', 'contorno âmbar', 'contorno vermelho', 'calcio alto', 'cálcio alto', 'magnesio alto', 'magnésio alto', 'ph em agua', 'ph em água', 'cacl2', 'v% minimo', 'v% mínimo', 'aluminio zero', 'alumínio zero'],
+    texto: `A conferência é a rotina da planilha FOR-SOL-001, feita pelo sistema enquanto se digita. Ela olha a amostra de solo inteira:
+· Ca a partir de 5 cmolc/dm³ ou Mg a partir de 2,5: "repetir" (vermelho).
+· pH em água menos pH em CaCl₂ fora de 0,5 a 1,1: "conferir" os dois pHs.
+· CTC menos 2,5 × MO (%) fora de −0,5 a 5: "conferir" MO, CTC e H+Al.
+· V% abaixo do mínimo da tabela de V% por pH em água da própria conferência: "conferir".
+· Al acima de zero com pH em água maior que 5,6: "conferir" (a rotina lança Al = 0).
+Onde aparece: em Resultados, na aba Lançamento, embaixo da identificação da amostra, e com contorno nas casas envolvidas; parar o mouse em cima mostra a regra e os números. Em Revisão, na coluna Conferência, e o botão Alertas da conferência filtra só as amostras com alerta.
+A conferência não bloqueia nem muda valor nenhum: aponta. Quem decide se repete, corrige ou libera é o analista e, depois, o revisor.`,
   },
   {
     id: 'bancada',
@@ -126,7 +140,7 @@ O cadastro dos aparelhos e o controle metrológico (calibração, verificação 
     id: 'revisao',
     titulo: 'Revisão e aprovação',
     palavras: ['revisao', 'revisão', 'aprovar', 'aprovacao', 'aprovação', 'liberar', 'repetir', 'segregacao', 'segregação', 'iso 17025', 'rsd', 'replica', 'réplica'],
-    texto: `Menu Revisão: os ensaios por situação (pendentes, em bancada, lidos, revisados, aprovados, repetir). Selecione e aprove, ou mande repetir. Para liberar a amostra inteira de uma vez, use Resultados → Lista: marque as amostras LIDAS e clique em Liberar resultados.
+    texto: `Menu Revisão: os ensaios por situação (pendentes, em bancada, lidos, revisados, aprovados, repetir). Selecione e aprove, ou mande repetir. Em solos, a coluna Conferência mostra os alertas da FOR-SOL-001 e o botão Alertas da conferência deixa na lista só as amostras com alerta. Para liberar a amostra inteira de uma vez, use Resultados → Lista: marque as amostras LIDAS e clique em Liberar resultados.
 Regra que não se desliga: ninguém aprova o próprio resultado. É a segregação de funções da ISO/IEC 17025, conferida na tela e no banco. Por isso o analista lança e outra pessoa, com papel de Responsável Técnico, aprova.
 Réplicas com RSD acima do critério de aceitação são sinalizadas; os critérios ficam em Configurações → Critérios de aceitação.`,
   },

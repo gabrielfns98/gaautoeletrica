@@ -3,16 +3,19 @@
    Visão transversal às amostras, para revisar e aprovar em lote.
    ============================================================ */
 
-import { useMemo, useState } from 'react';
-import { CheckCheck, FlaskConical, Lock, RotateCcw } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
+import { CheckCheck, FlaskConical, Lock, RotateCcw, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { podeAprovarEnsaio } from '../lib/rbac';
 import { amostraPronta } from '../lib/liberacao';
+import { FONTE_CONFERENCIA, alertasDo, conferirSolo } from '../lib/conferencia';
+import type { AlertaConferencia, ValoresAmostra } from '../lib/conferencia';
 import { numero, tempoRelativo } from '../lib/format';
 import {
   BarraFiltros, CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
@@ -20,6 +23,7 @@ import {
 import { ChipPh } from '../components/ph-visual';
 import type { TomStatus } from '../components/primitivos';
 import { SelecaoBusca } from '../components/SelecaoBusca';
+import { SeloConferencia } from '../components/conferencia';
 import type { Ensaio, StatusEnsaio } from '../types';
 
 const TOM: Record<StatusEnsaio, TomStatus> = {
@@ -42,6 +46,32 @@ export default function Ensaios() {
   const [busca, setBusca] = useState('');
   const [parametroFiltro, setParametroFiltro] = useState('todos');
   const [marcados, setMarcados] = useState<string[]>([]);
+  const [soComAlerta, setSoComAlerta] = useState(false);
+
+  /* A conferência dos dados brutos (FOR-SOL-001) olha a amostra inteira:
+     o Ca sozinho não diz nada, o Ca com o Mg, o K, o H+Al e a MO diz. */
+  const alertasPorAmostra = useMemo(() => {
+    const valores = new Map<string, ValoresAmostra>();
+    for (const e of estado.ensaios) {
+      if (amostraPorId.get(e.amostraId)?.grupoId !== 'solo') continue;
+      const codigo = parametroPorId.get(e.parametroId)?.codigo;
+      if (!codigo) continue;
+      const daAmostra = valores.get(e.amostraId) ?? {};
+      daAmostra[codigo] = e.valor;
+      valores.set(e.amostraId, daAmostra);
+    }
+    const mapa = new Map<string, AlertaConferencia[]>();
+    for (const [amostraId, v] of valores) {
+      const alertas = conferirSolo(v);
+      if (alertas.length > 0) mapa.set(amostraId, alertas);
+    }
+    return mapa;
+  }, [estado.ensaios, amostraPorId, parametroPorId]);
+
+  const alertasDoEnsaio = useCallback((e: Ensaio) => {
+    const codigo = parametroPorId.get(e.parametroId)?.codigo;
+    return codigo ? alertasDo(alertasPorAmostra.get(e.amostraId) ?? [], codigo) : [];
+  }, [alertasPorAmostra, parametroPorId]);
 
   const contagens = useMemo(() => {
     const c: Record<string, number> = { todos: estado.ensaios.length };
@@ -49,7 +79,7 @@ export default function Ensaios() {
     return c;
   }, [estado.ensaios]);
 
-  const listados = useMemo(() => {
+  const doFiltro = useMemo(() => {
     let base = estado.ensaios;
     if (filtro !== 'todos') base = base.filter((e) => e.status === filtro);
     if (parametroFiltro !== 'todos') base = base.filter((e) => e.parametroId === parametroFiltro);
@@ -57,8 +87,20 @@ export default function Ensaios() {
       amostraPorId.get(e.amostraId)?.protocolo,
       amostraPorId.get(e.amostraId)?.identificacaoCampo,
       parametroPorId.get(e.parametroId)?.nome,
-    ]).slice(0, 150);
+    ]);
   }, [estado.ensaios, filtro, parametroFiltro, busca, amostraPorId, parametroPorId]);
+
+  /* O número do botão é o que o filtro vai mostrar nesta aba — e não as
+     amostras com alerta do sistema inteiro, aprovadas há meses inclusive. */
+  const comAlerta = useMemo(
+    () => doFiltro.filter((e) => alertasDoEnsaio(e).length > 0),
+    [doFiltro, alertasDoEnsaio],
+  );
+
+  const listados = useMemo(
+    () => (soComAlerta ? comAlerta : doFiltro).slice(0, 150),
+    [soComAlerta, comAlerta, doFiltro],
+  );
 
   const aprovaveis = useMemo(
     () => listados.filter((e) =>
@@ -170,7 +212,30 @@ export default function Ensaios() {
 
       <Secao semPadding>
         <div className="px-5 pt-5">
-          <BarraFiltros busca={busca} aoBuscar={setBusca} placeholder="Buscar por protocolo, identificação ou parâmetro…" />
+          <BarraFiltros busca={busca} aoBuscar={setBusca} placeholder="Buscar por protocolo, identificação ou parâmetro…">
+            {alertasPorAmostra.size > 0 && (
+              <Button
+                variant={soComAlerta ? 'default' : 'outline'}
+                size="sm"
+                aria-pressed={soComAlerta}
+                onClick={() => { setSoComAlerta((v) => !v); setMarcados([]); }}
+                className="h-10 gap-1.5 text-xs"
+                title={`Ensaios desta lista em que a conferência dos dados brutos de solo (${FONTE_CONFERENCIA}) pede para repetir ou conferir`}
+              >
+                <TriangleAlert className="h-3.5 w-3.5" />
+                Alertas da conferência
+                <span
+                  className={cn(
+                    'num rounded-full px-1.5 text-[0.62rem]',
+                    // Com o filtro ligado o botão fica cheio: o número passa a branco para ser lido.
+                    soComAlerta ? 'bg-white/20 text-primary-foreground' : 'bg-[hsl(var(--warning)/0.16)] text-[hsl(var(--warning))]',
+                  )}
+                >
+                  {comAlerta.length}
+                </span>
+              </Button>
+            )}
+          </BarraFiltros>
         </div>
         <Tabela
           denso
@@ -226,6 +291,11 @@ export default function Ensaios() {
                   ? <ChipPh valor={e.valor} extrator={p.extrator ?? 'H2O'} tamanho="sm" />
                   : <span className="num text-xs">{numero(e.valor, p?.casasDecimais ?? 2)} <span className="text-muted-foreground">{p?.unidade}</span></span>;
               },
+            },
+            {
+              chave: 'conferencia', titulo: 'Conferência',
+              valor: (e) => alertasDoEnsaio(e).length,
+              render: (e) => <SeloConferencia alertas={alertasDoEnsaio(e)} />,
             },
             {
               chave: 'analista', titulo: 'Analista', secundaria: true,

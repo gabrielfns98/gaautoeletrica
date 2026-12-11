@@ -459,6 +459,11 @@ html.bancada {
     background: #fff !important;
   }
 
+  /* O fundo da tela não vai ao papel: com "gráficos de plano de fundo"
+     ligado, o pé da última folha saía com uma faixa cinza onde a folha
+     termina antes da margem. */
+  html, body { background: #fff !important; }
+
   /* Cabeçalho da gaveta, botões e seletor não existem no papel. */
   .sem-impressao { display: none !important; }
 
