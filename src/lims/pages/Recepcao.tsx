@@ -3,7 +3,7 @@
    ============================================================ */
 
 import { useMemo, useState } from 'react';
-import { ClipboardCheck, PackagePlus, Minus, Plus, TriangleAlert } from 'lucide-react';
+import { ClipboardCheck, PackagePlus, Minus, Plus, TriangleAlert, UserPlus } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
@@ -18,8 +18,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { data as fData, dataHora, moeda, tempoRelativo } from '../lib/format';
 import { BarraFiltros, CabecalhoPagina, Pilula, Secao, SemPermissao, Tabela, Vazio, filtrar } from '../components/primitivos';
-import type { Amostra, Ensaio, GrupoAnaliseId, LoteRecepcao, Prioridade } from '../types';
+import type { Amostra, Cliente, Ensaio, GrupoAnaliseId, LoteRecepcao, Prioridade } from '../types';
+import { opcaoDeCliente } from '../lib/clientes';
+import { SelecaoBusca, type OpcaoBusca } from '../components/SelecaoBusca';
 import { ComprovantePedido } from './recepcao/ComprovantePedido';
+import { ClienteRapido } from './recepcao/ClienteRapido';
 
 export default function Recepcao() {
   const { estado, usuario, unidade, pode } = useBancada();
@@ -27,7 +30,11 @@ export default function Recepcao() {
   const { clientePorId, usuarioPorId, grupoPorId } = useIndices();
 
   const [busca, setBusca] = useState('');
-  const [clienteId, setClienteId] = useState(estado.clientes[0]?.id ?? '');
+  /* Sem cliente pré-escolhido: protocolar para o cliente errado é pior
+     do que ter de escolher. */
+  const [clienteId, setClienteId] = useState('');
+  /* Nome digitado na busca quando o cliente não existia: abre o cadastro rápido. */
+  const [cadastroRapido, setCadastroRapido] = useState<string | null>(null);
   const [grupoId, setGrupoId] = useState<GrupoAnaliseId>('solo');
   const [quantidade, setQuantidade] = useState(6);
   const [prioridade, setPrioridade] = useState<Prioridade>('normal');
@@ -62,6 +69,25 @@ export default function Recepcao() {
     ) * quantidade;
     return bruto * (1 - (tabela?.desconto ?? 0) / 100);
   }, [escopo, quantidade, clienteId, clientePorId, estado.tabelasPreco, estado.parametros]);
+
+  /* Ativos em ordem alfabética; os inativos aparecem no fim, sem poder
+     escolher, com o motivo: cliente "sumido" da lista sem explicação
+     faz a recepção achar que o cadastro não salvou. */
+  const opcoesCliente = useMemo<OpcaoBusca[]>(() => {
+    const porNome = [...estado.clientes].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+    const opcao = (c: Cliente): OpcaoBusca => (c.ativo ? opcaoDeCliente(c) : {
+      ...opcaoDeCliente(c),
+      detalhe: 'Inativo — reative em Clientes para protocolar',
+      desabilitada: true,
+      marca: <Pilula tom="alerta" className="shrink-0 px-1.5 py-0 text-[0.58rem]">inativo</Pilula>,
+    });
+    return [...porNome.filter((c) => c.ativo).map(opcao), ...porNome.filter((c) => !c.ativo).map(opcao)];
+  }, [estado.clientes]);
+
+  const opcoesGrupo = useMemo<OpcaoBusca[]>(
+    () => estado.grupos.map((g) => ({ valor: g.id, rotulo: g.nome.toUpperCase(), codigo: g.abreviacao, palavras: [g.descricao] })),
+    [estado.grupos],
+  );
 
   const alternarParametro = (id: string) => {
     setSelecionados(escopo.includes(id) ? escopo.filter((x) => x !== id) : [...escopo, id]);
@@ -166,19 +192,13 @@ export default function Recepcao() {
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                   <Label className="label-micro mb-2 block">Grupo de análise</Label>
-                  <Select value={grupoId} onValueChange={(v) => { setGrupoId(v as GrupoAnaliseId); setSelecionados([]); }}>
-                    <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
-                    <SelectContent className="max-h-80">
-                      {estado.grupos.map((g) => (
-                        <SelectItem key={g.id} value={g.id}>
-                          <span className="flex w-full items-center gap-2">
-                            <span className="num text-[0.65rem] text-muted-foreground">{g.abreviacao}</span>
-                            <span className="uppercase">{g.nome}</span>
-                          </span>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SelecaoBusca
+                    aria-label="Grupo de análise"
+                    valor={grupoId}
+                    aoMudar={(v) => { setGrupoId(v as GrupoAnaliseId); setSelecionados([]); }}
+                    opcoes={opcoesGrupo}
+                    placeholderBusca="Buscar grupo: solo, foliar, água…"
+                  />
                   {grupo && (
                     <p className="mt-2 text-xs text-muted-foreground">
                       {grupo.descricao} · prazo padrão de {grupo.prazoPadraoDias} dias
@@ -189,17 +209,25 @@ export default function Recepcao() {
 
                 <div>
                   <Label className="label-micro mb-2 block">Empresa / cliente</Label>
-                  <Select value={clienteId} onValueChange={setClienteId}>
-                    <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
-                    <SelectContent className="max-h-80">
-                      {estado.clientes.filter((c) => c.ativo).map((c) => (
-                        <SelectItem key={c.id} value={c.id}>
-                          <span className="num mr-2 text-[0.65rem] text-muted-foreground">{c.codigo}</span>
-                          {c.nome}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <SelecaoBusca
+                    aria-label="Empresa / cliente"
+                    valor={clienteId}
+                    aoMudar={setClienteId}
+                    opcoes={opcoesCliente}
+                    placeholder="Escolha o cliente…"
+                    placeholderBusca="Nome, código, CNPJ ou cidade…"
+                    vazio={(b) => `Nenhum cliente com “${b.trim()}”.`}
+                    rodape={pode('crm:criar') ? (b, fechar) => (
+                      <button
+                        type="button"
+                        onClick={() => { fechar(); setCadastroRapido(b); }}
+                        className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs font-medium text-primary hover:bg-accent"
+                      >
+                        <UserPlus className="h-3.5 w-3.5" />
+                        Cadastrar cliente novo{b.trim() ? ` “${b.trim()}”` : ''}
+                      </button>
+                    ) : undefined}
+                  />
                 </div>
 
                 <div>
@@ -340,11 +368,20 @@ export default function Recepcao() {
             <Tabela
               colunas={[
                 { chave: 'numero', titulo: 'Pedido', valor: (l) => l.numero, render: (l) => <span className="num text-xs font-medium">{l.numero}</span> },
+                /* Data e hora logo depois do número: é o que o balcão confere
+                   ("chegou hoje cedo?") e não pode ficar escondido à direita. */
+                {
+                  chave: 'data', titulo: 'Recebido em', valor: (l) => l.dataRecepcao,
+                  render: (l) => (
+                    <span className="block leading-tight">
+                      <span className="num block whitespace-nowrap text-xs">{dataHora(l.dataRecepcao)}</span>
+                      <span className="block text-[0.66rem] text-muted-foreground">por {usuarioPorId.get(l.recebidoPorId)?.nome.split(' ')[0] ?? '—'}</span>
+                    </span>
+                  ),
+                },
                 { chave: 'cliente', titulo: 'Cliente', valor: (l) => clientePorId.get(l.clienteId)?.nome ?? '', render: (l) => <span className="truncate text-xs">{clientePorId.get(l.clienteId)?.nome}</span> },
                 { chave: 'qtd', titulo: 'Amostras', alinhamento: 'direita', valor: (l) => l.quantidadeAmostras, render: (l) => <span className="num text-xs">{l.quantidadeAmostras}</span> },
                 { chave: 'transp', titulo: 'Transporte', secundaria: true, render: (l) => <span className="text-xs text-muted-foreground">{l.transportadora}</span> },
-                { chave: 'recebedor', titulo: 'Recebido por', secundaria: true, render: (l) => <span className="text-xs text-muted-foreground">{usuarioPorId.get(l.recebidoPorId)?.nome.split(' ')[0]}</span> },
-                { chave: 'data', titulo: 'Entrada', alinhamento: 'direita', valor: (l) => l.dataRecepcao, render: (l) => <span className="num text-xs text-muted-foreground">{dataHora(l.dataRecepcao)}</span> },
               ]}
               dados={lotesFiltrados.slice(0, 40)}
               chaveDe={(l) => l.id}
@@ -398,6 +435,12 @@ export default function Recepcao() {
         </div>
       </div>
       <ComprovantePedido loteId={comprovanteId} aoFechar={() => setComprovanteId(null)} />
+      <ClienteRapido
+        aberto={cadastroRapido !== null}
+        nomeInicial={cadastroRapido ?? ''}
+        aoFechar={() => setCadastroRapido(null)}
+        aoCriar={(id) => { setClienteId(id); setCadastroRapido(null); }}
+      />
     </>
   );
 }

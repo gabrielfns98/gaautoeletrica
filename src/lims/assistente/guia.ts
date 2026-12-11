@@ -67,8 +67,11 @@ Se o cliente não aparece na lista, cadastre-o antes em Clientes.`,
   {
     id: 'etiquetas',
     titulo: 'Etiquetas com código de barras',
-    palavras: ['etiqueta', 'etiquetas', 'codigo de barras', 'código de barras', 'imprimir etiqueta', 'termica', 'térmica', 'a4', 'code128', 'quantidade de etiquetas', 'copias', 'cópias'],
-    texto: `Menu Etiquetas: escolha o lote, o formato (folha A4 ou impressora térmica) e quantas etiquetas cada amostra leva (Por amostra: 1× a 4× — por exemplo, uma no saco, uma no copo da bancada e uma na caixa do arquivo) e imprima. O código de barras (Code128) é o número da amostra, e é ele que o leitor bipa em Resultados e no Arquivo para achar a amostra. Para reimprimir a etiqueta de uma amostra só, abra a ficha dela em Amostras.`,
+    palavras: ['etiqueta', 'etiquetas', 'codigo de barras', 'código de barras', 'imprimir etiqueta', 'termica', 'térmica', 'a4', 'code128', 'quantidade de etiquetas', 'copias', 'cópias', 'impressa', 'impressas', 'verde', 'selecionar etiquetas', 'filtro por data'],
+    texto: `Menu Etiquetas: as etiquetas aparecem separadas por dia de entrada (o dia mais recente no alto) e, dentro do dia, na ordem em que as amostras chegaram. Filtre pela entrada (Hoje, 7 dias, 30 dias, Tudo ou um intervalo de datas), pelo pedido (com busca) e pela situação: A imprimir ou Impressas.
+Clique nas etiquetas para escolher quais imprimir (ou marque o dia inteiro na caixinha do cabeçalho do dia). O botão Selecionar as não impressas escolhe só o que falta. Sem nada escolhido, Imprimir imprime todas as que estão na tela.
+Depois de imprimir, a etiqueta fica verde, com a data e a hora da impressão; se a impressora falhou, use Desfazer no aviso que aparece.
+Formato: folha A4 ou impressora térmica. Por amostra: 1× a 4× (por exemplo, uma no saco, uma no copo da bancada e uma na caixa do arquivo). O código de barras (Code128) é o número da amostra, e é ele que o leitor bipa em Resultados e no Arquivo para achar a amostra. Para reimprimir a etiqueta de uma amostra só, abra a ficha dela em Amostras.`,
   },
   {
     id: 'importacao',
@@ -83,16 +86,17 @@ Para não mapear as colunas toda vez, salve um modelo de importação por equipa
     titulo: 'Amostras: consultar, editar, cancelar',
     palavras: ['amostra', 'amostras', 'acervo', 'ficha', 'editar amostra', 'cancelar amostra', 'incluir analise', 'retirar analise', 'rastreabilidade'],
     texto: `Menu Amostras: lista de todas as amostras, com busca e filtros. Clique numa amostra para abrir a ficha completa, com os ensaios, o histórico e a interpretação dos resultados.
-Na ficha: editar os dados da amostra, incluir ou retirar uma análise, cancelar a amostra (o histórico fica) e reimprimir a etiqueta.`,
+Na ficha: Lançar resultados desta amostra e Planilha de trabalho do pedido (atalhos para a bancada), editar os dados da amostra, incluir ou retirar uma análise, cancelar a amostra (o histórico fica) e reimprimir a etiqueta.
+Para o analista: o botão Lançar resultados, no alto da tela Amostras, leva direto ao Menu Resultados.`,
   },
   {
     id: 'resultados',
     titulo: 'Lançar resultados (trabalho do analista)',
     palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases', 'planilha de trabalho', 'folha de trabalho', 'mapa de trabalho'],
-    texto: `Menu Resultados. Primeiro defina a corrida: bipe o código de barras do copo, ou filtre por faixa de amostra, análise, tipo de análise, situação e data de entrada, e clique em Pesquisar.
+    texto: `Menu Resultados (também pelo botão Lançar resultados no Painel e em Amostras, e pela ficha da amostra). Primeiro defina a corrida: bipe o código de barras do copo, ou filtre por faixa de amostra, análise, tipo de análise, situação e data de entrada, e clique em Pesquisar. Para pegar tudo o que está em aberto, use o botão Ver tudo o que está em aberto.
 A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pelo SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula.
 Ao gravar, os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado.
-Planilha de trabalho: depois de pesquisar, o botão Planilha de trabalho imprime a corrida para a bancada, uma folha por pacote, em paisagem, com uma casa em branco por leitura. Os calculados vêm hachurados (não se preenche à mão) e a análise não pedida vem em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado.`,
+Planilha de trabalho: o botão Planilha de trabalho (no alto, ao lado de Pesquisar) imprime a corrida para a bancada; sem pesquisa feita, ela sai com o que está em aberto. Pela ficha da amostra, Planilha de trabalho do pedido já abre com as amostras daquele pedido. Sai uma folha por pacote, em paisagem, com uma casa em branco por leitura. Os calculados vêm hachurados (não se preenche à mão) e a análise não pedida vem em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado.`,
   },
   {
     id: 'bancada',
@@ -173,7 +177,7 @@ Na aba Dados: carregar ou limpar a massa de demonstração, um laboratório fict
     id: 'dados-salvos',
     titulo: 'Os dados ficam salvos?',
     palavras: ['salvar', 'salvo', 'sumiu', 'perdi', 'perdeu', 'apagou', 'recarregar', 'f5', 'atualizar pagina', 'banco de dados', 'persistir'],
-    texto: `Depende de como o sistema foi publicado. Sem banco de dados ligado, ele trabalha em memória: navegar pelo menu não apaga nada, mas recarregar a página (F5) ou fechar a aba perde o que foi cadastrado. Com o banco ligado, tudo é gravado no servidor. O assistente informa o modo atual quando você pergunta.`,
+    texto: `Sim. Sem banco de dados ligado, tudo fica guardado neste navegador: recarregar a página (F5) ou fechar a aba não apaga nada. Mas fica só neste computador e neste navegador; em outra máquina, ou numa janela anônima, o sistema abre do zero. A demonstração e o sistema vazio são guardados separados. Para voltar a demonstração ao começo: Configurações → Dados → Recomeçar a demonstração. Com o banco ligado, tudo é gravado no servidor e vale para todos. O assistente informa o modo atual quando você pergunta.`,
   },
   {
     id: 'adiado',
@@ -264,8 +268,8 @@ export function limparContexto(bruto: unknown): ContextoTela | undefined {
 }
 
 const DESCRICAO_MODO: Record<ModoDados, string> = {
-  vazio: 'sistema vazio, sem banco de dados ligado: o que for cadastrado some ao recarregar a página',
-  demonstracao: 'massa de demonstração carregada (dados fictícios), sem banco de dados: some ao recarregar a página',
+  vazio: 'sistema vazio, sem banco de dados ligado: o que for cadastrado fica só neste navegador (recarregar não apaga; outro computador não vê)',
+  demonstracao: 'massa de demonstração carregada (dados fictícios), sem banco de dados: fica só neste navegador (recarregar não apaga; outro computador não vê)',
   banco: 'ligado ao banco de dados: tudo o que é cadastrado fica gravado',
 };
 

@@ -3,15 +3,18 @@
    ============================================================ */
 
 import { useMemo, useState } from 'react';
-import { CheckCheck, ExternalLink, RotateCcw, TestTubes, TriangleAlert } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import {
+  CheckCheck, ExternalLink, Printer, RotateCcw, TableProperties, TestTubes, TriangleAlert,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
+import { rota } from '../base';
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { podeAprovarEnsaio } from '../lib/rbac';
 import { classificarPh, hMaisAlPorSmp } from '../lib/ph';
@@ -20,6 +23,7 @@ import {
   BarraFiltros, CabecalhoPagina, Campos, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
 } from '../components/primitivos';
 import { ChipPh, GraficoTrace, ReguaPh } from '../components/ph-visual';
+import { SelecaoBusca } from '../components/SelecaoBusca';
 import { AcoesAmostra } from './amostra/Acoes';
 import type { TomStatus } from '../components/primitivos';
 import type { Amostra, Ensaio, StatusAmostra } from '../types';
@@ -83,13 +87,27 @@ export default function Amostras() {
         titulo="Amostras"
         descricao="Rastreabilidade completa do protocolo à liberação do laudo, com o histórico de cada determinação."
         acoes={
-          <Select value={grupoFiltro} onValueChange={setGrupoFiltro}>
-            <SelectTrigger className="h-9 w-52 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent className="max-h-80">
-              <SelectItem value="todos">Todos os grupos</SelectItem>
-              {estado.grupos.map((g) => <SelectItem key={g.id} value={g.id}>{g.nome}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <div className="flex flex-wrap items-center gap-2">
+            <SelecaoBusca
+              aria-label="Grupo de análise"
+              valor={grupoFiltro}
+              aoMudar={setGrupoFiltro}
+              opcoes={[
+                { valor: 'todos', rotulo: 'Todos os grupos' },
+                ...estado.grupos.map((g) => ({ valor: g.id, rotulo: g.nome, codigo: g.abreviacao })),
+              ]}
+              placeholderBusca="Buscar grupo…"
+              className="h-9 w-52 text-xs"
+            />
+            {/* O analista chega aqui procurando onde lançar: o caminho fica à vista. */}
+            {pode('analises:editar') && (
+              <Button asChild className="h-9 gap-2">
+                <Link to={rota('/resultados')}>
+                  <TableProperties className="h-4 w-4" /> Lançar resultados
+                </Link>
+              </Button>
+            )}
+          </div>
         }
       >
         <div className="mt-6">
@@ -189,7 +207,7 @@ export default function Amostras() {
 function DetalheAmostra({
   amostraId, aoFechar, podeAprovar,
 }: { amostraId: string | null; aoFechar: () => void; podeAprovar: boolean }) {
-  const { estado, usuario, papel } = useBancada();
+  const { estado, usuario, papel, pode } = useBancada();
   const { aprovarEnsaio, repetirEnsaio, mudarStatusAmostra } = useAcoes();
   const { clientePorId, grupoPorId, parametroPorId, usuarioPorId, equipamentoPorId } = useIndices();
 
@@ -221,6 +239,15 @@ function DetalheAmostra({
   const phSmp = ensaios.find((e) => parametroPorId.get(e.parametroId)?.extrator === 'SMP')?.valor;
   const todosAprovados = ensaios.length > 0 && ensaios.every((e) => e.status === 'aprovado');
 
+  /* Atalhos da bancada: a planilha sai para o pedido inteiro (da primeira
+     à última amostra do lote), o lançamento abre já nesta amostra. */
+  const doLote = lote ? estado.amostras.filter((a) => a.loteRecepcaoId === lote.id) : [amostra];
+  const ordenadas = doLote.map((a) => a.protocolo).sort();
+  const linkPlanilha = `${rota('/resultados')}?ini=${encodeURIComponent(ordenadas[0])}`
+    + `&fim=${encodeURIComponent(ordenadas[ordenadas.length - 1])}&planilha=1`;
+  const linkLancar = `${rota('/resultados')}?amostra=${encodeURIComponent(amostra.protocolo)}&lancar=1`;
+  const naBancada = amostra.status !== 'liberada' && amostra.status !== 'cancelada';
+
   return (
     <Sheet open onOpenChange={(aberto) => { if (!aberto) aoFechar(); }}>
       <SheetContent className="bancada w-full overflow-hidden border-l border-[hsl(var(--line-soft))] bg-background p-0 sm:max-w-2xl">
@@ -240,6 +267,24 @@ function DetalheAmostra({
                 {amostra.identificacaoCampo} · {grupo?.nome}
               </SheetDescription>
             </SheetHeader>
+
+            {amostra.status !== 'cancelada' && (pode('analises:editar') || pode('analises:ver')) && (
+              <div className="mt-5 flex flex-wrap gap-2">
+                {naBancada && pode('analises:editar') && (
+                  <Button asChild size="sm" className="gap-2">
+                    <Link to={linkLancar}>
+                      <TableProperties className="h-4 w-4" /> Lançar resultados desta amostra
+                    </Link>
+                  </Button>
+                )}
+                <Button asChild size="sm" variant="outline" className="gap-2">
+                  <Link to={linkPlanilha}>
+                    <Printer className="h-4 w-4" />
+                    {doLote.length > 1 ? `Planilha de trabalho do pedido (${doLote.length} amostras)` : 'Planilha de trabalho'}
+                  </Link>
+                </Button>
+              </div>
+            )}
 
             {!amostra.conformeNoRecebimento && (
               <div className="mt-5 flex items-start gap-2.5 rounded-[var(--radius-sm)] faixa-alerta border px-3.5 py-3">

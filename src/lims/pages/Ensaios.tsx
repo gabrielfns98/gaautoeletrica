@@ -9,7 +9,6 @@ import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { podeAprovarEnsaio } from '../lib/rbac';
@@ -20,6 +19,7 @@ import {
 } from '../components/primitivos';
 import { ChipPh } from '../components/ph-visual';
 import type { TomStatus } from '../components/primitivos';
+import { SelecaoBusca } from '../components/SelecaoBusca';
 import type { Ensaio, StatusEnsaio } from '../types';
 
 const TOM: Record<StatusEnsaio, TomStatus> = {
@@ -114,13 +114,17 @@ export default function Ensaios() {
         titulo="Ensaios"
         descricao="Revisão técnica e liberação de resultados. A segregação de funções exigida pela ISO/IEC 17025 é aplicada aqui: ninguém aprova o próprio resultado."
         acoes={
-          <Select value={parametroFiltro} onValueChange={setParametroFiltro}>
-            <SelectTrigger className="h-9 w-56 text-xs"><SelectValue /></SelectTrigger>
-            <SelectContent className="max-h-80">
-              <SelectItem value="todos">Todos os parâmetros</SelectItem>
-              {parametrosEmUso.map((p) => <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>)}
-            </SelectContent>
-          </Select>
+          <SelecaoBusca
+            aria-label="Parâmetro"
+            valor={parametroFiltro}
+            aoMudar={setParametroFiltro}
+            opcoes={[
+              { valor: 'todos', rotulo: 'Todos os parâmetros' },
+              ...parametrosEmUso.map((p) => ({ valor: p.id, rotulo: p.nome, codigo: p.codigo })),
+            ]}
+            placeholderBusca="Buscar parâmetro: pH, fósforo, K…"
+            className="h-9 w-56 text-xs"
+          />
         }
       >
         <div className="mt-6">

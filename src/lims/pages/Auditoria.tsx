@@ -7,13 +7,13 @@ import { Download, ScrollText } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 import { useBancada, useIndices } from '../data/store';
 import { dataHora, tempoRelativo } from '../lib/format';
 import {
   BarraFiltros, CabecalhoPagina, Indicador, Pilula, Secao, Tabela, Vazio, filtrar,
 } from '../components/primitivos';
+import { SelecaoBusca } from '../components/SelecaoBusca';
 import type { RegistroAuditoria } from '../types';
 
 export default function Auditoria() {
@@ -76,13 +76,17 @@ export default function Auditoria() {
         <div className="flex flex-wrap items-center gap-3 px-5 pt-5">
           <div className="min-w-[14rem] flex-1">
             <BarraFiltros busca={busca} aoBuscar={setBusca} placeholder="Buscar por ação, detalhe ou usuário…">
-              <Select value={entidade} onValueChange={setEntidade}>
-                <SelectTrigger className="h-9 w-44 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="todas">Todas as entidades</SelectItem>
-                  {entidades.map((e) => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <SelecaoBusca
+                aria-label="Entidade"
+                valor={entidade}
+                aoMudar={setEntidade}
+                opcoes={[
+                  { valor: 'todas', rotulo: 'Todas as entidades' },
+                  ...entidades.map((e) => ({ valor: e, rotulo: e })),
+                ]}
+                placeholderBusca="Buscar entidade…"
+                className="h-9 w-44 text-xs"
+              />
             </BarraFiltros>
           </div>
         </div>

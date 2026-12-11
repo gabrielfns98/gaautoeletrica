@@ -19,6 +19,7 @@ import * as catalogo from './catalogo';
 import { COM_BANCO, supabase } from './supabase';
 import { apagarEstado, deslocarDatas, gravarEstado, lerEstado, type Gaveta } from './persistencia';
 import { completarArquivoDemonstracao } from '../lib/arquivo';
+import { completarEtiquetasDemonstracao } from '../lib/etiquetas';
 import { liberarAmostras } from '../lib/liberacao';
 import {
   apagarEnsaio,
@@ -274,6 +275,8 @@ type Acao =
   | { tipo: 'lancar-resultados'; entradas: Array<{ ensaioId: UUID; valor: number }>; analistaId: UUID }
   | { tipo: 'atualizar-amostra'; amostraId: UUID; dados: Partial<Amostra> }
   | { tipo: 'descartar-amostras'; amostraIds: UUID[]; quando: string }
+  /* valor ausente desfaz a marca (impressão cancelada no diálogo) */
+  | { tipo: 'marcar-etiquetas'; marcas: Record<UUID, string | undefined> }
   | { tipo: 'criar-recepcao'; lote: LoteRecepcao; amostras: Amostra[]; ensaios: Ensaio[] }
   | { tipo: 'incluir-ensaios'; ensaios: Ensaio[] }
   | { tipo: 'remover-ensaio'; ensaioId: UUID }
@@ -409,6 +412,14 @@ function redutor(estado: EstadoBancada, acao: Acao): EstadoBancada {
           : a)),
       };
     }
+
+    case 'marcar-etiquetas':
+      return {
+        ...estado,
+        amostras: estado.amostras.map((a) => (a.id in acao.marcas
+          ? { ...a, etiquetaImpressaEm: acao.marcas[a.id] }
+          : a)),
+      };
 
     case 'salvar-modelo-importacao':
       return {
@@ -692,8 +703,10 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
           ? deslocarDatas(guardado.estado, passou)
           : guardado.estado;
         // Guardada antes do arquivo de amostras: as liberadas entram nele.
+        // Guardada antes da marcação de etiquetas: os pedidos antigos já
+        // saem etiquetados, como na massa nova.
         const estadoGuardado = gaveta === 'demonstracao'
-          ? completarArquivoDemonstracao(deslocado, new Date())
+          ? completarEtiquetasDemonstracao(completarArquivoDemonstracao(deslocado, new Date()))
           : deslocado;
         despachar({ tipo: 'carregar-salvo', estado: estadoGuardado });
         setSalvoEm(guardado.salvoEm);
@@ -1062,6 +1075,21 @@ export function useAcoes() {
   }, [despachar, auditar, persistir]);
 
   /**
+   * Marca as etiquetas como impressas (ou volta a marca anterior, no
+   * desfazer). O navegador não conta se a impressão saiu ou foi
+   * cancelada no diálogo, então a tela oferece desfazer logo depois.
+   */
+  const marcarEtiquetas = useCallback((marcas: Record<UUID, string | undefined>, auditoria?: string) => {
+    const ids = Object.keys(marcas);
+    if (ids.length === 0) return;
+    despachar({ tipo: 'marcar-etiquetas', marcas });
+    persistir('etiquetas impressas', async () => {
+      await Promise.all(ids.map((id) => gravarAmostra(id, { etiquetaImpressaEm: marcas[id] })));
+    });
+    if (auditoria) auditar('Imprimiu etiquetas', 'Amostra', ids[0], auditoria);
+  }, [despachar, auditar, persistir]);
+
+  /**
    * Cancelamento guarda o motivo no próprio registro: "cancelada" sem
    * justificativa é exatamente o que o auditor pede para explicar.
    */
@@ -1353,7 +1381,7 @@ export function useAcoes() {
 
   return {
     registrarLeitura, salvarCalibracao, lancarResultados, aprovarEnsaio, repetirEnsaio,
-    mudarStatusAmostra, editarAmostra, cancelarAmostra, descartarAmostras, incluirEnsaios, removerEnsaio,
+    mudarStatusAmostra, editarAmostra, cancelarAmostra, descartarAmostras, marcarEtiquetas, incluirEnsaios, removerEnsaio,
     salvarModeloImportacao,
     registrarCQ, emitirLaudo, enviarLaudo, emitirNota, baixarTitulo,
     moverOportunidade, movimentarEstoque, salvarUsuario, salvarPapel,

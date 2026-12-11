@@ -25,6 +25,8 @@ import {
   BarraFiltros, CabecalhoPagina, Campos, Indicador, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
 } from '../components/primitivos';
 import type { TomStatus } from '../components/primitivos';
+import { SelecaoBusca } from '../components/SelecaoBusca';
+import { opcoesClientesAtivos } from '../lib/clientes';
 import type { NotaFiscal, StatusNota } from '../types';
 
 const TOM: Record<StatusNota, TomStatus> = {
@@ -208,15 +210,15 @@ function FormularioNota({ podeEmitir }: { podeEmitir: boolean }) {
       <Secao titulo="Dados da nota" descricao="Serviço prestado — NFS-e municipal">
         <div className="grid gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <Label className="label-micro mb-2 block">Tomador</Label>
-            <Select value={clienteId} onValueChange={setClienteId}>
-              <SelectTrigger className="h-10"><SelectValue /></SelectTrigger>
-              <SelectContent className="max-h-80">
-                {estado.clientes.filter((c) => c.ativo).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label className="label-micro mb-2 block" htmlFor="nf-tomador">Tomador</Label>
+            <SelecaoBusca
+              id="nf-tomador"
+              valor={clienteId}
+              aoMudar={setClienteId}
+              opcoes={opcoesClientesAtivos(estado.clientes)}
+              placeholder="Escolha o tomador…"
+              placeholderBusca="Nome, código, CNPJ ou cidade…"
+            />
             {cliente && (
               <p className="num mt-2 text-xs text-muted-foreground">
                 {mascaraDocumento(cliente.documento)} · {cliente.municipio}/{cliente.uf} · {cliente.tipo}

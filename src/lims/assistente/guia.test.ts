@@ -40,9 +40,10 @@ describe('limparContexto', () => {
     expect(limparContexto('texto')).toBeUndefined();
   });
 
-  it('o texto do contexto avisa quando os dados não ficam gravados', () => {
+  it('o texto do contexto avisa que os dados ficam só no navegador', () => {
     const c = limparContexto({ tela: 'Painel', papel: 'Administrador', modo: 'vazio' })!;
-    expect(textoDoContexto(c)).toMatch(/some ao recarregar/);
+    expect(textoDoContexto(c)).toMatch(/só neste navegador/);
+    expect(textoDoContexto(c)).not.toMatch(/some ao recarregar/);
   });
 });
 

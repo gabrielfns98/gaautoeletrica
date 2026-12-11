@@ -259,6 +259,15 @@ export function contem(alvo: string, termo: string): boolean {
   return normalizar(alvo).includes(normalizar(termo));
 }
 
+/** Busca de lista: cada palavra digitada precisa aparecer em algum dos
+ *  textos — "vale rio" acha "Agropecuária Vale do Rio Grande". */
+export function casaBusca(textos: Array<string | undefined>, busca: string): boolean {
+  const termos = normalizar(busca).split(/\s+/).filter(Boolean);
+  if (termos.length === 0) return true;
+  const alvo = normalizar(textos.filter(Boolean).join(' '));
+  return termos.every((t) => alvo.includes(t));
+}
+
 export function plural(n: number, singular: string, pluralForma?: string): string {
   return n === 1 ? singular : (pluralForma ?? `${singular}s`);
 }

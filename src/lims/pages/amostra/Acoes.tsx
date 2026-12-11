@@ -27,6 +27,7 @@ import {
 
 import { useAcoes, useBancada, useIndices } from '../../data/store';
 import { Pilula } from '../../components/primitivos';
+import { SelecaoBusca } from '../../components/SelecaoBusca';
 import { FolhaEtiquetaAvulsa } from '../../components/Etiqueta';
 import { dataISOLocal } from '../../lib/format';
 import type { Amostra, Prioridade } from '../../types';
@@ -196,16 +197,17 @@ function DialogoEditar({ amostra, aoFechar }: { amostra: Amostra; aoFechar: () =
             </Select>
           </div>
           <div>
-            <Label className="label-micro mb-2 block">Cultura</Label>
-            <Select value={form.cultura || 'nenhuma'} onValueChange={(v) => campo('cultura', v === 'nenhuma' ? '' : v)}>
-              <SelectTrigger className="h-10"><SelectValue placeholder="—" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="nenhuma">—</SelectItem>
-                {estado.culturas.filter((c) => c.ativo).map((c) => (
-                  <SelectItem key={c.id} value={c.codigo}>{c.nome}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label className="label-micro mb-2 block" htmlFor="ed-cultura">Cultura</Label>
+            <SelecaoBusca
+              id="ed-cultura"
+              valor={form.cultura || 'nenhuma'}
+              aoMudar={(v) => campo('cultura', v === 'nenhuma' ? '' : v)}
+              opcoes={[
+                { valor: 'nenhuma', rotulo: '—' },
+                ...estado.culturas.filter((c) => c.ativo).map((c) => ({ valor: c.codigo, rotulo: c.nome })),
+              ]}
+              placeholderBusca="Buscar cultura…"
+            />
           </div>
 
           <div>

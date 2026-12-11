@@ -23,6 +23,7 @@ import { apurarNotaServico } from '../lib/fiscal';
 import { ajustarCurva } from '../lib/curva';
 import { avaliarVerificacao } from '../lib/equipamento';
 import { arquivoDaDemonstracao } from '../lib/arquivo';
+import { etiquetasDaDemonstracao } from '../lib/etiquetas';
 import { iniciais } from '../lib/format';
 import {
   grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
@@ -935,6 +936,14 @@ export const laudos: Laudo[] = [];
 /* A regra mora em lib/arquivo.ts, porque a demonstração guardada
    antes de o arquivo existir é completada pela mesma conta. */
 for (const a of amostrasLiberadas) Object.assign(a, arquivoDaDemonstracao(a, AGORA));
+
+/* Etiquetas: os pedidos mais recentes esperam a impressão (lib/etiquetas.ts,
+   a mesma regra que completa a demonstração guardada antes da marcação). */
+const etiquetasImpressas = etiquetasDaDemonstracao(amostras, lotesRecepcao);
+for (const a of amostras) {
+  const quando = etiquetasImpressas.get(a.id);
+  if (quando) a.etiquetaImpressaEm = quando;
+}
 
 /* ---------------- Comercial ---------------- */
 

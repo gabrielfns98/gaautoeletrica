@@ -33,6 +33,8 @@ import type { LinhaValidada, SituacaoLinha, TabelaLida } from '../lib/importacao
 import { dataHora, numero } from '../lib/format';
 import { CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
 import type { TomStatus } from '../components/primitivos';
+import { SelecaoBusca } from '../components/SelecaoBusca';
+import { opcoesClientesAtivos } from '../lib/clientes';
 import type { Amostra, Ensaio, Importacao as RegistroImportacao, LoteRecepcao, Parametro } from '../types';
 
 type Fluxo = 'amostras' | 'resultados';
@@ -824,27 +826,26 @@ function ImportarAmostras() {
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <Label htmlFor="imp-cliente" className="label-micro mb-2 block">Cliente</Label>
-            <Select value={clienteId} onValueChange={setClienteId}>
-              <SelectTrigger id="imp-cliente" className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent className="max-h-80">
-                {estado.clientes.filter((c) => c.ativo).map((c) => (
-                  <SelectItem key={c.id} value={c.id}>{c.nome}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelecaoBusca
+              id="imp-cliente"
+              valor={clienteId}
+              aoMudar={setClienteId}
+              opcoes={opcoesClientesAtivos(estado.clientes)}
+              placeholder="Escolha o cliente…"
+              placeholderBusca="Nome, código, CNPJ ou cidade…"
+              className="h-9"
+            />
           </div>
           <div>
             <Label htmlFor="imp-pacote" className="label-micro mb-2 block">Tipo de análise</Label>
-            <Select value={tipoAnaliseId} onValueChange={setTipoAnaliseId}>
-              <SelectTrigger id="imp-pacote" className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent className="max-h-80">
-                {estado.tiposAnalise.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <span className="num mr-2 text-[0.65rem] text-muted-foreground">{t.codigo}</span>{t.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelecaoBusca
+              id="imp-pacote"
+              valor={tipoAnaliseId}
+              aoMudar={setTipoAnaliseId}
+              opcoes={estado.tiposAnalise.map((t) => ({ valor: t.id, rotulo: t.nome, codigo: t.codigo }))}
+              placeholderBusca="Buscar tipo de análise…"
+              className="h-9"
+            />
             {pacote && (
               <p className="mt-2 text-xs text-muted-foreground">
                 abre {pacote.parametroIds.length} ensaios por amostra · prazo de {pacote.prazoDias} dias

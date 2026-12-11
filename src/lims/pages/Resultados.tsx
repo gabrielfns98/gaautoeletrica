@@ -6,7 +6,8 @@
    não uma amostra por vez.
    ============================================================ */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Eraser, ListFilter, Printer, Save, Search, TableProperties, TriangleAlert } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -20,6 +21,7 @@ import { useAcoes, useBancada, useIndices } from '../data/store';
 import { classificarPh, corDoPh } from '../lib/ph';
 import { data as fData, numero } from '../lib/format';
 import { CabecalhoPagina, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
+import { SelecaoBusca } from '../components/SelecaoBusca';
 import type { TomStatus } from '../components/primitivos';
 import type { Amostra, Ensaio, GrupoAnaliseId, Parametro, TipoAnalise } from '../types';
 import { PlanilhaTrabalho } from './resultados/PlanilhaTrabalho';
@@ -66,6 +68,34 @@ export default function Resultados() {
   const [modo, setModo] = useState<Modo>('lista');
   const [valores, setValores] = useState<Record<string, string>>({});
   const [planilhaAberta, setPlanilhaAberta] = useState(false);
+
+  /* Atalhos de outras telas (ficha da amostra, Amostras): já chegam com a
+     corrida filtrada e, se pedido, com a planilha aberta ou a grade pronta. */
+  const [params] = useSearchParams();
+  useEffect(() => {
+    const amostra = params.get('amostra') ?? '';
+    const ini = params.get('ini') ?? '';
+    const fim = params.get('fim') ?? '';
+    if (!amostra && !ini && !fim) return;
+    const f: Filtros = {
+      ...FILTROS_VAZIOS, unidadeId: unidade.id,
+      numeroAmostra: amostra, amostraInicial: ini, amostraFinal: fim, situacao: 'todas',
+    };
+    setFiltros(f);
+    setAplicados(f);
+    if (params.get('lancar')) {
+      setModo('lancamento');
+      // A grade fica abaixo dos filtros: leva o analista direto à primeira casa.
+      window.setTimeout(() => {
+        const grade = document.getElementById('grade-lancamento');
+        grade?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        grade?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus({ preventScroll: true });
+      }, 250);
+    }
+    if (params.get('planilha')) setPlanilhaAberta(true);
+    // Só na chegada: depois disso quem manda são os filtros da tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const mudar = (campo: keyof Filtros, valor: string) =>
     setFiltros((f) => ({ ...f, [campo]: valor }));
@@ -207,12 +237,19 @@ export default function Resultados() {
 
   const podeLancar = pode('analises:editar');
 
+  /* A planilha sai da corrida filtrada; sem pesquisa feita, vale o filtro
+     que está na tela (por padrão, tudo o que está em aberto). */
+  const abrirPlanilha = () => {
+    if (!aplicados) pesquisar();
+    setPlanilhaAberta(true);
+  };
+
   return (
     <>
       <CabecalhoPagina
         eyebrow="Análises"
         titulo="Resultados"
-        descricao="Filtre a corrida e lance em grade. Enter e as setas andam na coluna, do jeito que a bancada é lida."
+        descricao="Onde o analista lança o que leu na bancada. Bipe o copo ou informe a faixa de amostras, imprima a planilha de trabalho e digite na grade: Enter e as setas andam na coluna."
         acoes={
           aplicados && (
             <Segmentos
@@ -269,35 +306,29 @@ export default function Resultados() {
           </Campo>
 
           <Campo id="f-grupo" rotulo="Análise">
-            <Select
-              value={filtros.grupoId}
-              onValueChange={(v) => { mudar('grupoId', v); mudar('tipoAnaliseId', 'todos'); }}
-            >
-              <SelectTrigger id="f-grupo" className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent className="max-h-80">
-                <SelectItem value="todas">Todas</SelectItem>
-                {estado.grupos.map((g) => (
-                  <SelectItem key={g.id} value={g.id}>
-                    <span className="uppercase">{g.nome}</span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelecaoBusca
+              id="f-grupo"
+              valor={filtros.grupoId}
+              aoMudar={(v) => { mudar('grupoId', v); mudar('tipoAnaliseId', 'todos'); }}
+              opcoes={[
+                { valor: 'todas', rotulo: 'Todas' },
+                ...estado.grupos.map((g) => ({ valor: g.id, rotulo: g.nome.toUpperCase(), codigo: g.abreviacao })),
+              ]}
+              className="h-9"
+            />
           </Campo>
 
           <Campo id="f-tipo" rotulo="Tipo de análise">
-            <Select value={filtros.tipoAnaliseId} onValueChange={(v) => mudar('tipoAnaliseId', v)}>
-              <SelectTrigger id="f-tipo" className="h-9"><SelectValue /></SelectTrigger>
-              <SelectContent className="max-h-80">
-                <SelectItem value="todos">Todos</SelectItem>
-                {tiposDoGrupo.map((t) => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <span className="num mr-2 text-[0.65rem] text-muted-foreground">{t.codigo}</span>
-                    {t.nome}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SelecaoBusca
+              id="f-tipo"
+              valor={filtros.tipoAnaliseId}
+              aoMudar={(v) => mudar('tipoAnaliseId', v)}
+              opcoes={[
+                { valor: 'todos', rotulo: 'Todos' },
+                ...tiposDoGrupo.map((t) => ({ valor: t.id, rotulo: t.nome, codigo: t.codigo })),
+              ]}
+              className="h-9"
+            />
           </Campo>
 
           <Campo id="f-empresa" rotulo="Empresa">
@@ -345,11 +376,12 @@ export default function Resultados() {
           <Button variant="ghost" onClick={limpar} className="gap-2 text-xs">
             <Eraser className="h-3.5 w-3.5" /> limpar filtros
           </Button>
-          {aplicados && encontradas.length > 0 && (
-            <Button variant="outline" onClick={() => setPlanilhaAberta(true)} className="gap-2">
-              <Printer className="h-4 w-4" /> Planilha de trabalho
-            </Button>
-          )}
+          <Button
+            variant="outline" onClick={abrirPlanilha} className="gap-2"
+            disabled={aplicados !== null && encontradas.length === 0}
+          >
+            <Printer className="h-4 w-4" /> Planilha de trabalho
+          </Button>
           {aplicados && (
             <span className="num ml-auto text-xs text-muted-foreground">
               {encontradas.length} {encontradas.length === 1 ? 'amostra' : 'amostras'}
@@ -365,7 +397,12 @@ export default function Resultados() {
           <Vazio
             icone={ListFilter}
             titulo="Defina a corrida"
-            descricao="Bique o código de barras do copo, ou filtre por faixa de amostra, análise e data de entrada. O Enter no campo de código de barras já pesquisa."
+            descricao="1. Bipe o código de barras do copo, ou informe a amostra inicial e a final do pedido. 2. Pesquisar. 3. Imprima a planilha de trabalho para a bancada e, com as leituras, lance os valores na aba Lançamento."
+            acao={(
+              <Button variant="outline" onClick={pesquisar} className="gap-2">
+                <Search className="h-4 w-4" /> Ver tudo o que está em aberto
+              </Button>
+            )}
           />
         </Secao>
       ) : encontradas.length === 0 ? (
@@ -413,7 +450,7 @@ export default function Resultados() {
           )}
         </Secao>
       ) : (
-        <div className="space-y-5">
+        <div id="grade-lancamento" className="scroll-mt-24 space-y-5">
           {!podeLancar && (
             <div className="flex items-start gap-2.5 rounded-[var(--radius-lg)] faixa-alerta border px-5 py-4">
               <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[hsl(var(--warning))]" />

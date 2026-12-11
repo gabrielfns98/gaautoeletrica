@@ -261,6 +261,8 @@ export interface Amostra {
   arquivadaEm?: ISODate;
   /** quando saiu do arquivo, ao fim do prazo de guarda */
   descartadaEm?: ISODate;
+  /** última impressão das etiquetas: a recepção vê o que ainda falta imprimir */
+  etiquetaImpressaEm?: ISODate;
 }
 
 export interface LoteRecepcao {

@@ -30,6 +30,7 @@ import {
 import { useBancada } from '../data/store';
 import type { Permissao } from '../types';
 import { BarraFiltros, Pilula, Secao, Tabela, Vazio, filtrar } from './primitivos';
+import { SelecaoBusca } from './SelecaoBusca';
 import type { Coluna } from './primitivos';
 
 /** Identificador novo, legível na auditoria. */
@@ -120,7 +121,19 @@ export function Formulario<T extends { id: string }>({
               </div>
             )}
 
-            {c.tipo === 'selecao' && (
+            {/* Lista longa ganha a lupa; curta continua um menu simples. */}
+            {c.tipo === 'selecao' && c.opcoes.length > 7 && (
+              <SelecaoBusca
+                id={id}
+                valor={String(bruto[c.chave] ?? '')}
+                aoMudar={(v) => definir(c.chave, v)}
+                opcoes={c.opcoes}
+                placeholder="—"
+                className="h-9 text-sm"
+              />
+            )}
+
+            {c.tipo === 'selecao' && c.opcoes.length <= 7 && (
               <Select value={String(bruto[c.chave] ?? '')} onValueChange={(v) => definir(c.chave, v)}>
                 <SelectTrigger id={id} className="h-9 text-sm"><SelectValue placeholder="—" /></SelectTrigger>
                 <SelectContent>
@@ -215,7 +228,13 @@ export function PainelRegistro<T extends { id: string }>({
       titulo: '',
       alinhamento: 'direita',
       render: (item) => (
-        <span className="flex items-center justify-end gap-0.5">
+        /* A linha inteira abre a ficha; os botões valem só por si. */
+        <span
+          className="flex items-center justify-end gap-0.5"
+          onClick={(e) => e.stopPropagation()}
+          onKeyDown={(e) => e.stopPropagation()}
+        >
+          {!ativoDe(item) && <Pilula tom="alerta" className="mr-1 px-1.5 py-0 text-[0.58rem]">inativo</Pilula>}
           <Button
             variant="ghost" size="icon" className="h-7 w-7"
             title="Editar" aria-label={`Editar ${rotuloDe(item)}`}
@@ -234,7 +253,18 @@ export function PainelRegistro<T extends { id: string }>({
             variant="ghost" size="icon" className="h-7 w-7"
             title={ativoDe(item) ? 'Desativar' : 'Reativar'}
             aria-label={`${ativoDe(item) ? 'Desativar' : 'Reativar'} ${rotuloDe(item)}`}
-            onClick={() => aoSalvar(alternarAtivo(item))}
+            onClick={() => {
+              const alterado = alternarAtivo(item);
+              aoSalvar(alterado);
+              /* Um clique tira o item das telas que o usam; sem aviso e sem
+                 desfazer, parece que o cadastro "sumiu". */
+              toast(ativoDe(alterado) ? `${rotuloDe(item)} reativado` : `${rotuloDe(item)} desativado`, {
+                description: ativoDe(alterado)
+                  ? 'Volta a aparecer nas telas que usam este cadastro.'
+                  : 'Deixa de aparecer para escolha nas outras telas até ser reativado.',
+                action: { label: 'Desfazer', onClick: () => aoSalvar(item) },
+              });
+            }}
           >
             {ativoDe(item)
               ? <PowerOff className="h-3.5 w-3.5" />

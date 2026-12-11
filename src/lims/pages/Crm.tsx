@@ -20,6 +20,7 @@ import {
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { PainelRegistro, novoId } from '../components/editor';
 import { COMERCIAL_ADIADO } from '../escopo';
+import { documentoRepetido, proximoCodigoCliente } from '../lib/clientes';
 import { data as fData, mascaraDocumento, moeda, moedaCompacta, numero, tempoRelativo } from '../lib/format';
 import {
   BarraFiltros, CabecalhoPagina, Campos, Indicador, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
@@ -158,7 +159,7 @@ export default function Crm() {
               chave: 'nome', titulo: 'Cliente', valor: (c) => c.nome,
               render: (c) => (
                 <span className="block min-w-0">
-                  <span className="block truncate text-xs font-medium text-foreground">{c.nome}</span>
+                  <span className={cn('block truncate text-xs font-medium', c.ativo ? 'text-foreground' : 'text-muted-foreground line-through')}>{c.nome}</span>
                   <span className="num block truncate text-[0.66rem] text-muted-foreground">{mascaraDocumento(c.documento)}</span>
                 </span>
               ),
@@ -217,15 +218,13 @@ export default function Crm() {
             if (!c.municipio.trim() || !c.uf.trim()) return 'Informe município e UF.';
             /* Dois clientes com o mesmo documento duplicam a carteira e
                o histórico de amostras se divide entre os dois. */
-            const repetido = estado.clientes.find(
-              (x) => x.id !== c.id && x.documento.replace(/\D/g, '') === c.documento.replace(/\D/g, ''),
-            );
+            const repetido = documentoRepetido(estado.clientes, c.documento, c.id);
             if (repetido) return `Este documento já está em ${repetido.nome}.`;
             return undefined;
           }}
           criar={() => ({
             id: novoId('cli'),
-            codigo: String(estado.clientes.length + 1).padStart(4, '0'),
+            codigo: proximoCodigoCliente(estado.clientes),
             nome: '', tipo: 'PJ' as const, documento: '',
             email: '', telefone: '', municipio: '', uf: '', cep: '', logradouro: '',
             segmento: estado.tiposCliente.find((t) => t.ativo)?.nome ?? '',

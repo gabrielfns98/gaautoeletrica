@@ -17,6 +17,7 @@ import { data as fData, dataHora, diasAte, moeda, moedaCompacta, numero, tempoRe
 import {
   BarraFiltros, CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
 } from '../components/primitivos';
+import { SelecaoBusca } from '../components/SelecaoBusca';
 import type { ItemEstoque, LoteReagente, MovimentoEstoque } from '../types';
 
 type Aba = 'itens' | 'lotes' | 'movimentos';
@@ -255,17 +256,15 @@ export default function Estoque() {
             <Secao titulo="Lançar movimento">
               <div className="space-y-4">
                 <div>
-                  <Label className="label-micro mb-2 block">Item</Label>
-                  <Select value={itemId} onValueChange={setItemId}>
-                    <SelectTrigger className="h-9"><SelectValue /></SelectTrigger>
-                    <SelectContent className="max-h-72">
-                      {estado.itensEstoque.map((i) => (
-                        <SelectItem key={i.id} value={i.id}>
-                          <span className="num mr-2 text-[0.65rem] text-muted-foreground">{i.codigo}</span>{i.nome}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label className="label-micro mb-2 block" htmlFor="mov-item">Item</Label>
+                  <SelecaoBusca
+                    id="mov-item"
+                    valor={itemId}
+                    aoMudar={setItemId}
+                    opcoes={estado.itensEstoque.map((i) => ({ valor: i.id, rotulo: i.nome, codigo: i.codigo }))}
+                    placeholderBusca="Buscar item ou código…"
+                    className="h-9"
+                  />
                   {itemPorId.get(itemId) && (
                     <p className="num mt-2 text-xs text-muted-foreground">
                       saldo atual {numero(itemPorId.get(itemId)!.saldo, 2)} {itemPorId.get(itemId)!.unidadeMedida}

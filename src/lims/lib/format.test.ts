@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { dataISOLocal, diasEntre, nomeCurto, numero, numeroAte, tempoRelativo } from './format';
+import { casaBusca, dataISOLocal, diasEntre, nomeCurto, numero, numeroAte, tempoRelativo } from './format';
 
 /* O laboratório trabalha em Brasília (UTC-3). Depois das 21h local
    já é o dia seguinte em UTC, e é aí que `toISOString().slice(0,10)`
@@ -118,5 +118,36 @@ describe('nomeCurto', () => {
   it('espaços sobrando não viram nome vazio', () => {
     expect(nomeCurto('  Marina   Lins  ')).toBe('Marina Lins');
     expect(nomeCurto('   ')).toBe('');
+  });
+});
+
+/* A lupa das listas: a recepção digita do jeito que lembra, sem acento,
+   fora de ordem, pedaço do nome ou o CNPJ sem pontuação. */
+describe('casaBusca', () => {
+  const cliente = ['Agropecuária Vale do Rio Grande', 'C1040', '11.222.333/0001-81', '11222333000181', 'Uberlândia'];
+
+  it('acha sem acento e sem maiúscula', () => {
+    expect(casaBusca(cliente, 'agropecuaria')).toBe(true);
+    expect(casaBusca(cliente, 'UBERLANDIA')).toBe(true);
+  });
+
+  it('cada palavra pode estar em qualquer ordem e em qualquer texto', () => {
+    expect(casaBusca(cliente, 'rio vale')).toBe(true);
+    expect(casaBusca(cliente, 'vale uberlandia')).toBe(true);
+  });
+
+  it('todas as palavras precisam aparecer', () => {
+    expect(casaBusca(cliente, 'vale soja')).toBe(false);
+  });
+
+  it('acha pelo código e pelo CNPJ com ou sem pontuação', () => {
+    expect(casaBusca(cliente, 'c1040')).toBe(true);
+    expect(casaBusca(cliente, '11.222.333')).toBe(true);
+    expect(casaBusca(cliente, '112223330001')).toBe(true);
+  });
+
+  it('busca vazia mostra tudo e texto ausente não quebra', () => {
+    expect(casaBusca(cliente, '   ')).toBe(true);
+    expect(casaBusca([undefined, 'DSM'], 'dsm')).toBe(true);
   });
 });
