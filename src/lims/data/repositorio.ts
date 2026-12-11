@@ -42,7 +42,7 @@ import type {
   Amostra, AmostraControle, Bandeja, Calibracao, Cliente, Contato, Convenio,
   ColecaoCadastro, CriterioAceitacao, Curva, Ensaio, Equipamento, GrupoAnalise,
   Formula, Importacao, ModeloImportacao, ModeloLaudo, TipoEquipamento, VerificacaoEquipamento,
-  Interacao, ItemEstoque, ItemSimples,
+  EntradaResultado, Interacao, ItemEstoque, ItemSimples,
   Laudo, Legenda, LeituraPh, LoteReagente, LoteRecepcao, Metodologia,
   MovimentoEstoque, NotaFiscal, Oportunidade, Orcamento, Papel, Parametro,
   RegistroAuditoria, RegistroCQ, RegraDesconto, StatusAmostra, TabelaPreco,
@@ -344,7 +344,7 @@ export async function gravarRecepcao(
  * exige amostra e parâmetro em toda linha — mandar só o valor não passa.
  */
 export async function gravarResultados(
-  entradas: Array<{ ensaioId: UUID; valor: number }>, analistaId: UUID,
+  entradas: EntradaResultado[], analistaId: UUID,
 ): Promise<void> {
   if (entradas.length === 0) return;
   const banco = exigirBanco();
@@ -354,10 +354,13 @@ export async function gravarResultados(
   const porId = new Map(atuais.map((l) => [l.id, l]));
   const agora = new Date().toISOString();
 
-  const linhas = entradas.flatMap(({ ensaioId, valor }) => {
+  const linhas = entradas.flatMap(({ ensaioId, valor, leitura }) => {
     const atual = porId.get(ensaioId);
     if (!atual) return [];
-    return [{ ...atual, valor, status: 'lido', analista_id: analistaId, data_leitura: agora }];
+    // Sem leitura, o valor foi digitado direto: a leitura antiga não vale mais.
+    return [{
+      ...atual, valor, leitura: leitura ?? null, status: 'lido', analista_id: analistaId, data_leitura: agora,
+    }];
   });
 
   for (let i = 0; i < linhas.length; i += 500) {
@@ -370,7 +373,7 @@ const COLUNA_ENSAIO: Record<string, string> = {
   status: 'status', valor: 'valor', valorTexto: 'valor_texto', unidade: 'unidade_medida',
   analistaId: 'analista_id', revisorId: 'revisor_id', dataLeitura: 'data_leitura',
   dataAprovacao: 'data_aprovacao', leituraPhId: 'leitura_ph_id',
-  foraDeFaixa: 'fora_de_faixa', observacao: 'observacao',
+  foraDeFaixa: 'fora_de_faixa', observacao: 'observacao', leitura: 'leitura',
 };
 
 /** Só vai para o banco o que veio em `dados`: um update parcial não pode

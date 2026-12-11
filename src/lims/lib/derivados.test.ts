@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import { calcularDerivados, entradasDerivadas } from './formula';
-import { hMaisAlPorSmp } from './ph';
 import { formulas, parametros } from '../data/catalogo';
 
 const codigo = (c: string) => parametros.find((p) => p.codigo === c)!;
@@ -19,7 +18,8 @@ describe('calcularDerivados', () => {
   /* V% depende de CTC, que depende de SB e de H+Al, que depende do
      índice SMP. Numa passagem só, V% sairia vazio. */
   it('resolve a cadeia inteira numa chamada', () => {
-    const hal = hMaisAlPorSmp(5.5);
+    // pH SMP 5,5 na tabela do laboratório: 24 mmolc/dm³, 2,4 cmolc/dm³
+    const hal = 2.4;
     const sb = 2.4 + 0.9 + 117 / 391 + 0.05;
 
     expect(valorDe('H+AL')).toBeCloseTo(hal, 6);
@@ -29,14 +29,31 @@ describe('calcularDerivados', () => {
     expect(valorDe('M')).toBeCloseTo((0.4 / (sb + 0.4)) * 100, 6);
   });
 
-  /* O H+Al cadastrado tem de dar o mesmo que a função que estava
-     cravada no código, senão a troca mudou resultado de laudo. */
-  it('a fórmula cadastrada reproduz a conta que estava no código', () => {
-    for (const smp of [4.6, 5.0, 5.5, 6.2, 7.0]) {
+  /* O H+Al cadastrado é o da planilha de solos do laboratório: PROCV
+     do pH SMP na tabela (em mmolc/dm³) e divisão por 10. Os pares
+     abaixo foram conferidos na aba H+Al. */
+  it('a fórmula cadastrada reproduz a tabela do laboratório', () => {
+    const tabela: Array<[number, number]> = [
+      [3.88, 10.4], [4.5, 7.2], [4.6, 6.3], [5.0, 4.2], [5.5, 2.4], [6.2, 1.0], [7.0, 0.6], [7.72, 0.5],
+    ];
+    for (const [smp, hal] of tabela) {
       const pela = calcularDerivados(formulas, parametros, 'solo', { ...medidos, 'PH-SMP': smp })
         .find((d) => d.codigo === 'H+AL')!.valor;
-      expect(pela).toBeCloseTo(hMaisAlPorSmp(smp), 6);
+      expect(pela).toBeCloseTo(hal, 9);
     }
+  });
+
+  /* O PROCV exato dava #N/D fora da tabela e nos buracos dela; aqui o
+     valor entre dois pares é interpolado, e fora da faixa não sai. */
+  it('entre dois pares interpola; fora da tabela não calcula', () => {
+    const halDe = (smp: number) => calcularDerivados(formulas, parametros, 'solo', { ...medidos, 'PH-SMP': smp })
+      .find((d) => d.codigo === 'H+AL')!.valor;
+    // 7,03 → 6 e 7,21 → 6: no buraco entre eles, 6
+    expect(halDe(7.1)).toBeCloseTo(0.6, 9);
+    // 7,21 → 6 e 7,72 → 5
+    expect(halDe(7.5)).toBeCloseTo((6 + (5 - 6) * (7.5 - 7.21) / (7.72 - 7.21)) / 10, 9);
+    expect(halDe(7.8)).toBeNaN();
+    expect(halDe(3.8)).toBeNaN();
   });
 
   it('V% não passa de 100 nem fica negativo', () => {
@@ -255,13 +272,14 @@ describe('entradasDerivadas', () => {
 describe('calculado nunca parte do valor gravado', () => {
   it('recalcula a cadeia ignorando o derivado antigo da amostra', () => {
     const r = calcularDerivados(formulas, parametros, 'solo', {
-      CA: 2.4, MG: 0.9, K: 117, AL: 0.4, 'PH-SMP': 5.5,
+      CA: 2.4, MG: 0.9, K: 117, AL: 0.4, 'PH-SMP': 4.5,
       // valores velhos, de um lançamento anterior
       'H+AL': 2.0, SB: 1.1, CTC: 3.1,
     });
     const de = (c: string) => r.find((x) => x.codigo === c)!.valor;
 
-    const hal = Math.exp(7.76 - 1.053 * 5.5);
+    // pH SMP 4,5 na tabela do laboratório: 72 mmolc/dm³
+    const hal = 7.2;
     const sb = 2.4 + 0.9 + 117 / 391;
     expect(de('H+AL')).toBeCloseTo(hal, 6);
     expect(de('SB')).toBeCloseTo(sb, 8);

@@ -296,6 +296,12 @@ export interface Ensaio {
   dataAprovacao?: ISODate;
   /** leitura potenciométrica que originou o resultado */
   leituraPhId?: UUID;
+  /**
+   * Leitura bruta que a bancada anotou, quando o resultado saiu de uma
+   * fórmula de leitura (T% do espectro, volume gasto na bureta). É o
+   * registro primário: o resultado é conta, a leitura é o que se viu.
+   */
+  leitura?: number;
   observacao?: string;
   foraDeFaixa?: boolean;
   /**
@@ -305,6 +311,13 @@ export interface Ensaio {
    * N total tem garantia diferente a cada produto analisado.
    */
   garantia?: string;
+}
+
+/** Um resultado lançado: o valor e, quando saiu da conta, a leitura que o originou. */
+export interface EntradaResultado {
+  ensaioId: UUID;
+  valor: number;
+  leitura?: number;
 }
 
 /* ---------------- Núcleo: potenciometria / pH ---------------- */
@@ -745,6 +758,26 @@ export interface Formula {
   grupoId?: GrupoAnaliseId;
   ativa: boolean;
   observacao?: string;
+  /**
+   * Fórmula de leitura: a conta parte do que a bancada lê para o
+   * próprio elemento — a transmitância do fósforo, o volume gasto na
+   * titulação do alumínio —, e não de outros resultados da amostra.
+   * A grade de lançamento pede a leitura e grava o resultado da conta,
+   * como a planilha do laboratório fazia.
+   */
+  leitura?: LeituraFormula;
+  /**
+   * Tabela de consulta, em pares [x, y] na ordem em que o laboratório
+   * a mantém. A equação a usa como `tabela(PH-SMP)`.
+   */
+  tabela?: Array<[number, number]>;
+}
+
+export interface LeituraFormula {
+  /** o nome da leitura na equação: "T", "VG" */
+  variavel: string;
+  /** como a grade e a planilha pedem a leitura: "T (%)" */
+  rotulo: string;
 }
 
 /**

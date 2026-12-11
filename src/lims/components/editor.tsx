@@ -43,7 +43,7 @@ export type CampoDef<T> =
   | { tipo: 'texto'; chave: keyof T & string; rotulo: string; dica?: string; largura?: 1 | 2; obrigatorio?: boolean }
   | { tipo: 'area'; chave: keyof T & string; rotulo: string; dica?: string }
   | { tipo: 'numero'; chave: keyof T & string; rotulo: string; passo?: number; min?: number; max?: number; sufixo?: string; largura?: 1 | 2 }
-  | { tipo: 'selecao'; chave: keyof T & string; rotulo: string; opcoes: Array<{ valor: string; rotulo: string }>; largura?: 1 | 2 }
+  | { tipo: 'selecao'; chave: keyof T & string; rotulo: string; opcoes: Array<{ valor: string; rotulo: string; detalhe?: string }>; largura?: 1 | 2 }
   | { tipo: 'booleano'; chave: keyof T & string; rotulo: string; dica?: string };
 
 /* Interface de domínio não tem índice de string, então a leitura por

@@ -11,7 +11,7 @@ import type {
   LoteRecepcao, Papel, Parametro, Permissao, PontoCalibracao, PontoTrace,
   Prioridade, StatusAmostra, StatusCalibracao, StatusEnsaio, TabelaPreco,
   Unidade, Usuario, UUID,
-  Formula, ModeloImportacao, ModeloLaudo, TipoEquipamento, VerificacaoEquipamento,
+  Formula, LeituraFormula, ModeloImportacao, ModeloLaudo, TipoEquipamento, VerificacaoEquipamento,
   TabelaRecomendacao, RecomendacaoCultura, DosePorClasse, PontoSmp,
   ProgramaProficiencia, RodadaProficiencia, ResultadoProficiencia,
 } from '../types';
@@ -111,7 +111,7 @@ export interface LinhaEnsaio {
   analista_id: string | null; revisor_id: string | null;
   data_leitura: string | null; data_aprovacao: string | null;
   leitura_ph_id: string | null; fora_de_faixa: boolean; observacao: string | null;
-  garantia: string | null;
+  garantia: string | null; leitura: number | null;
 }
 
 export interface LinhaEquipamento {
@@ -228,7 +228,7 @@ export const deEnsaio = (l: LinhaEnsaio): Ensaio => ({
   analistaId: opc(l.analista_id), revisorId: opc(l.revisor_id),
   dataLeitura: opc(l.data_leitura), dataAprovacao: opc(l.data_aprovacao),
   leituraPhId: opc(l.leitura_ph_id), observacao: opc(l.observacao),
-  foraDeFaixa: l.fora_de_faixa, garantia: opc(l.garantia),
+  foraDeFaixa: l.fora_de_faixa, garantia: opc(l.garantia), leitura: num(l.leitura),
 });
 
 export const deEquipamento = (l: LinhaEquipamento): Equipamento => ({
@@ -309,7 +309,7 @@ export const paraEnsaio = (e: Ensaio): LinhaEnsaio => ({
   revisor_id: e.revisorId ?? null, data_leitura: e.dataLeitura ?? null,
   data_aprovacao: e.dataAprovacao ?? null, leitura_ph_id: e.leituraPhId ?? null,
   fora_de_faixa: e.foraDeFaixa ?? false, observacao: e.observacao ?? null,
-  garantia: e.garantia ?? null,
+  garantia: e.garantia ?? null, leitura: e.leitura ?? null,
 });
 
 export const paraCalibracao = (c: Calibracao): LinhaCalibracao => ({
@@ -919,18 +919,21 @@ export const paraModeloImportacao = (m: ModeloImportacao): LinhaModeloImportacao
 export interface LinhaFormula {
   id: string; parametro_id: string; expressao: string; fonte: string | null;
   grupo_id: string | null; ativa: boolean; observacao: string | null;
+  leitura: LeituraFormula | null; tabela: Array<[number, number]> | null;
 }
 
 export const deFormula = (l: LinhaFormula): Formula => ({
   id: l.id, parametroId: l.parametro_id, expressao: l.expressao,
   fonte: opc(l.fonte), grupoId: opc(l.grupo_id) as Formula['grupoId'],
   ativa: l.ativa, observacao: opc(l.observacao),
+  leitura: l.leitura ?? undefined, tabela: l.tabela ?? undefined,
 });
 
 export const paraFormula = (f: Formula): LinhaFormula => ({
   id: f.id, parametro_id: f.parametroId, expressao: f.expressao,
   fonte: f.fonte ?? null, grupo_id: f.grupoId ?? null,
   ativa: f.ativa, observacao: f.observacao ?? null,
+  leitura: f.leitura ?? null, tabela: f.tabela ?? null,
 });
 
 /* ---------------- Modelo do laudo ---------------- */

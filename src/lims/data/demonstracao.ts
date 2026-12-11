@@ -26,8 +26,9 @@ import { arquivoDaDemonstracao } from '../lib/arquivo';
 import { etiquetasDaDemonstracao } from '../lib/etiquetas';
 import { iniciais } from '../lib/format';
 import {
-  grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
+  TABELA_HAL_SMP, grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
 } from './catalogo';
+import { consultarTabela } from '../lib/formula';
 import type {
   Amostra, AmostraControle, Calibracao, Cliente, Contato, Ensaio, Equipamento,
   GrupoAnaliseId, Interacao, ItemEstoque, Laudo, LeituraPh,
@@ -493,7 +494,8 @@ function phVerdatoSafe(v: number) { return Math.min(13.5, Math.max(2.5, v)); }
 
 /**
  * Perfil químico de uma amostra, com os valores conversando entre si: o
- * SMP responde ao pH, o H+Al sai do SMP pela equação do CFSEMG, a CTC é
+ * SMP responde ao pH, o H+Al sai do SMP pela tabela do laboratório (a
+ * mesma da fórmula cadastrada, para o relançamento dar o mesmo número), a CTC é
  * soma de bases mais acidez potencial e o V% é a razão entre as duas.
  * Sortear cada elemento isolado dava laudo que nenhum agrônomo assina —
  * H+Al de 21 cmolc/dm³, alumínio de 10, SMP igual ao pH em CaCl₂.
@@ -502,7 +504,9 @@ function perfilQuimico(grupoId: GrupoAnaliseId): Record<string, number> {
   if (grupoId === 'solo') {
     const phH2O = entre(4.2, 6.9);
     const smp = Math.min(7.4, Math.max(4.4, 3.1 + 0.58 * phH2O + entre(-0.1, 0.1)));
-    const hAl = Math.min(9, Math.max(0.5, hMaisAlPorSmp(smp)));
+    // O pH SMP vai ao laudo com duas casas; a tabela é consultada com o que se lê.
+    const pelaTabela = consultarTabela(TABELA_HAL_SMP, Number(smp.toFixed(2))) / 10;
+    const hAl = Math.min(9, Math.max(0.5, Number.isFinite(pelaTabela) ? pelaTabela : hMaisAlPorSmp(smp)));
     // 0 = solo ácido e pobre, 1 = solo corrigido
     const fertilidade = (phH2O - 4.2) / 2.7;
     const ca = entre(0.4, 1.4) + fertilidade * entre(1.2, 3.4);

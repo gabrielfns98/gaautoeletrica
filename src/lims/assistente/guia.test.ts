@@ -120,6 +120,10 @@ describe('buscarNoGuia', () => {
 
   it('pH é lançado em Resultados; a Bancada explica que saiu do menu', () => {
     expect(buscarNoGuia('onde lanço o pH?')[0].id).toBe('resultados');
+    expect(buscarNoGuia('como imprimo a planilha do setor em branco?')[0].id).toBe('planilha-setor');
+    expect(buscarNoGuia('onde fica a planilha de controle do NPK?')[0].id).toBe('planilha-setor');
+    expect(buscarNoGuia('como lanço o fósforo pela transmitância?')[0].id).toBe('formula-leitura');
+    expect(buscarNoGuia('o H+Al sai da tabela do SMP?')[0].id).toBe('formula-leitura');
     const bancada = buscarNoGuia('cadê o menu bancada?')[0];
     expect(bancada.id).toBe('bancada');
     expect(bancada.texto).toMatch(/saiu do menu/);

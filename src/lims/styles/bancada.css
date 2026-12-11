@@ -422,6 +422,7 @@ html.bancada {
 @media print {
   @page { size: A4; margin: 6mm; }
   @page planilha { size: A4 landscape; margin: 8mm; }
+  @page planilha-retrato { size: A4 portrait; margin: 8mm; }
 
   /**
    * O que vai ao papel.
@@ -571,6 +572,13 @@ html.bancada {
   .folha-planilha .rodape-planilha { break-inside: avoid; page-break-inside: avoid; }
   .folha-planilha .celula-nao-pedida { background: #e5e5e5 !important; }
   .folha-planilha .celula-calculada { background: repeating-linear-gradient(135deg, #e8e8e8 0 2px, #fff 2px 6px) !important; }
+
+  /* Planilha do setor: cada formulário já tem o tamanho da área útil da
+     folha, em mm. O espaço entre as folhas é só da tela; no papel ele
+     empurraria o formulário para fora da página. O de enxofre e umidade
+     vai em pé. */
+  .folha-setor > .pagina-planilha { margin: 0 !important; }
+  .folha-planilha .pagina-retrato { page: planilha-retrato; }
 
   .folha-laudo {
     --background: 0 0% 100%;

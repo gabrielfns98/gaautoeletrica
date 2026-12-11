@@ -29,15 +29,19 @@ import { COM_BANCO } from '../data/supabase';
 import { MOTIVO_BLOQUEIO, bloqueioDaLiberacao } from '../lib/liberacao';
 import type { BloqueioLiberacao } from '../lib/liberacao';
 import { classificarPh, corDoPh } from '../lib/ph';
+import { calcularPelaLeitura, formulaDeLeitura } from '../lib/formula';
 import { data as fData, numero } from '../lib/format';
 import { BarraFixa, CabecalhoPagina, Pilula, Secao, Segmentos, Vazio } from '../components/primitivos';
 import { SelecaoBusca } from '../components/SelecaoBusca';
 import type { TomStatus } from '../components/primitivos';
-import type { Amostra, Ensaio, GrupoAnaliseId, Parametro, TipoAnalise } from '../types';
+import type { Amostra, EntradaResultado, Ensaio, Formula, GrupoAnaliseId, Parametro, TipoAnalise } from '../types';
 import { PlanilhaTrabalho } from './resultados/PlanilhaTrabalho';
+import type { AbaPlanilha } from './resultados/PlanilhaTrabalho';
 import { rota } from '../base';
 
 type Modo = 'lista' | 'lancamento';
+/** Nas colunas com fórmula de leitura, o que o analista digita. */
+type Digitacao = 'leitura' | 'resultado';
 type Situacao = 'pendente' | 'parcial' | 'lido' | 'aprovado';
 
 const ROTULO_SIT: Record<Situacao, string> = {
@@ -73,13 +77,17 @@ export default function Resultados() {
   const { estado, unidade, pode, papel, usuario } = useBancada();
   const { lancarResultados, aprovarEnsaio } = useAcoes();
   const irPara = useNavigate();
-  const { clientePorId, grupoPorId, parametroPorId, tipoAnalisePorId, ensaiosPorAmostra } = useIndices();
+  const {
+    clientePorId, grupoPorId, parametroPorId, tipoAnalisePorId, ensaiosPorAmostra, amostraPorId,
+  } = useIndices();
 
   const [filtros, setFiltros] = useState<Filtros>({ ...FILTROS_VAZIOS, unidadeId: unidade.id });
   const [aplicados, setAplicados] = useState<Filtros | null>(null);
   const [modo, setModo] = useState<Modo>('lista');
   const [valores, setValores] = useState<Record<string, string>>({});
+  const [digitacao, setDigitacao] = useState<Digitacao>('leitura');
   const [planilhaAberta, setPlanilhaAberta] = useState(false);
+  const [abaPlanilha, setAbaPlanilha] = useState<AbaPlanilha>('setor');
   /* Amostras marcadas na Lista para liberar (quem aprova resultado). */
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(() => new Set());
   const [confirmarLiberacao, setConfirmarLiberacao] = useState(false);
@@ -107,7 +115,11 @@ export default function Resultados() {
         grade?.querySelector<HTMLInputElement>('input:not([disabled])')?.focus({ preventScroll: true });
       }, 250);
     }
-    if (params.get('planilha')) setPlanilhaAberta(true);
+    if (params.get('planilha')) {
+      // Vem da lista de amostras: a planilha é a dessas amostras.
+      setAbaPlanilha('corrida');
+      setPlanilhaAberta(true);
+    }
     // Só na chegada: depois disso quem manda são os filtros da tela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -214,27 +226,66 @@ export default function Resultados() {
     (ensaiosPorAmostra.get(amostraId) ?? []).find((e) => e.parametroId === parametroId),
   [ensaiosPorAmostra]);
 
-  const pendencias = useMemo(() => {
-    const lista: Array<{ ensaioId: string; valor: number }> = [];
+  /* Fórmula de leitura (T do espectro, volume gasto): a coluna recebe a
+     leitura e o resultado sai da conta cadastrada pelo laboratório.
+     Com "Digitar o resultado", a coluna volta a receber o número final. */
+  const comLeitura = useMemo(() => {
+    const vistas = new Map<string, string>();
+    for (const b of blocos) {
+      for (const p of b.colunas) {
+        const f = formulaDeLeitura(estado.formulas, p.id, b.amostras[0]?.grupoId);
+        if (f?.leitura && !vistas.has(p.codigo)) vistas.set(p.codigo, f.leitura.rotulo);
+      }
+    }
+    return [...vistas.entries()].map(([codigo, rotulo]) => ({ codigo, rotulo }));
+  }, [blocos, estado.formulas]);
+  const leituraDa = useCallback(
+    (parametroId: string, grupoId: string | undefined): Formula | undefined => (
+      digitacao === 'leitura' ? formulaDeLeitura(estado.formulas, parametroId, grupoId) : undefined
+    ),
+    [digitacao, estado.formulas],
+  );
+
+  /** O que está digitado, convertido: pela leitura, se a coluna lê; senão, o próprio número. */
+  const { pendencias, invalidas } = useMemo(() => {
+    const lista: EntradaResultado[] = [];
+    let ruins = 0;
     for (const [ensaioId, texto] of Object.entries(valores)) {
       const v = Number(texto.replace(',', '.'));
-      if (texto.trim() !== '' && Number.isFinite(v)) lista.push({ ensaioId, valor: v });
+      if (texto.trim() === '' || !Number.isFinite(v)) continue;
+      const ensaio = estado.ensaios.find((e) => e.id === ensaioId);
+      const formula = ensaio && leituraDa(ensaio.parametroId, amostraPorId.get(ensaio.amostraId)?.grupoId);
+      if (!formula) {
+        lista.push({ ensaioId, valor: v });
+        continue;
+      }
+      const { valor } = calcularPelaLeitura(formula, v);
+      if (Number.isFinite(valor)) lista.push({ ensaioId, valor, leitura: v });
+      else ruins += 1;
     }
-    return lista;
-  }, [valores]);
+    return { pendencias: lista, invalidas: ruins };
+  }, [valores, estado.ensaios, amostraPorId, leituraDa]);
 
   const gravar = () => {
     if (pendencias.length === 0) {
-      toast.error('Nada para gravar.');
+      toast.error(invalidas > 0 ? 'Nenhuma leitura dá resultado pela fórmula: confira os valores em vermelho.' : 'Nada para gravar.');
       return;
     }
+    const pelaLeitura = pendencias.filter((e) => e.leitura !== undefined).length;
     const calculados = lancarResultados(pendencias) ?? 0;
-    setValores({});
+    // A leitura que não deu conta fica na grade, para o analista corrigir.
+    setValores((atual) => Object.fromEntries(
+      Object.entries(atual).filter(([id]) => !pendencias.some((e) => e.ensaioId === id)),
+    ));
+    const partes = [
+      // Dizer de onde veio cada número que o analista não digitou.
+      pelaLeitura > 0 && `${pelaLeitura} ${pelaLeitura === 1 ? 'convertido' : 'convertidos'} da leitura pela fórmula do laboratório`,
+      calculados > 0 && `mais ${calculados} ${calculados === 1 ? 'calculado' : 'calculados'} pela fórmula cadastrada`,
+      invalidas > 0 && `${invalidas} ${invalidas === 1 ? 'leitura ficou' : 'leituras ficaram'} na grade sem resultado`,
+    ].filter(Boolean);
     toast.success(`${pendencias.length} ${pendencias.length === 1 ? 'resultado gravado' : 'resultados gravados'}`, {
-      description: calculados > 0
-        // Dizer quantos saíram sozinhos: o analista não digitou esses
-        // números e precisa saber de onde vieram.
-        ? `Mais ${calculados} ${calculados === 1 ? 'calculado' : 'calculados'} pela fórmula cadastrada. Os ensaios seguem para revisão técnica.`
+      description: partes.length > 0
+        ? `${partes.join('; ')}. Os ensaios seguem para revisão técnica.`.replace(/^./, (c) => c.toUpperCase())
         : 'Os ensaios passaram para “lido” e seguem para revisão técnica.',
     });
   };
@@ -320,10 +371,12 @@ export default function Resultados() {
     );
   };
 
-  /* A planilha sai da corrida filtrada; sem pesquisa feita, vale o filtro
-     que está na tela (por padrão, tudo o que está em aberto). */
+  /* A planilha do setor sai em branco (cada amostra ganha um número e o
+     responsável escreve à mão); a da corrida sai da pesquisa, e sem
+     pesquisa feita vale o filtro que está na tela. */
   const abrirPlanilha = () => {
     if (!aplicados) pesquisar();
+    setAbaPlanilha('setor');
     setPlanilhaAberta(true);
   };
 
@@ -459,10 +512,7 @@ export default function Resultados() {
           <Button variant="ghost" onClick={limpar} className="gap-2 text-xs">
             <Eraser className="h-3.5 w-3.5" /> limpar filtros
           </Button>
-          <Button
-            variant="outline" onClick={abrirPlanilha} className="gap-2"
-            disabled={aplicados !== null && encontradas.length === 0}
-          >
+          <Button variant="outline" onClick={abrirPlanilha} className="gap-2">
             <Printer className="h-4 w-4" /> Planilha de trabalho
           </Button>
           {aplicados && (
@@ -480,7 +530,7 @@ export default function Resultados() {
           <Vazio
             icone={ListFilter}
             titulo="Defina a corrida"
-            descricao={`1. Bipe o código de barras do copo, ou informe a amostra inicial e a final do pedido. 2. Pesquisar. 3. Imprima a planilha de trabalho para a bancada e, com as leituras, lance os valores na aba Lançamento.${
+            descricao={`1. Bipe o código de barras do copo, ou informe a amostra inicial e a final do pedido. 2. Pesquisar. 3. Imprima a planilha de trabalho (a do setor sai em branco) e, com as leituras, lance os valores na aba Lançamento.${
               podeLiberar ? ' 4. Para liberar: na Lista, marque as amostras LIDAS e clique em Liberar resultados.' : ''}`}
             acao={(
               <Button variant="outline" onClick={pesquisar} className="gap-2">
@@ -619,6 +669,34 @@ export default function Resultados() {
             </div>
           )}
 
+          {comLeitura.length > 0 && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--radius-lg)] border border-[hsl(var(--line-soft))] bg-[hsl(var(--card))] px-5 py-3">
+              <p className="min-w-0 flex-1 text-xs leading-relaxed text-muted-foreground">
+                {digitacao === 'leitura' ? (
+                  <>
+                    <span className="font-medium text-foreground">Leitura da bancada: </span>
+                    {leiturasPorRotulo(comLeitura)}. O resultado sai da fórmula do laboratório
+                    (Cadastros › Fórmulas) e aparece embaixo de cada casa.
+                  </>
+                ) : 'As colunas com fórmula de leitura recebem o resultado final, já calculado.'}
+              </p>
+              <Segmentos
+                valor={digitacao}
+                aoMudar={(v) => {
+                  if (pendencias.length > 0 || invalidas > 0) {
+                    toast.error('Grave ou descarte o que foi digitado antes de trocar.');
+                    return;
+                  }
+                  setDigitacao(v);
+                }}
+                opcoes={[
+                  { valor: 'leitura', rotulo: 'Digitar a leitura' },
+                  { valor: 'resultado', rotulo: 'Digitar o resultado' },
+                ]}
+              />
+            </div>
+          )}
+
           {blocos.map((bloco) => (
             <Secao
               key={bloco.chave}
@@ -633,12 +711,22 @@ export default function Resultados() {
                       <th className="label-micro sticky left-0 z-10 bg-[hsl(var(--card))] px-4 py-2.5 text-left font-medium">
                         Amostra
                       </th>
-                      {bloco.colunas.map((p) => (
-                        <th key={p.id} className="label-micro whitespace-nowrap px-2 py-2.5 text-center font-medium">
-                          <span className="block" title={p.nome}>{p.codigo}</span>
-                          {p.unidade && <span className="block normal-case opacity-60">{p.unidade}</span>}
-                        </th>
-                      ))}
+                      {bloco.colunas.map((p) => {
+                        const formula = leituraDa(p.id, bloco.amostras[0]?.grupoId);
+                        return (
+                          <th key={p.id} className="label-micro whitespace-nowrap px-2 py-2.5 text-center font-medium">
+                            <span className="block" title={p.nome}>{p.codigo}</span>
+                            {formula?.leitura ? (
+                              <span
+                                className="block normal-case text-primary"
+                                title={`Digite a leitura; o resultado em ${p.unidade || 'unidade do elemento'} sai de ${formula.expressao}`}
+                              >
+                                {formula.leitura.rotulo}
+                              </span>
+                            ) : p.unidade && <span className="block normal-case opacity-60">{p.unidade}</span>}
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
@@ -657,6 +745,7 @@ export default function Resultados() {
                               key={p.id}
                               ensaio={ensaio}
                               parametro={p}
+                              formula={leituraDa(p.id, a.grupoId)}
                               valor={ensaio ? valores[ensaio.id] : undefined}
                               somenteLeitura={!podeLancar || !ensaio || ensaio.status === 'aprovado'}
                               refCelula={registrarCelula(`${bloco.chave}:${linha}:${coluna}`)}
@@ -681,10 +770,16 @@ export default function Resultados() {
               <TableProperties className="h-4 w-4 shrink-0 text-primary" />
               <p className="num flex-1 text-sm text-foreground">
                 {pendencias.length === 0
-                  ? 'Nenhuma alteração'
+                  ? (invalidas > 0 ? '' : 'Nenhuma alteração')
                   : `${pendencias.length} ${pendencias.length === 1 ? 'resultado pronto' : 'resultados prontos'} para gravar`}
+                {invalidas > 0 && (
+                  <span className="text-destructive">
+                    {pendencias.length > 0 && ' · '}
+                    {invalidas} {invalidas === 1 ? 'leitura sem resultado' : 'leituras sem resultado'} pela fórmula
+                  </span>
+                )}
               </p>
-              {pendencias.length > 0 && (
+              {(pendencias.length > 0 || invalidas > 0) && (
                 <Button variant="ghost" size="sm" onClick={() => setValores({})} className="text-xs">
                   descartar
                 </Button>
@@ -725,6 +820,8 @@ export default function Resultados() {
         aoFechar={() => setPlanilhaAberta(false)}
         blocos={blocos}
         ensaioDe={ensaioDe}
+        abaInicial={abaPlanilha}
+        grupoInicial={(aplicados ?? filtros).grupoId !== 'todas' ? (aplicados ?? filtros).grupoId : undefined}
       />
     </>
   );
@@ -733,10 +830,12 @@ export default function Resultados() {
 /* ---------------- célula da grade ---------------- */
 
 function Celula({
-  ensaio, parametro, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
+  ensaio, parametro, formula, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
 }: {
   ensaio: Ensaio | undefined;
   parametro: Parametro;
+  /** fórmula de leitura da coluna: o campo recebe a leitura, não o resultado */
+  formula?: Formula;
   valor: string | undefined;
   somenteLeitura: boolean;
   refCelula: (el: HTMLInputElement | null) => void;
@@ -745,6 +844,14 @@ function Celula({
 }) {
   if (!ensaio) {
     return <td className="px-2 py-1.5 text-center text-xs text-muted-foreground/40">—</td>;
+  }
+  if (formula?.leitura) {
+    return (
+      <CelulaLeitura
+        ensaio={ensaio} parametro={parametro} formula={formula} valor={valor}
+        somenteLeitura={somenteLeitura} refCelula={refCelula} aoMudar={aoMudar} aoNavegar={aoNavegar}
+      />
+    );
   }
 
   const texto = valor ?? (ensaio.valor !== undefined ? numero(ensaio.valor, parametro.casasDecimais) : '');
@@ -785,6 +892,95 @@ function Celula({
         )}
         style={cor && !foraDeFaixa ? { color: cor, borderColor: `${cor}66` } : undefined}
       />
+    </td>
+  );
+}
+
+/** "MO, P-MEL e S em T (%); AL em Vol. gasto (mL)". */
+function leiturasPorRotulo(colunas: Array<{ codigo: string; rotulo: string }>): string {
+  const porRotulo = new Map<string, string[]>();
+  for (const { codigo, rotulo } of colunas) porRotulo.set(rotulo, [...(porRotulo.get(rotulo) ?? []), codigo]);
+  const juntar = (lista: string[]) => (lista.length > 1 ? `${lista.slice(0, -1).join(', ')} e ${lista[lista.length - 1]}` : lista[0]);
+  return [...porRotulo.entries()].map(([rotulo, codigos]) => `${juntar(codigos)} em ${rotulo}`).join('; ');
+}
+
+/** A leitura guardada volta como foi anotada (sem o ruído do ponto flutuante). */
+const textoLeitura = (v: number | undefined) => (v === undefined ? '' : String(Number(v.toFixed(3))).replace('.', ','));
+
+/**
+ * Coluna com fórmula de leitura: o analista digita o que leu (T, volume
+ * gasto) e vê embaixo o resultado que vai para o laudo. O resultado
+ * gravado sem leitura (digitado direto, importado) aparece apagado,
+ * para ninguém achar que a casa está vazia.
+ */
+function CelulaLeitura({
+  ensaio, parametro, formula, valor, somenteLeitura, refCelula, aoMudar, aoNavegar,
+}: {
+  ensaio: Ensaio;
+  parametro: Parametro;
+  formula: Formula;
+  valor: string | undefined;
+  somenteLeitura: boolean;
+  refCelula: (el: HTMLInputElement | null) => void;
+  aoMudar: (v: string) => void;
+  aoNavegar: (delta: number) => void;
+}) {
+  const guardada = textoLeitura(ensaio.leitura);
+  const texto = valor ?? guardada;
+  const lido = Number(texto.replace(',', '.'));
+  const digitou = texto.trim() !== '' && Number.isFinite(lido);
+  const sujo = valor !== undefined && valor !== guardada;
+
+  // Só o que foi digitado agora passa pela conta; o gravado mostra o
+  // resultado que foi gravado, mesmo que a fórmula tenha mudado depois.
+  const conta = sujo && digitou ? calcularPelaLeitura(formula, lido) : undefined;
+  const resultado = conta && Number.isFinite(conta.valor) ? conta.valor : undefined;
+  const semConta = conta !== undefined && resultado === undefined;
+  const foraDeFaixa = resultado !== undefined
+    ? parametro.limiteInferior !== undefined &&
+      (resultado < parametro.limiteInferior || resultado > (parametro.limiteSuperior ?? Infinity))
+    : !sujo && ensaio.foraDeFaixa === true;
+  const unidade = parametro.unidade ? ` ${parametro.unidade}` : '';
+
+  return (
+    <td className="px-1 py-1 align-top">
+      <input
+        ref={refCelula}
+        value={texto}
+        readOnly={somenteLeitura}
+        inputMode="decimal"
+        placeholder={!sujo && ensaio.valor !== undefined && ensaio.leitura === undefined ? 'leitura' : undefined}
+        aria-label={`${parametro.nome}: ${formula.leitura?.rotulo ?? 'leitura'}`}
+        title={conta?.erro ?? `${formula.leitura?.rotulo}: o resultado sai de ${formula.expressao}`}
+        onChange={(e) => aoMudar(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === 'ArrowDown') { e.preventDefault(); aoNavegar(1); }
+          if (e.key === 'ArrowUp') { e.preventDefault(); aoNavegar(-1); }
+        }}
+        className={cn(
+          'num h-8 w-[5.5rem] rounded-[var(--radius-sm)] border bg-[hsl(var(--surface-sunken))] px-2 text-center text-sm',
+          'transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40',
+          somenteLeitura && 'cursor-default opacity-60',
+          semConta || foraDeFaixa ? 'border-destructive text-destructive'
+            : sujo ? 'border-primary/60'
+            : 'border-[hsl(var(--line-soft))]',
+        )}
+      />
+      <span
+        className={cn(
+          'num mt-0.5 block w-[5.5rem] truncate text-center text-[0.62rem] leading-tight',
+          semConta || foraDeFaixa ? 'text-destructive' : sujo ? 'text-primary' : 'text-muted-foreground',
+        )}
+      >
+        {semConta
+          ? 'sem resultado'
+          : resultado !== undefined
+            ? `= ${numero(resultado, parametro.casasDecimais)}${unidade}`
+            : ensaio.valor !== undefined
+              ? `${numero(ensaio.valor, parametro.casasDecimais)}${unidade}`
+              : '\u00a0'}
+      </span>
     </td>
   );
 }

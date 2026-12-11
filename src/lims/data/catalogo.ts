@@ -521,10 +521,49 @@ export const modelosLaudo: ModeloLaudo[] = [
 /* ---------------- Fórmulas dos calculados ---------------- */
 
 /**
- * As contas que antes estavam no código. A de H+Al é a da CFSEMG, 5ª
- * aproximação, e é justamente a que muda de estado para estado — o
- * laboratório do Paraná troca os coeficientes pela equação do IAPAR
- * sem pedir nada a ninguém.
+ * pH SMP → H+Al, em mmolc/dm³: a tabela que o laboratório usa no lugar
+ * de equação (aba H+Al da planilha FÓRMULAS E RESULTADOS SOLOS). Fica
+ * em pares e na ordem da planilha: quando um pH aparece duas vezes,
+ * vale o primeiro, como no PROCV.
+ */
+export const TABELA_HAL_SMP: Array<[number, number]> = [
+  [7.72, 5], [7.21, 6], [7.03, 6], [7, 6], [6.99, 7], [6.98, 8], [6.97, 7], [6.96, 8], [6.94, 7], [6.93, 15],
+  [6.9, 5], [6.89, 8], [6.88, 7], [6.86, 8], [6.85, 7], [6.84, 8], [6.82, 8], [6.8, 6], [6.79, 10], [6.78, 8],
+  [6.77, 8], [6.76, 7], [6.7, 8], [6.69, 7], [6.68, 8], [6.66, 8], [6.65, 8], [6.64, 6], [6.63, 6], [6.63, 8],
+  [6.62, 7], [6.61, 8], [6.6, 7], [6.59, 6], [6.59, 8], [6.58, 8], [6.57, 7], [6.56, 8], [6.55, 7], [6.55, 8],
+  [6.54, 8], [6.53, 9], [6.52, 8], [6.51, 9], [6.5, 9], [6.49, 7], [6.48, 8], [6.47, 9], [6.46, 10], [6.45, 10],
+  [6.44, 10], [6.43, 9], [6.41, 9], [6.4, 9], [6.39, 10], [6.38, 10], [6.37, 10], [6.36, 9], [6.35, 10], [6.34, 9],
+  [6.33, 9], [6.32, 9], [6.31, 9], [6.3, 9], [6.29, 11], [6.28, 11], [6.27, 10], [6.26, 10], [6.25, 10], [6.24, 10],
+  [6.23, 11], [6.22, 11], [6.21, 11], [6.2, 10], [6.19, 10], [6.18, 10], [6.17, 11], [6.16, 10], [6.15, 10], [6.14, 11],
+  [6.13, 11], [6.12, 11], [6.11, 11], [6.1, 11], [6.09, 11], [6.08, 11], [6.07, 10], [6.06, 12], [6.05, 11], [6.04, 12],
+  [6.03, 11], [6.02, 11], [6.01, 13], [6, 11], [5.99, 14], [5.98, 12], [5.97, 14], [5.96, 13], [5.95, 12], [5.94, 11],
+  [5.93, 13], [5.92, 12], [5.91, 14], [5.9, 14], [5.89, 16], [5.88, 15], [5.87, 15], [5.86, 16], [5.85, 15], [5.84, 14],
+  [5.83, 16], [5.82, 15], [5.81, 15], [5.8, 14], [5.79, 16], [5.78, 15], [5.77, 16], [5.76, 15], [5.75, 17], [5.74, 16],
+  [5.73, 15], [5.72, 15], [5.71, 16], [5.7, 17], [5.69, 15], [5.68, 16], [5.67, 17], [5.66, 16], [5.65, 17], [5.64, 16],
+  [5.63, 17], [5.62, 17], [5.61, 20], [5.6, 19], [5.59, 21], [5.58, 22], [5.57, 21], [5.56, 21], [5.55, 23], [5.54, 22],
+  [5.53, 22], [5.52, 23], [5.51, 24], [5.5, 24], [5.49, 24], [5.48, 24], [5.47, 25], [5.46, 25], [5.45, 25], [5.44, 26],
+  [5.43, 26], [5.42, 27], [5.41, 28], [5.4, 27], [5.39, 28], [5.38, 28], [5.37, 29], [5.36, 28], [5.35, 28], [5.34, 29],
+  [5.33, 31], [5.32, 28], [5.31, 31], [5.3, 31], [5.29, 34], [5.28, 33], [5.27, 31], [5.26, 34], [5.25, 32], [5.24, 32],
+  [5.23, 34], [5.22, 34], [5.21, 34], [5.2, 34], [5.19, 36], [5.18, 36], [5.17, 38], [5.16, 38], [5.15, 40], [5.14, 38],
+  [5.13, 40], [5.12, 38], [5.11, 35], [5.1, 40], [5.09, 38], [5.08, 38], [5.07, 38], [5.06, 40], [5.05, 40], [5.04, 40],
+  [5.03, 40], [5.02, 42], [5.01, 41], [5, 42], [4.99, 43], [4.98, 44], [4.97, 44], [4.96, 40], [4.95, 44], [4.94, 42],
+  [4.93, 44], [4.92, 42], [4.91, 44], [4.9, 45], [4.9, 50], [4.89, 45], [4.88, 46], [4.87, 47], [4.86, 46], [4.85, 47],
+  [4.84, 49], [4.83, 48], [4.82, 49], [4.81, 50], [4.8, 50], [4.79, 48], [4.78, 52], [4.77, 54], [4.76, 54], [4.75, 52],
+  [4.74, 52], [4.73, 55], [4.72, 51], [4.71, 52], [4.7, 57], [4.69, 50], [4.68, 50], [4.67, 56], [4.66, 56], [4.65, 47],
+  [4.64, 57], [4.63, 53], [4.62, 56], [4.6, 63], [4.59, 60], [4.58, 58], [4.57, 63], [4.56, 72], [4.55, 70], [4.54, 50],
+  [4.52, 81], [4.5, 72], [4.49, 56], [4.48, 63], [4.47, 66], [4.46, 75], [4.45, 64], [4.44, 50], [4.43, 65], [4.42, 83],
+  [4.41, 54], [4.4, 90], [4.39, 72], [4.38, 80], [4.37, 83], [4.36, 83], [4.35, 78], [4.34, 88], [4.33, 56], [4.32, 82],
+  [4.31, 79], [4.3, 64], [4.28, 86], [4.27, 90], [4.25, 90], [4.24, 83], [4.22, 83], [4.21, 90], [4.2, 88], [4.19, 98],
+  [4.17, 88], [4.16, 93], [4.15, 88], [4.14, 99], [4.13, 104], [4.12, 83], [4.1, 102], [4.09, 104], [4.08, 104], [4.07, 96],
+  [4.06, 116], [4.05, 107], [4.04, 93], [4.03, 104], [4.02, 116], [4, 110], [3.97, 116], [3.96, 84], [3.95, 116], [3.94, 110],
+  [3.92, 116], [3.9, 116], [3.89, 98], [3.88, 104],
+];
+
+/**
+ * As contas que antes estavam no código. O H+Al sai da tabela do
+ * laboratório; a equação da CFSEMG, 5ª aproximação, fica anotada como
+ * alternativa — é ela que muda de estado para estado, e o laboratório
+ * troca a equação sem pedir nada a ninguém.
  */
 export const formulas: Formula[] = [
   {
@@ -553,10 +592,63 @@ export const formulas: Formula[] = [
   },
   {
     id: 'frm-hal', parametroId: idDe('H+AL'), grupoId: 'solo',
-    expressao: 'exp(7,76 - 1,053 * PH-SMP)',
-    fonte: 'CFSEMG, 5ª aproximação — estimativa pelo índice SMP',
+    expressao: 'tabela(PH-SMP) / 10',
+    tabela: TABELA_HAL_SMP,
+    fonte: 'Tabela do laboratório: pH SMP → H+Al em mmolc/dm³, ÷ 10 para cmolc/dm³',
     ativa: true,
-    observacao: 'Troque os coeficientes pela equação do seu estado.',
+    observacao: 'pH SMP entre dois valores da tabela é interpolado; fora dela (abaixo de 3,88 ou acima de 7,72) o H+Al não é calculado. Alternativa publicada: a equação da CFSEMG, exp(7,76 - 1,053 * PH-SMP).',
+  },
+  /* ---- Leitura da bancada → resultado, como na planilha do laboratório ----
+     A bancada lê a transmitância (T, em %) no espectrofotômetro; a
+     absorbância é A = 2 − log T, e a curva de cada aba dá a
+     concentração. Refeita a curva, trocam-se os coeficientes aqui,
+     como se fazia na planilha. */
+  {
+    id: 'frm-p-mel-leitura', parametroId: idDe('P-MEL'), grupoId: 'solo',
+    expressao: '((2 - log(T)) + 0,0112) / 0,1527 * 10',
+    leitura: { variavel: 'T', rotulo: 'T (%)' },
+    fonte: 'Planilha do laboratório, aba PMEH: curva de 0 a 7 mg/L, resultado = C × 10',
+    ativa: true,
+    observacao: 'C = (A + 0,0112) / 0,1527, com A = 2 − log T. Refeita a curva, troque 0,0112 e 0,1527.',
+  },
+  {
+    id: 'frm-p-res-leitura', parametroId: idDe('P-RES'), grupoId: 'solo',
+    expressao: '((2 - log(T)) + 0,0019) / 0,0067',
+    leitura: { variavel: 'T', rotulo: 'T (%)' },
+    fonte: 'Planilha do laboratório, aba PRES: curva de 0 a 80',
+    ativa: true,
+    observacao: 'Conferir o sinal: pela curva da própria aba (A = 0,0067 × C + 0,0019) a conta seria (A − 0,0019) / 0,0067. A planilha soma 0,0019, o que põe cerca de 0,57 mg/dm³ a mais em cada resultado. Ficou igual à planilha até o responsável técnico decidir.',
+  },
+  {
+    id: 'frm-s-leitura', parametroId: idDe('S'), grupoId: 'solo',
+    expressao: '(((2 - log(T)) - 0,0079) / 0,0163 - 2,32) * 2,5',
+    leitura: { variavel: 'T', rotulo: 'T (%)' },
+    fonte: 'Planilha do laboratório, aba S (fosfato de potássio): (C − branco) × 2,5',
+    ativa: true,
+    observacao: '2,32 é o C do branco da aba (T = 90). Troque quando o branco mudar. Na planilha, a maior parte das linhas ainda desconta 1,1: conferir qual é o branco em uso.',
+  },
+  {
+    id: 'frm-mo-leitura', parametroId: idDe('MO'), grupoId: 'solo',
+    expressao: '(2 - log(T)) / 0,0048',
+    leitura: { variavel: 'T', rotulo: 'T (%)' },
+    fonte: 'Planilha do laboratório, aba M.O.: padrão de 20 g/dm³, média de 9 leituras',
+    ativa: true,
+    observacao: '0,0048 é a absorbância do padrão dividida por 20. Lido o padrão de novo, troque o 0,0048.',
+  },
+  {
+    id: 'frm-al-leitura', parametroId: idDe('AL'), grupoId: 'solo',
+    expressao: '(VG - 0,05) * 0,025 * 50 * 1000 / (25 * 5) / 10',
+    leitura: { variavel: 'VG', rotulo: 'Vol. gasto (mL)' },
+    fonte: 'Planilha do laboratório, aba Al: titulação com NaOH',
+    ativa: true,
+    observacao: '(volume gasto − branco 0,05 mL) × NaOH 0,025 mol/L × extrato 50 mL × 1000 ÷ (alíquota 25 mL × solo 5 cm³) dá mmolc/dm³; ÷ 10 dá cmolc/dm³, a unidade do laudo.',
+  },
+  {
+    id: 'frm-ph-h2o-estimado', parametroId: idDe('PH-H2O'), grupoId: 'solo',
+    expressao: 'PH-CACL2 + 0,75',
+    fonte: 'Planilha do laboratório, aba EXPORTAR: pH H₂O = pH + 0,75',
+    ativa: false,
+    observacao: 'Inativa: o pH em água é medido. Ative só se o laudo trouxer o pH em água estimado a partir do pH em CaCl₂.',
   },
   {
     id: 'frm-cn', parametroId: idDe('REL-CN'), grupoId: 'fertilizantes',
@@ -577,6 +669,15 @@ export const formulas: Formula[] = [
     observacao: 'Inativa: depende do cadastro da reatividade (RE).',
   },
 ];
+
+/**
+ * Versões de fábrica que uma fórmula do catálogo substitui. No estado
+ * guardado antes da troca, a fórmula que ainda tem a expressão antiga
+ * — ninguém a editou — passa para a nova; a editada fica como está.
+ */
+export const FORMULAS_ANTERIORES: Record<string, string[]> = {
+  'frm-hal': ['exp(7,76 - 1,053 * PH-SMP)'],
+};
 
 
 /* ---------------- Modelos de importação ---------------- */

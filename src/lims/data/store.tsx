@@ -34,10 +34,10 @@ import { Carregando, Entrar, FalhaCarga } from '../components/acesso';
 import { PAPEIS_PADRAO } from '../lib/rbac';
 import { adiado } from '../escopo';
 import { CRITERIOS, avaliarCQ, calcularCalibracao } from '../lib/ph';
-import { entradasDerivadas } from '../lib/formula';
+import { completarFormulas, entradasDerivadas } from '../lib/formula';
 import { apurarNotaServico } from '../lib/fiscal';
 import type {
-  Amostra, AmostraControle, Calibracao, Cliente, Contato, Ensaio, Equipamento,
+  Amostra, AmostraControle, Calibracao, Cliente, Contato, EntradaResultado, Ensaio, Equipamento,
   GrupoAnalise, Interacao, ItemEstoque, Laudo, LeituraPh, LoteReagente,
   LoteRecepcao, Modulo, MovimentoEstoque, NotaFiscal, Oportunidade, Orcamento,
   Papel, Parametro, Permissao, PontoCalibracao, RegistroAuditoria, RegistroCQ,
@@ -273,7 +273,7 @@ type Acao =
   | { tipo: 'registrar-leitura'; leitura: LeituraPh; valor: number }
   | { tipo: 'salvar-calibracao'; calibracao: Calibracao }
   | { tipo: 'atualizar-ensaio'; ensaioId: UUID; dados: Partial<Ensaio> }
-  | { tipo: 'lancar-resultados'; entradas: Array<{ ensaioId: UUID; valor: number }>; analistaId: UUID }
+  | { tipo: 'lancar-resultados'; entradas: EntradaResultado[]; analistaId: UUID }
   | { tipo: 'atualizar-amostra'; amostraId: UUID; dados: Partial<Amostra> }
   | { tipo: 'descartar-amostras'; amostraIds: UUID[]; quando: string }
   /* valor ausente desfaz a marca (impressão cancelada no diálogo) */
@@ -372,18 +372,21 @@ function redutor(estado: EstadoBancada, acao: Acao): EstadoBancada {
 
     case 'lancar-resultados': {
       const agora = new Date().toISOString();
-      const porEnsaio = new Map(acao.entradas.map((e) => [e.ensaioId, e.valor]));
+      const porEnsaio = new Map(acao.entradas.map((e) => [e.ensaioId, e]));
       const tocadas = new Set<UUID>();
 
       const ensaios = estado.ensaios.map((e) => {
-        if (!porEnsaio.has(e.id)) return e;
-        const valor = porEnsaio.get(e.id)!;
+        const entrada = porEnsaio.get(e.id);
+        if (!entrada) return e;
+        const { valor } = entrada;
         const param = estado.parametros.find((p) => p.id === e.parametroId);
         tocadas.add(e.amostraId);
         return {
           ...e,
           status: 'lido' as const,
           valor: Number(valor.toFixed(param?.casasDecimais ?? 2)),
+          // Sem leitura, o valor foi digitado direto: a leitura antiga não vale mais.
+          leitura: entrada.leitura,
           analistaId: acao.analistaId,
           dataLeitura: agora,
           foraDeFaixa:
@@ -706,9 +709,15 @@ export function BancadaProvider({ children }: { children: ReactNode }) {
         // Guardada antes do arquivo de amostras: as liberadas entram nele.
         // Guardada antes da marcação de etiquetas: os pedidos antigos já
         // saem etiquetados, como na massa nova.
-        const estadoGuardado = gaveta === 'demonstracao'
+        const daGaveta = gaveta === 'demonstracao'
           ? completarEtiquetasDemonstracao(completarArquivoDemonstracao(deslocado, new Date()))
           : deslocado;
+        // Guardada antes das fórmulas da planilha do laboratório: elas
+        // entram, e o que o laboratório editou fica como está.
+        const estadoGuardado = {
+          ...daGaveta,
+          formulas: completarFormulas(daGaveta.formulas ?? [], catalogo.formulas, catalogo.FORMULAS_ANTERIORES),
+        };
         despachar({ tipo: 'carregar-salvo', estado: estadoGuardado });
         setSalvoEm(guardado.salvoEm);
       } else {
@@ -997,7 +1006,7 @@ export function useAcoes() {
    * importando planilha e lendo o potenciômetro. Ligar cada tela por
    * sua conta é a forma mais barata de ter SB numa e não na outra.
    */
-  const lancarResultados = useCallback((entradas: Array<{ ensaioId: UUID; valor: number }>) => {
+  const lancarResultados = useCallback((entradas: EntradaResultado[]) => {
     if (entradas.length === 0) return;
 
     const derivadas = entradasDerivadas(entradas, {
@@ -1010,11 +1019,13 @@ export function useAcoes() {
 
     despachar({ tipo: 'lancar-resultados', entradas: todas, analistaId: usuario.id });
     persistir('resultados', () => gravarResultados(todas, usuario.id));
+    const pelaLeitura = entradas.filter((e) => e.leitura !== undefined).length;
     auditar(
       'Lançou resultados', 'Ensaio', `${todas.length} ensaios`,
-      derivadas.length > 0
+      (derivadas.length > 0
         ? `${entradas.length} lançado(s) e ${derivadas.length} calculado(s) pela fórmula cadastrada`
-        : `Lançamento em lote de ${entradas.length} ${entradas.length === 1 ? 'resultado' : 'resultados'}`,
+        : `Lançamento em lote de ${entradas.length} ${entradas.length === 1 ? 'resultado' : 'resultados'}`)
+      + (pelaLeitura > 0 ? ` · ${pelaLeitura} a partir da leitura da bancada (fórmula de leitura)` : ''),
     );
     return derivadas.length;
   }, [despachar, usuario.id, auditar, persistir,
@@ -1037,7 +1048,7 @@ export function useAcoes() {
   }, [despachar, usuario.id, auditar, persistir, estado.ensaios]);
 
   const repetirEnsaio = useCallback((ensaioId: UUID, motivo: string) => {
-    const dados = { status: 'repetir' as const, valor: undefined, observacao: motivo };
+    const dados = { status: 'repetir' as const, valor: undefined, leitura: undefined, observacao: motivo };
     despachar({ tipo: 'atualizar-ensaio', ensaioId, dados });
     persistir('repetição', () => gravarEnsaio(ensaioId, dados));
     auditar('Solicitou repetição', 'Ensaio', ensaioId, motivo);

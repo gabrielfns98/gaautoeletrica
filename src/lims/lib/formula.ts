@@ -64,7 +64,48 @@ export const FUNCOES: Record<string, { aridade: number; aplicar: (...a: number[]
   ou: { aridade: 2, aplicar: (valor, padrao) => (Number.isFinite(valor) ? valor : padrao) },
 };
 
+/**
+ * `tabela(x)` consulta a tabela da própria fórmula — a do H+Al pelo
+ * pH SMP, que o laboratório mantém em pares e não em equação. Não
+ * mora em FUNCOES porque precisa da tabela de cada fórmula.
+ */
+export const FUNCAO_TABELA = 'tabela';
+
+const ehFuncao = (nome: string) => {
+  const n = nome.toLowerCase();
+  return n in FUNCOES || n === FUNCAO_TABELA;
+};
+
 export class ErroFormula extends Error {}
+
+/**
+ * O y da tabela para um x.
+ *
+ * Com x igual a um da tabela, vale o primeiro par com esse x — é o
+ * que o PROCV exato da planilha faz quando o pH aparece duas vezes.
+ * Com x num buraco entre dois pH da tabela, o valor é interpolado
+ * entre os vizinhos: a planilha devolvia #N/D, e a bancada tinha de
+ * procurar à mão. Fora da faixa da tabela não há o que afirmar, e a
+ * resposta é NaN — extrapolar tabela empírica é inventar número.
+ */
+export function consultarTabela(tabela: ReadonlyArray<readonly [number, number]>, x: number): number {
+  if (!Number.isFinite(x) || tabela.length === 0) return Number.NaN;
+  const exato = tabela.find(([tx]) => Math.abs(tx - x) < 1e-9);
+  if (exato) return exato[1];
+
+  // Um par por x (o primeiro, como o PROCV), em ordem crescente.
+  const primeiro = new Map<number, number>();
+  for (const [tx, ty] of tabela) {
+    if (Number.isFinite(tx) && Number.isFinite(ty) && !primeiro.has(tx)) primeiro.set(tx, ty);
+  }
+  const pares = [...primeiro.entries()].sort((a, b) => a[0] - b[0]);
+  if (pares.length < 2 || x < pares[0][0] || x > pares[pares.length - 1][0]) return Number.NaN;
+
+  const depois = pares.findIndex(([tx]) => tx > x);
+  const [x0, y0] = pares[depois - 1];
+  const [x1, y1] = pares[depois];
+  return y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+}
 
 /** Nome de variável: código de elemento como H+AL, P-MEL, PH-H2O. */
 const INICIO_NOME = /[A-Za-zÀ-ÿ_]/;
@@ -135,7 +176,7 @@ function paraRPN(simbolos: Simbolo[]): Simbolo[] {
     if (s.tipo === 'nome') {
       // Nome seguido de "(" é função; os outros são variáveis.
       pilha.push(s);
-      if (!(s.valor.toLowerCase() in FUNCOES)) {
+      if (!ehFuncao(s.valor)) {
         pilha.pop();
         saida.push(s);
       }
@@ -214,6 +255,7 @@ export interface ResultadoFormula {
 export function calcular(
   expressao: string,
   variaveis: Record<string, number | undefined>,
+  tabela?: ReadonlyArray<readonly [number, number]>,
 ): ResultadoFormula {
   const rpn = paraRPN(tokenizar(expressao));
   const pilha: number[] = [];
@@ -226,6 +268,14 @@ export function calcular(
     if (s.tipo === 'numero') { pilha.push(s.valor); continue; }
 
     if (s.tipo === 'nome') {
+      if (s.valor.toLowerCase() === FUNCAO_TABELA) {
+        if (!tabela || tabela.length === 0) {
+          throw new ErroFormula('A equação usa tabela(), mas a fórmula não tem tabela cadastrada.');
+        }
+        if (pilha.length < 1) throw new ErroFormula('A função tabela precisa de 1 argumento(s).');
+        pilha.push(consultarTabela(tabela, pilha.pop()!));
+        continue;
+      }
       const fn = FUNCOES[s.valor.toLowerCase()];
       if (fn) {
         if (pilha.length < fn.aridade) {
@@ -282,6 +332,7 @@ export function calcular(
 export function validarFormula(
   expressao: string,
   codigosConhecidos: string[],
+  tabela?: ReadonlyArray<readonly [number, number]>,
 ): { ok: boolean; erro?: string; variaveis: string[]; desconhecidas: string[] } {
   if (!expressao.trim()) return { ok: false, erro: 'Fórmula vazia.', variaveis: [], desconhecidas: [] };
 
@@ -296,7 +347,7 @@ export function validarFormula(
     simbolos
       .filter((s): s is { tipo: 'nome'; valor: string } => s.tipo === 'nome')
       .map((s) => s.valor)
-      .filter((n) => !(n.toLowerCase() in FUNCOES))
+      .filter((n) => !ehFuncao(n))
       .map(chave),
   )];
 
@@ -305,7 +356,7 @@ export function validarFormula(
 
   // Um cálculo de teste pega parêntese solto e operando faltando.
   try {
-    calcular(expressao, Object.fromEntries(variaveis.map((v) => [v, 1])));
+    calcular(expressao, Object.fromEntries(variaveis.map((v) => [v, 1])), tabela);
   } catch (e) {
     return { ok: false, erro: (e as Error).message, variaveis, desconhecidas };
   }
@@ -336,6 +387,8 @@ interface ParametroMinimo { id: string; codigo: string; grupoId: string }
 interface FormulaMinima {
   id: string; parametroId: string; expressao: string;
   grupoId?: string; ativa: boolean;
+  leitura?: { variavel: string; rotulo: string };
+  tabela?: ReadonlyArray<readonly [number, number]>;
 }
 
 /**
@@ -362,6 +415,8 @@ export function calcularDerivados(
   const aplicaveis = new Map<string, FormulaMinima>();
   for (const f of formulas) {
     if (!f.ativa) continue;
+    // A de leitura não é derivada: o elemento é medido, e a conta corre no lançamento.
+    if (f.leitura) continue;
     if (f.grupoId && f.grupoId !== grupoId) continue;
     const alvo = porId.get(f.parametroId);
     if (!alvo || alvo.grupoId !== grupoId) continue;
@@ -392,7 +447,7 @@ export function calcularDerivados(
 
       let resultado: Calculado;
       try {
-        const { valor, faltando } = calcular(formula.expressao, valores);
+        const { valor, faltando } = calcular(formula.expressao, valores, formula.tabela);
         resultado = { parametroId, codigo: alvo.codigo, valor, faltando };
       } catch (e) {
         resultado = {
@@ -496,5 +551,127 @@ export function entradasDerivadas(
     }
   }
 
+  return saida;
+}
+
+/* ---------------- Fórmula de leitura ---------------- */
+
+/**
+ * A fórmula de leitura que vale para o elemento nesta análise, se
+ * houver. A de grupo vence a geral, como nos calculados.
+ */
+export function formulaDeLeitura<F extends FormulaMinima>(
+  formulas: readonly F[],
+  parametroId: string,
+  grupoId: string | undefined,
+): F | undefined {
+  let escolhida: F | undefined;
+  for (const f of formulas) {
+    if (!f.ativa || !f.leitura || f.parametroId !== parametroId) continue;
+    if (f.grupoId && f.grupoId !== grupoId) continue;
+    if (!escolhida || (!escolhida.grupoId && f.grupoId)) escolhida = f;
+  }
+  return escolhida;
+}
+
+/**
+ * A fórmula que calcula o resultado na análise, sem ser de leitura (o
+ * H+Al pela tabela do SMP, a SB): a do grupo vence a geral, como em
+ * `calcularDerivados`.
+ */
+export function formulaDoCalculado<F extends FormulaMinima>(
+  formulas: readonly F[],
+  parametroId: string,
+  grupoId: string | undefined,
+): F | undefined {
+  let escolhida: F | undefined;
+  for (const f of formulas) {
+    if (!f.ativa || f.leitura || f.parametroId !== parametroId) continue;
+    if (f.grupoId && f.grupoId !== grupoId) continue;
+    if (!escolhida || (!escolhida.grupoId && f.grupoId)) escolhida = f;
+  }
+  return escolhida;
+}
+
+/**
+ * Leitura da bancada → resultado do elemento.
+ *
+ * Só a leitura entra na conta: os outros resultados da amostra ficam
+ * de fora de propósito, para que o "V" do volume gasto nunca se
+ * confunda com o V% da mesma amostra.
+ */
+export function calcularPelaLeitura(
+  formula: Pick<FormulaMinima, 'expressao' | 'leitura' | 'tabela'>,
+  leitura: number,
+): { valor: number; erro?: string } {
+  if (!formula.leitura) return { valor: Number.NaN, erro: 'Esta fórmula não é de leitura.' };
+  if (!Number.isFinite(leitura)) return { valor: Number.NaN, erro: 'Leitura inválida.' };
+  try {
+    const { valor } = calcular(formula.expressao, { [formula.leitura.variavel]: leitura }, formula.tabela);
+    return Number.isFinite(valor)
+      ? { valor }
+      : { valor: Number.NaN, erro: 'A leitura não dá resultado por esta fórmula (fora da faixa da conta).' };
+  } catch (e) {
+    return { valor: Number.NaN, erro: (e as Error).message };
+  }
+}
+
+/* ---------------- Tabela colada da planilha ---------------- */
+
+/**
+ * Lê duas colunas coladas do Excel: uma linha por par, separadas por
+ * tabulação, ponto e vírgula ou espaço, com vírgula ou ponto decimal.
+ * Linhas que não são dois números (o cabeçalho "pH | H+Al") ficam de
+ * fora e são contadas, para a tela dizer quantas.
+ */
+export function lerTabelaColada(texto: string): { pares: Array<[number, number]>; ignoradas: number } {
+  const pares: Array<[number, number]> = [];
+  let ignoradas = 0;
+  for (const bruta of texto.split(/\r?\n/)) {
+    const linha = bruta.trim();
+    if (!linha) continue;
+    const partes = linha.split(/\t|;|\s+/).filter(Boolean).map((p) => Number(p.replace(',', '.')));
+    if (partes.length >= 2 && Number.isFinite(partes[0]) && Number.isFinite(partes[1])) {
+      pares.push([partes[0], partes[1]]);
+    } else {
+      ignoradas += 1;
+    }
+  }
+  return { pares, ignoradas };
+}
+
+/* ---------------- Fórmulas novas no estado guardado ---------------- */
+
+/**
+ * Leva ao estado guardado no navegador as fórmulas que o catálogo
+ * ganhou depois que ele foi salvo.
+ *
+ * Só acrescenta: fórmula que o laboratório editou fica como está, e
+ * resultado que já tem conta (com outro id) não ganha uma segunda.
+ * A exceção são as `anteriores`: a versão de fábrica que ninguém
+ * mexeu — a expressão ainda é a original — é trocada pela nova.
+ */
+export function completarFormulas<F extends FormulaMinima>(
+  guardadas: readonly F[],
+  catalogo: readonly F[],
+  anteriores: Readonly<Record<string, readonly string[]>> = {},
+): F[] {
+  const doCatalogo = new Map(catalogo.map((f) => [f.id, f]));
+  const normal = (e: string) => e.replace(/\s+/g, '');
+
+  const saida = guardadas.map((f) => {
+    const nova = doCatalogo.get(f.id);
+    const velhas = anteriores[f.id];
+    // Desligada ou editada é escolha do laboratório: fica.
+    if (!nova || !velhas || !f.ativa || f.tabela || f.leitura) return f;
+    return velhas.some((v) => normal(v) === normal(f.expressao)) ? nova : f;
+  });
+
+  const ids = new Set(saida.map((f) => f.id));
+  const alvos = new Set(saida.map((f) => `${f.parametroId}|${f.grupoId ?? ''}`));
+  for (const f of catalogo) {
+    if (ids.has(f.id) || alvos.has(`${f.parametroId}|${f.grupoId ?? ''}`)) continue;
+    saida.push(f);
+  }
   return saida;
 }

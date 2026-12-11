@@ -18,6 +18,7 @@ import { rota } from '../base';
 import { useAcoes, useBancada, useIndices } from '../data/store';
 import { podeAprovarEnsaio } from '../lib/rbac';
 import { classificarPh, hMaisAlPorSmp } from '../lib/ph';
+import { calcular, formulaDoCalculado } from '../lib/formula';
 import { data as fData, dataHora, duracao, numero, tempoRelativo } from '../lib/format';
 import {
   BarraFiltros, CabecalhoPagina, Campos, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
@@ -468,13 +469,44 @@ function LinhaEnsaio({
   );
 }
 
+/**
+ * O H+Al da interpretação é o da fórmula cadastrada (a tabela do
+ * laboratório pelo pH SMP); sem fórmula, a equação do CFSEMG.
+ */
+function acidezPotencial(
+  phSmp: number,
+  formula: { expressao: string; tabela?: Array<[number, number]> } | undefined,
+): { valor: number; como: string } {
+  if (formula) {
+    try {
+      const r = calcular(formula.expressao, { 'PH-SMP': phSmp }, formula.tabela);
+      if (r.faltando.length === 0) {
+        return {
+          valor: r.valor,
+          como: formula.tabela
+            ? `Pela tabela do laboratório (${formula.tabela.length} pares de pH SMP e H+Al), como está em Cadastros › Fórmulas: ${formula.expressao}.`
+            : `Pela fórmula cadastrada: H+Al = ${formula.expressao}.`,
+        };
+      }
+    } catch {
+      // fórmula que não roda sozinha sobre o SMP: fica a equação publicada
+    }
+  }
+  return { valor: hMaisAlPorSmp(phSmp), como: 'Calculada por H+Al = e^(7,76 − 1,053 · pH SMP), conforme CFSEMG.' };
+}
+
 function Interpretacao({ ensaios, phSmp }: { ensaios: Ensaio[]; phSmp?: number }) {
+  const { estado } = useBancada();
   const { parametroPorId } = useIndices();
   const phAgua = ensaios.find((e) => parametroPorId.get(e.parametroId)?.extrator === 'H2O')?.valor;
   if (phAgua === undefined && phSmp === undefined) return null;
 
   const faixa = phAgua !== undefined ? classificarPh(phAgua, 'H2O') : undefined;
-  const hAl = phSmp !== undefined ? hMaisAlPorSmp(phSmp) : undefined;
+  const parHal = estado.parametros.find((p) => p.grupoId === 'solo' && p.codigo.toUpperCase() === 'H+AL');
+  const acidez = phSmp !== undefined
+    ? acidezPotencial(phSmp, parHal && formulaDoCalculado(estado.formulas, parHal.id, 'solo'))
+    : undefined;
+  const hAl = acidez?.valor;
 
   return (
     <div className="mt-6">
@@ -496,11 +528,12 @@ function Interpretacao({ ensaios, phSmp }: { ensaios: Ensaio[]; phSmp?: number }
                 Acidez potencial estimada pelo índice SMP <span className="num">{numero(phSmp ?? 0, 2)}</span>
               </p>
               <p className="num text-sm font-semibold text-foreground">
-                {numero(hAl, 2)} <span className="text-[0.66rem] font-normal text-muted-foreground">cmolc/dm³</span>
+                {Number.isFinite(hAl) ? numero(hAl, 2) : '—'}{' '}
+                <span className="text-[0.66rem] font-normal text-muted-foreground">cmolc/dm³</span>
               </p>
             </div>
             <p className="mt-1.5 text-[0.68rem] leading-relaxed text-muted-foreground">
-              Calculada por H+Al = e^(7,76 − 1,053 · pH<sub>SMP</sub>), conforme CFSEMG.
+              {Number.isFinite(hAl) ? acidez?.como : 'O pH SMP está fora da faixa da tabela do laboratório: o H+Al não é calculado.'}
             </p>
           </div>
         )}

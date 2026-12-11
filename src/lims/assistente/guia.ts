@@ -94,10 +94,25 @@ Para o analista: o botão Lançar resultados, no alto da tela Amostras, leva dir
     titulo: 'Lançar e liberar resultados',
     palavras: ['resultado', 'resultados', 'lancar', 'lançar', 'digitar', 'grade', 'lancamento', 'lançamento', 'pesquisar', 'corrida', 'codigo de barras', 'calculado', 'ctc', 'v%', 'soma de bases', 'planilha de trabalho', 'folha de trabalho', 'mapa de trabalho', 'selecionar', 'seleciono', 'enviar resultado', 'enviar o resultado', 'liberar resultado', 'liberar resultados', 'liberar o resultado', 'marcar amostras', 'ph', 'phmetro'],
     texto: `Menu Resultados (também pelo botão Lançar resultados no Painel e em Amostras, e pela ficha da amostra). Primeiro defina a corrida: bipe o código de barras do copo, ou filtre por faixa de amostra, análise, tipo de análise, situação e data de entrada, e clique em Pesquisar. Para pegar tudo o que está em aberto, use o botão Ver tudo o que está em aberto.
-A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pelo SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula.
+A aba Lista mostra as amostras encontradas; a aba Lançamento (no alto, à direita) abre a grade para digitar. Enter e as setas andam pela coluna, do jeito que a bancada lê. Os valores calculados (SB, CTC, V%, m%, H+Al pela tabela do SMP) saem sozinhos quando os elementos de que dependem são lançados; as fórmulas ficam em Cadastros → Fórmula. Em solos, P, S, M.O. e Al recebem a leitura (T % ou volume gasto) e o resultado sai da fórmula do laboratório.
 Ao gravar (botão Gravar e enviar para revisão), os ensaios passam para "lido" e seguem para a revisão. Só aparecem as análises em que o analista está habilitado. A leitura do pHmetro é lançada aqui também, como as outras.
 Para liberar (enviar o resultado para o laudo), quem tem papel de Responsável Técnico usa a aba Lista: marque a caixinha das amostras com situação LIDO (ou a caixinha do cabeçalho, ou o botão Marcar todas as prontas) e clique em Liberar resultados, na barra de baixo. Os resultados são aprovados, a amostra sai e o laudo vai para Laudos, onde é assinado e enviado ao cliente. Amostra PARCIAL ou PENDENTE ainda tem leitura faltando e não pode ser marcada; amostra com cadeado foi lida por você e precisa de outro responsável técnico.
-Planilha de trabalho: o botão Planilha de trabalho (no alto, ao lado de Pesquisar) imprime a corrida para a bancada; sem pesquisa feita, ela sai com o que está em aberto. Pela ficha da amostra, Planilha de trabalho do pedido já abre com as amostras daquele pedido. Sai uma folha por pacote, em paisagem, com uma casa em branco por leitura. Os calculados vêm hachurados (não se preenche à mão) e a análise não pedida vem em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado.`,
+Planilha de trabalho: o botão Planilha de trabalho (ao lado de Pesquisar) abre a planilha do setor, em branco, e a da corrida. Veja o tópico da planilha do setor.`,
+  },
+  {
+    id: 'planilha-setor',
+    titulo: 'Planilha do setor (em branco) e planilha da corrida',
+    palavras: ['planilha do setor', 'planilha em branco', 'planilha de trabalho', 'imprimir planilha', 'formulario', 'formulário', 'planilha de controle', 'setor', 'npk', 'macro', 'micros', 'metais pesados', 'umidade', 'dureza', 'material inerte', 'fisico quimico', 'físico-químico'],
+    texto: `Resultados → botão Planilha de trabalho. Abre em "Do setor (em branco)": escolha o setor (a análise) e marque as folhas; não é preciso escolher amostra. Em Fertilizantes saem os formulários de controle do laboratório (NPK, MACRO, MICROS, METAIS, METAIS PESADOS, ENXOFRE e UMIDADE, FÍSICO-QUÍMICO 01 e 02, DUREZA e MATERIAL INERTE), em A4 deitado (enxofre e umidade em pé), com o rodapé de balança, padrões e soluções para preencher à mão. O responsável escreve o número da amostra na linha e marca as análises. Setor sem formulário próprio sai com uma folha em branco por pacote.
+A aba "Da corrida" lista as amostras pesquisadas, na ordem, com uma casa por leitura; os calculados vêm hachurados e a análise não pedida em cinza. A versão "Com resultados lançados" serve para conferir o que foi digitado; nas colunas de leitura aparece a leitura (T, volume gasto). Pela ficha da amostra, Planilha de trabalho do pedido abre direto na corrida daquele pedido.`,
+  },
+  {
+    id: 'formula-leitura',
+    titulo: 'Fórmula de leitura (T, volume gasto) e tabela do H+Al',
+    palavras: ['transmitancia', 'transmitância', 'absorbancia', 'absorbância', 'leitura', 'volume gasto', 'bureta', 'titulacao', 'titulação', 'tabela', 'procv', 'smp', 'h+al', 'fosforo', 'fósforo', 'enxofre', 'materia organica', 'matéria orgânica', 'aluminio', 'alumínio', 'digitar a leitura', 'digitar o resultado'],
+    texto: `Em solos, P Mehlich, P resina, S, M.O. e Al são lançados pela leitura: na grade de Resultados (aba Lançamento) a coluna mostra T (%) ou Vol. gasto (mL), o analista digita o que leu e o resultado aparece embaixo, já calculado pela fórmula do laboratório. Ao gravar, ficam a leitura e o resultado. O botão "Digitar o resultado", acima da grade, volta a receber o número final.
+O H+Al sai do pH SMP pela tabela do laboratório (o PROCV da planilha, dividido por 10); entre dois valores da tabela, interpola; fora dela (abaixo de 3,88 ou acima de 7,72) não calcula, e CTC e V% esperam.
+As contas ficam em Cadastros → Fórmula. Para criar uma de leitura: "A conta parte de: Leitura da bancada", a variável (T, VG) e a equação, por exemplo (2 - log(T)) / 0,0048. A tabela de consulta é colada do Excel (duas colunas).`,
   },
   {
     id: 'bancada',
@@ -403,7 +418,7 @@ export const SUGESTOES: Record<string, string[]> = {
   Painel: ['Por onde eu começo?', 'Como vejo o sistema como analista?', 'Os dados ficam salvos?'],
   Clientes: ['Quais dados são obrigatórios?', 'Como desativo um cliente?'],
   'Recepção': ['Como protocolo um lote?', 'Como registro uma não conformidade?'],
-  Resultados: ['Como lanço os resultados?', 'Por que a grade está vazia?', 'Como a CTC é calculada?'],
+  Resultados: ['Como lanço os resultados?', 'Como imprimo a planilha do setor?', 'Como lanço o fósforo pela transmitância?'],
   'Revisão': ['Por que não consigo aprovar?', 'Como mando repetir um ensaio?'],
   Laudos: ['Como salvo o laudo em PDF?', 'Quem pode assinar o laudo?'],
   'Usuários e papéis': ['Como crio um usuário analista?', 'Como opero como outro usuário?'],
