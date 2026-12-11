@@ -9,9 +9,10 @@
    CONTROLE FERTILIZANTES): as mesmas análises, as mesmas colunas e
    o mesmo número de linhas por folha.
 
-   No foliar, o formulário é o da matéria seca (PLANILHA RESULTADOS
-   FOLIAR): pesos antes e depois da estufa, umidade e matéria seca.
-   Ele cobre só a secagem; os nutrientes continuam na folha por pacote.
+   No foliar são dois: o da matéria seca (PLANILHA RESULTADOS FOLIAR),
+   com os pesos antes e depois da estufa, e o das análises (PLANILHA
+   RESULTADOS MACRO E MICRO FOLIAR), com o padrão da corrida e a faixa
+   aceita de cada elemento impressos no alto da folha.
 
    O rodapé de rastreabilidade (balança, MP-AES, padrões, soluções)
    sai com as casas para preencher. TAG, lote e validade não moram
@@ -19,13 +20,20 @@
    no código ficariam velhos — e errados — no papel.
    ============================================================ */
 
+import { numeroAte } from '../lib/format';
 import type { GrupoAnaliseId } from '../types';
+import { padraoDoGrupo } from './catalogo';
+import type { PadraoReferencia } from './catalogo';
 
 /** Uma análise do formulário e as casas que a bancada preenche para ela. */
 export interface GrupoColunas {
   /** "N", "P₂O₅ TOTAL"; sem rótulo, as colunas sobem para o cabeçalho */
   rotulo?: string;
+  /** a unidade do resultado, escrita menor ao lado do rótulo ("Zn mg/kg") */
+  unidade?: string;
   colunas: string[];
+  /** o elemento do catálogo: a faixa do padrão sai na última casa do grupo */
+  codigo?: string;
 }
 
 /**
@@ -49,6 +57,19 @@ export interface FormularioSetor {
   linhas: number;
   /** o que vai escrito na primeira casa de cada linha, quando a folha traz */
   rotulosLinha?: string[];
+  /** largura de cada coluna de identificação, em mm, quando a regra geral não serve */
+  larguraIdentificacao?: number[];
+  /**
+   * Linha simples entre as análises, como na folha do laboratório
+   * quando cada elemento é uma coluna só: a linha dupla sobraria.
+   */
+  linhaSimples?: boolean;
+  /**
+   * O padrão que corre junto com as amostras: a folha traz no alto a
+   * linha PADRÃO, com a faixa aceita de cada elemento, e a linha do
+   * padrão em branco, para o resultado dele.
+   */
+  padrao?: PadraoReferencia;
   rodape: TabelaRodape[];
 }
 
@@ -61,10 +82,16 @@ export interface PlanilhaSetor {
   /** um formulário, ou dois lado a lado na mesma folha */
   formularios: FormularioSetor[];
   /**
-   * O formulário cobre uma etapa, não as análises do setor: sai junto
-   * com a folha em branco de cada pacote, em vez de substituí-las.
+   * O formulário cobre uma etapa, não as análises do setor. Sozinho no
+   * setor, sai junto com a folha em branco de cada pacote; ao lado do
+   * formulário das análises, sai com ele.
    */
   complementar?: boolean;
+  /**
+   * Altura mínima da linha, em mm, quando a folha do laboratório é mais
+   * densa que o piso de 5 mm: o número de linhas dela vale mais.
+   */
+  linhaMinima?: number;
 }
 
 /* ---------------- Rodapés que se repetem ---------------- */
@@ -88,6 +115,15 @@ const porLeitura = (rotulo: string, massa = 'm(a)/250'): GrupoColunas =>
 
 const PRODUTO = ['Nº', 'PRODUTO'];
 const AMOSTRA = ['Nº', 'AMOSTRA'];
+
+/**
+ * Uma coluna por elemento: "P g/kg" em cima e, embaixo, o número que a
+ * folha traz (vazio onde ela não traz). O código liga a coluna à faixa
+ * do padrão.
+ */
+const elementos = (
+  unidade: string, embaixo: string, lista: ReadonlyArray<readonly [string, string?]>,
+): GrupoColunas[] => lista.map(([e, codigo]) => ({ rotulo: e, unidade, colunas: [embaixo], codigo }));
 
 /* ---------------- Fertilizantes ---------------- */
 
@@ -298,6 +334,37 @@ export const PLANILHAS_SETOR: PlanilhaSetor[] = [
       rodape: [],
     }],
   },
+  {
+    /* A folha das análises, deitada como a do laboratório: o N pelo
+       volume gasto (V.G.), e embaixo de cada macro e micro o número
+       que a folha traz (1 nos macros, 50 nos micros). No alto, a faixa
+       aceita do padrão e a linha dele; depois, 45 linhas. A folha do
+       laboratório sai a 62 %, com linha de 3,4 mm: o mesmo número de
+       linhas pede o mesmo aperto. A última coluna vem sem título, como
+       lá. */
+    id: 'fol-macro-micro', grupoId: 'foliar', nome: 'Macro e micro', orientacao: 'paisagem',
+    linhaMinima: 3.3,
+    formularios: [{
+      titulo: 'PLANILHA RESULTADOS MACRO E MICRO FOLIAR',
+      identificacao: ['AMOSTRA Nº', 'ANÁLISE'],
+      larguraIdentificacao: [20, 20],
+      linhaSimples: true,
+      grupos: [
+        { rotulo: 'N', colunas: ['V.G.', 'N g/kg'], codigo: 'N-FOL' },
+        ...elementos('g/kg', '1', [['P', 'P-FOL'], ['K', 'K-FOL'], ['Ca', 'CA-FOL'], ['Mg', 'MG-FOL']]),
+        ...elementos('mg/kg', '50', [
+          ['Zn', 'ZN-FOL'], ['B', 'B-FOL'], ['Cu', 'CU-FOL'], ['Fe', 'FE-FOL'], ['Mn', 'MN-FOL'], ['Se'],
+        ]),
+        ...elementos('mg/kg', '', [['Al']]),
+        ...elementos('g/kg', '', [['S', 'S-FOL']]),
+        ...elementos('mg/kg', '', [['Co'], ['Mo'], ['Na']]),
+        { colunas: [''] },
+      ],
+      linhas: 45,
+      padrao: padraoDoGrupo('foliar'),
+      rodape: [],
+    }],
+  },
 ];
 
 /** As planilhas que o setor (a análise) imprime, na ordem do laboratório. */
@@ -315,27 +382,47 @@ export const AREA_UTIL = { paisagem: { largura: 281, altura: 194 }, retrato: { l
 export const ALTURA_CABECALHO = 11;
 export const ALTURA_TITULO_COLUNA = 5.5;
 export const ALTURA_LINHA_RODAPE = 4.2;
+/** A linha PADRÃO: a faixa larga ("165,7–284,5") quebra em duas linhas. */
+export const ALTURA_LINHA_PADRAO = 6;
 /**
  * O que a conta das linhas não mede: o respiro sobre a tabela (1,5),
  * a linha de emissão com o seu respiro (6) e folga para a impressora.
  */
 const RESERVA = 10.5;
 
+/** Linhas para preencher: as em branco e, com padrão, a linha dele. */
+const linhasDoFormulario = (f: FormularioSetor) => f.linhas + (f.padrao ? 1 : 0);
+
+/** O que o formulário ocupa fora das linhas: cabeçalho, títulos, faixa do padrão, rodapé e reserva. */
+function fixoDoFormulario(planilha: PlanilhaSetor, f: FormularioSetor): number {
+  const agrupado = f.grupos.some((g) => g.rotulo);
+  const titulos = (agrupado ? 2 : 1) * ALTURA_TITULO_COLUNA;
+  const linhasRodape = Math.max(0, ...f.rodape.map((t) => t.itens?.length ?? t.linhas ?? 1));
+  const rodape = f.rodape.length > 0 ? (2 + linhasRodape) * ALTURA_LINHA_RODAPE + 3 : 0;
+  const cabecalho = planilha.formularios.length > 1 ? ALTURA_CABECALHO + 6 : ALTURA_CABECALHO;
+  const faixa = f.padrao ? ALTURA_LINHA_PADRAO : 0;
+  return cabecalho + titulos + faixa + rodape + RESERVA;
+}
+
 /**
  * A altura de cada linha sai da folha: o que sobra depois do cabeçalho
  * e do rodapé é dividido entre as linhas, com teto de 8 mm — mais que
  * isso a folha fica com cara de vazia — e piso de 5 mm, o mínimo para
- * caber um número escrito à mão.
+ * caber um número escrito à mão, salvo quando a folha do laboratório é
+ * mais densa (`linhaMinima`).
  */
 export function alturaDaLinha(planilha: PlanilhaSetor): number {
   const { altura } = AREA_UTIL[planilha.orientacao];
-  const maiores = planilha.formularios.map((f) => {
-    const agrupado = f.grupos.some((g) => g.rotulo);
-    const titulos = (agrupado ? 2 : 1) * ALTURA_TITULO_COLUNA;
-    const linhasRodape = Math.max(0, ...f.rodape.map((t) => t.itens?.length ?? t.linhas ?? 1));
-    const rodape = f.rodape.length > 0 ? (2 + linhasRodape) * ALTURA_LINHA_RODAPE + 3 : 0;
-    const cabecalho = planilha.formularios.length > 1 ? ALTURA_CABECALHO + 6 : ALTURA_CABECALHO;
-    return (altura - cabecalho - titulos - rodape - RESERVA) / f.linhas;
-  });
-  return Math.max(5, Math.min(8, Math.min(...maiores)));
+  const maiores = planilha.formularios.map((f) => (altura - fixoDoFormulario(planilha, f)) / linhasDoFormulario(f));
+  return Math.max(planilha.linhaMinima ?? 5, Math.min(8, Math.min(...maiores)));
 }
+
+/** A altura que a folha ocupa com a linha calculada: tem de caber na área útil. */
+export function alturaOcupada(planilha: PlanilhaSetor): number {
+  const h = alturaDaLinha(planilha);
+  return Math.max(...planilha.formularios.map((f) => fixoDoFormulario(planilha, f) + linhasDoFormulario(f) * h));
+}
+
+/** "41–55,47": a faixa como a folha escreve, com ponto de quebra depois do traço. */
+export const textoDaFaixa = ([minimo, maximo]: readonly [number, number]): string =>
+  `${numeroAte(minimo)}–\u200b${numeroAte(maximo)}`;

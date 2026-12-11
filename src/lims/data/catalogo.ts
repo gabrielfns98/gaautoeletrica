@@ -721,6 +721,51 @@ export const PACOTES_ANTERIORES: Record<string, string[][]> = {
   'tpa-sol-textura': [['par-argila']],
 };
 
+/* ---------------- Padrão de referência da corrida ---------------- */
+
+/**
+ * O material de referência que o setor roda junto com as amostras, e a
+ * faixa aceita para cada elemento. Fora da faixa, a corrida se repete.
+ */
+export interface PadraoReferencia {
+  /** como a folha do laboratório o chama */
+  nome: string;
+  grupoId: GrupoAnaliseId;
+  /** código do elemento → [mínimo, máximo], na unidade do elemento */
+  faixas: Readonly<Record<string, readonly [number, number]>>;
+}
+
+/**
+ * A linha PADRÃO da folha do foliar (PLANILHA RESULTADOS MACRO E MICRO
+ * FOLIAR). Na folha o zinco vem escrito "83,3-48,2"; aqui a faixa vai
+ * do menor para o maior. Quando o laboratório trocar de padrão, nome e
+ * faixas mudam juntos, e a folha impressa acompanha.
+ */
+export const PADROES_REFERENCIA: PadraoReferencia[] = [
+  {
+    nome: 'PIATV 4', grupoId: 'foliar',
+    faixas: {
+      'N-FOL': [41, 55.47], 'P-FOL': [2.3, 3.1], 'K-FOL': [10.58, 16.12],
+      'CA-FOL': [9.93, 15], 'MG-FOL': [3.4, 4.7], 'ZN-FOL': [48.2, 83.3],
+      'B-FOL': [30.4, 57.6], 'CU-FOL': [5.5, 12.1], 'FE-FOL': [165.7, 284.5],
+      'MN-FOL': [55.4, 87.4], 'S-FOL': [1.25, 2.1],
+    },
+  },
+];
+
+export const padraoDoGrupo = (grupoId: string | undefined): PadraoReferencia | undefined =>
+  PADROES_REFERENCIA.find((p) => p.grupoId === grupoId);
+
+/**
+ * A faixa do elemento no padrão, quando o padrão traz o elemento. O
+ * código vem do cadastro, que aceita qualquer nome: "constructor" não
+ * pode virar faixa.
+ */
+export const faixaDoPadrao = (
+  padrao: PadraoReferencia, codigo: string | undefined,
+): readonly [number, number] | undefined =>
+  (codigo !== undefined && Object.prototype.hasOwnProperty.call(padrao.faixas, codigo) ? padrao.faixas[codigo] : undefined);
+
 
 /* ---------------- Modelos de importação ---------------- */
 

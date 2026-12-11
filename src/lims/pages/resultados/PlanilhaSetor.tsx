@@ -3,16 +3,23 @@
 
    Desenha um formulário de controle do laboratório em branco, do
    tamanho do papel: o número da amostra e as análises de cada linha
-   são escritos à mão na bancada. As medidas estão em milímetros
-   porque o que importa aqui é a folha impressa, não a tela.
+   são escritos à mão na bancada. Com padrão de referência, a folha
+   traz no alto a faixa aceita de cada elemento e a linha do padrão.
+   As medidas estão em milímetros porque o que importa aqui é a folha
+   impressa, não a tela.
    ============================================================ */
 
 import { cn } from '@/lib/utils';
 
 import {
-  ALTURA_CABECALHO, ALTURA_LINHA_RODAPE, ALTURA_TITULO_COLUNA, AREA_UTIL, alturaDaLinha,
+  ALTURA_CABECALHO, ALTURA_LINHA_PADRAO, ALTURA_LINHA_RODAPE, ALTURA_TITULO_COLUNA, AREA_UTIL,
+  alturaDaLinha, textoDaFaixa,
 } from '../../data/planilhasSetor';
 import type { FormularioSetor, PlanilhaSetor, TabelaRodape } from '../../data/planilhasSetor';
+import { faixaDoPadrao } from '../../data/catalogo';
+import type { PadraoReferencia } from '../../data/catalogo';
+
+const BORDA = 'border border-neutral-500';
 
 export function PaginaSetor({
   planilha, rodapeEmissao,
@@ -48,7 +55,7 @@ function Formulario({
   formulario: f, alturaLinha, compacto,
 }: { formulario: FormularioSetor; alturaLinha: number; compacto: boolean }) {
   const agrupado = f.grupos.some((g) => g.rotulo);
-  const borda = 'border border-neutral-500';
+  const borda = BORDA;
 
   return (
     <div>
@@ -79,8 +86,7 @@ function Formulario({
       <table className="mt-[1.5mm] w-full table-fixed border-collapse text-[7.5pt]">
         <colgroup>
           {f.identificacao.map((c, i) => (
-            // "Nº" ao lado do nome é estreito; sozinho, o número da amostra pede espaço.
-            <col key={c} style={{ width: i === 0 && f.identificacao.length > 1 ? '9mm' : compacto ? '26mm' : '30mm' }} />
+            <col key={c} style={{ width: larguraDaIdentificacao(f, i, compacto) }} />
           ))}
           {f.grupos.flatMap((g, gi) => g.colunas.map((c, ci) => <col key={`${gi}-${ci}`} />))}
         </colgroup>
@@ -92,6 +98,7 @@ function Formulario({
             {f.grupos.map((g, gi) => (g.rotulo ? (
               <th key={gi} colSpan={g.colunas.length} className={cn(borda, 'bg-neutral-100 px-1 text-[8pt] font-bold')}>
                 {g.rotulo}
+                {g.unidade && <span className="ml-[0.8mm] text-[6.5pt] font-medium">{g.unidade}</span>}
               </th>
             ) : g.colunas.map((c) => (
               <th key={`${gi}-${c}`} rowSpan={agrupado ? 2 : 1} className={cn(borda, 'bg-neutral-100 px-0.5 font-semibold')}>
@@ -119,6 +126,7 @@ function Formulario({
           )}
         </thead>
         <tbody>
+          {f.padrao && <LinhasDoPadrao formulario={f} padrao={f.padrao} alturaLinha={alturaLinha} />}
           {Array.from({ length: f.linhas }, (_, i) => (
             <tr key={i} style={{ height: `${alturaLinha}mm` }}>
               {f.identificacao.map((c, ci) => (
@@ -127,14 +135,7 @@ function Formulario({
                 </td>
               ))}
               {f.grupos.flatMap((g, gi) => g.colunas.map((c, ci) => (
-                <td
-                  key={`${gi}-${ci}`}
-                  className={cn(
-                    borda,
-                    // Linha dupla entre uma análise e a próxima: a mão não troca de coluna.
-                    ci === 0 && gi > 0 && 'border-l-2 border-l-neutral-700',
-                  )}
-                />
+                <td key={`${gi}-${ci}`} className={cn(borda, divisoria(f, gi, ci))} />
               )))}
             </tr>
           ))}
@@ -150,6 +151,63 @@ function Formulario({
   );
 }
 
+/**
+ * No alto da folha, a faixa aceita do padrão sob cada elemento (na casa
+ * do resultado, a última do grupo) e, embaixo, a linha em branco onde
+ * vai o resultado do padrão. Quem confere bate uma com a outra antes
+ * de passar às amostras.
+ */
+function LinhasDoPadrao({
+  formulario: f, padrao, alturaLinha,
+}: { formulario: FormularioSetor; padrao: PadraoReferencia; alturaLinha: number }) {
+  return (
+    <>
+      <tr className="linha-faixa" style={{ height: `${ALTURA_LINHA_PADRAO}mm` }}>
+        <td colSpan={f.identificacao.length} className={cn(BORDA, 'bg-neutral-100 px-1 text-center text-[7.5pt] font-bold')}>
+          PADRÃO
+        </td>
+        {f.grupos.flatMap((g, gi) => g.colunas.map((c, ci) => {
+          const faixa = ci === g.colunas.length - 1 ? faixaDoPadrao(padrao, g.codigo) : undefined;
+          return (
+            <td
+              key={`${gi}-${ci}`}
+              className={cn(
+                BORDA, divisoria(f, gi, ci),
+                'bg-neutral-50 px-0.5 py-0 text-center text-[6.5pt] font-semibold leading-[1.1]',
+              )}
+            >
+              {faixa ? textoDaFaixa(faixa) : ''}
+            </td>
+          );
+        }))}
+      </tr>
+      <tr className="linha-padrao" style={{ height: `${alturaLinha}mm` }}>
+        <td colSpan={f.identificacao.length} className={cn(BORDA, 'px-1 py-0 text-center text-[7pt] font-bold leading-none')}>
+          {padrao.nome}
+        </td>
+        {f.grupos.flatMap((g, gi) => g.colunas.map((c, ci) => (
+          <td key={`${gi}-${ci}`} className={cn(BORDA, divisoria(f, gi, ci))} />
+        )))}
+      </tr>
+    </>
+  );
+}
+
+/**
+ * "Nº" ao lado do nome é estreito; sozinho, o número da amostra pede
+ * espaço. O formulário que traz a largura de cada coluna manda nela.
+ */
+function larguraDaIdentificacao(f: FormularioSetor, i: number, compacto: boolean): string {
+  const propria = f.larguraIdentificacao?.[i];
+  if (propria !== undefined) return `${propria}mm`;
+  if (i === 0 && f.identificacao.length > 1) return '9mm';
+  return compacto ? '26mm' : '30mm';
+}
+
+/** Linha dupla entre uma análise e a próxima: a mão não troca de coluna. */
+const divisoria = (f: FormularioSetor, gi: number, ci: number) =>
+  ci === 0 && gi > 0 && !f.linhaSimples && 'border-l-2 border-l-neutral-700';
+
 /** "m(a)/250" quebra depois da barra, e não no meio do número. */
 const quebraNaBarra = (texto: string) => texto.replace(/\//g, '/\u200b');
 
@@ -164,7 +222,7 @@ function Casa({ rotulo, className }: { rotulo: string; className?: string }) {
 
 function TabelaDoRodape({ tabela: t }: { tabela: TabelaRodape }) {
   const linhas = t.itens ?? Array.from({ length: t.linhas ?? 1 }, () => '');
-  const borda = 'border border-neutral-500';
+  const borda = BORDA;
   return (
     <table className="table-fixed border-collapse text-[6.5pt]" style={{ flex: t.colunas.length }}>
       <thead>

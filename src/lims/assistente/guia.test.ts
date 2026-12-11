@@ -137,6 +137,16 @@ describe('buscarNoGuia', () => {
     expect(buscarNoGuia('onde imprimo a planilha de matéria seca do foliar?')[0].id).toBe('planilha-setor');
   });
 
+  /* A quinta rodada: a folha de macro e micro do foliar, com o padrão. */
+  it('acha a folha de macro e micro e a faixa do PIATV 4', () => {
+    expect(buscarNoGuia('cadê a planilha de macro e micro do foliar?')[0].id).toBe('planilha-setor');
+    const piatv = buscarNoGuia('onde vejo a faixa do padrão PIATV 4?')[0];
+    expect(piatv.id).toBe('planilha-setor');
+    expect(piatv.texto).toMatch(/PIATV 4/);
+    // O estoque de reagentes e padrões continua no tópico dele.
+    expect(buscarNoGuia('onde cadastro reagentes no estoque?')[0].id).not.toBe('planilha-setor');
+  });
+
   it('pergunta sem relação não devolve nada', () => {
     expect(buscarNoGuia('qual a capital da França')).toEqual([]);
   });

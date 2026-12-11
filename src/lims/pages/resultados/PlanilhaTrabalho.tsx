@@ -7,14 +7,15 @@
      branco. Cada amostra ganha um número; o responsável escreve o
      número à mão e marca na linha as análises que ela vai fazer.
      Para o setor que tem formulário próprio (os de controle dos
-     fertilizantes), sai o formulário; para os outros, uma folha em
-     branco por pacote, com as colunas do pacote. O foliar leva os
-     dois: o formulário da matéria seca e as folhas dos pacotes.
+     fertilizantes, os do foliar), sai o formulário; para os outros,
+     uma folha em branco por pacote, com as colunas do pacote.
 
    · Da corrida — as amostras pesquisadas já listadas, na ordem da
      bandeja, com uma casa em branco para cada leitura pedida. A
      versão de conferência traz os valores lançados, para quem confere
-     o que foi digitado contra o que foi lido.
+     o que foi digitado contra o que foi lido. No setor que corre um
+     padrão de referência (o PIATV 4 do foliar), a folha abre com a
+     faixa aceita de cada elemento e a linha do padrão.
 
    Uma folha por pacote ou formulário, em paisagem (o de enxofre e
    umidade vai em pé). As regras de papel estão em bancada.css
@@ -32,7 +33,8 @@ import {
 } from '@/components/ui/dialog';
 
 import { useBancada } from '../../data/store';
-import { planilhasDoGrupo } from '../../data/planilhasSetor';
+import { faixaDoPadrao, padraoDoGrupo } from '../../data/catalogo';
+import { planilhasDoGrupo, textoDaFaixa } from '../../data/planilhasSetor';
 import { formulaDeLeitura } from '../../lib/formula';
 import { data as fData, dataHora, dataISOLocal, hora, numero } from '../../lib/format';
 import { NOME_SISTEMA } from '../../marca';
@@ -115,9 +117,11 @@ function Conteudo({
 
   /* O setor com formulário próprio imprime os formulários; o que não
      tem, uma folha em branco por pacote ativo da análise. Formulário
-     de uma etapa só (a matéria seca do foliar) sai junto das folhas. */
+     de uma etapa só sai junto das folhas dos pacotes, a não ser que o
+     setor tenha também o formulário das análises (o foliar: matéria
+     seca e macro e micro). */
   const formularios = useMemo(() => planilhasDoGrupo(grupoId), [grupoId]);
-  const soFormularios = formularios.length > 0 && formularios.every((f) => !f.complementar);
+  const soFormularios = formularios.some((f) => !f.complementar);
   const pacotes = useMemo(
     () => (soFormularios ? [] : estado.tiposAnalise.filter((t) => t.ativo && t.grupoId === grupoId)),
     [soFormularios, estado.tiposAnalise, grupoId],
@@ -390,6 +394,9 @@ function Folhas({
               const e = ensaioDe(a.id, id);
               return e !== undefined && e.leitura === undefined && e.valor !== undefined;
             }));
+            // O padrão da corrida abre a folha quando ela tem algum elemento dele.
+            const padraoGrupo = padraoDoGrupo(bloco.amostras[0]?.grupoId);
+            const padrao = padraoGrupo && bloco.colunas.some((p) => faixaDoPadrao(padraoGrupo, p.codigo)) ? padraoGrupo : undefined;
             return (
               <section key={bloco.chave} className="pagina-planilha">
                 <header className="flex items-start justify-between gap-6 border-b border-neutral-300 pb-3">
@@ -459,6 +466,33 @@ function Folhas({
                     </tr>
                   </thead>
                   <tbody>
+                    {padrao && (
+                      <>
+                        <tr className="linha-faixa bg-neutral-50 text-[10px]">
+                          <td colSpan={3} className="border border-neutral-400 px-1.5 py-1 font-semibold">
+                            Faixa do padrão {padrao.nome}
+                          </td>
+                          {bloco.colunas.map((p) => {
+                            const faixa = faixaDoPadrao(padrao, p.codigo);
+                            return (
+                              <td key={p.id} className="num border border-neutral-400 px-0.5 py-1 text-center font-semibold leading-tight">
+                                {faixa ? textoDaFaixa(faixa) : ''}
+                              </td>
+                            );
+                          })}
+                          {comObs && <td className="border border-neutral-400" />}
+                        </tr>
+                        <tr className="linha-padrao h-8">
+                          <td className="border border-neutral-400" />
+                          <td className="border border-neutral-400 px-1.5 font-semibold">{padrao.nome}</td>
+                          <td className="border border-neutral-400 px-1.5 text-neutral-600">padrão da corrida</td>
+                          {bloco.colunas.map((p) => (
+                            <td key={p.id} className={cn('border border-neutral-400', calculados.has(p.id) && 'celula-calculada')} />
+                          ))}
+                          {comObs && <td className="border border-neutral-400" />}
+                        </tr>
+                      </>
+                    )}
                     {bloco.amostras.map((a, linha) => (
                       <tr key={a.id} className="h-8">
                         <td className="num border border-neutral-400 px-1.5 text-neutral-600">
@@ -528,6 +562,7 @@ function Folhas({
                     </span>
                   )}
                   {semLeitura && <span className="italic">em itálico: resultado lançado sem a leitura</span>}
+                  {padrao && <span>Confira o {padrao.nome} com a faixa antes de passar às amostras</span>}
                   <span>Lance os valores em Resultados pelo número da amostra · Emitida pelo {NOME_SISTEMA}</span>
                 </p>
               </section>
