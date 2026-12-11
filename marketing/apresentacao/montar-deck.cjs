@@ -15,6 +15,9 @@
      NODE_PATH=<pasta com pptxgenjs e sharp>/node_modules \
        node marketing/apresentacao/montar-deck.cjs
 
+   A data da reunião vai na capa só quando informada:
+     DATA_REUNIAO='18 de dezembro de 2026' NODE_PATH=… node …
+
    Saída em marketing/apresentacao/saida/ (fora do repositório).
    ============================================================ */
 
@@ -39,7 +42,7 @@ const MARCA = path.join(RAIZ, 'marketing', 'motion', 'assets', 'marca');
 const ARQUIVO = path.join(SAIDA, 'Safra-LIMS-apresentacao.pptx');
 
 const LINK_DEMO = 'safra-lims.vercel.app';
-const DATA_REUNIAO = '11 de dezembro de 2026';
+const DATA_REUNIAO = (process.env.DATA_REUNIAO || '').trim();
 
 /* ---------------- Tema ---------------- */
 
@@ -344,13 +347,14 @@ async function montar() {
   const RECORTE_CONTEUDO = { left: 560, top: 170, width: 1980, height: 1320 };
   const img = {
     painel: await moldura('painel', 'painel.png', TELA),
-    recepcao: await moldura('recepcao', 'recepcao.png', TELA),
+    // A recepção com a lupa do cliente aberta: busca e cadastro rápido.
+    recepcao: await moldura('recepcao', 'recepcao-busca.png', TELA),
     protocolo: await moldura('protocolo', 'protocolo.png', { largura: 1200, raio: 8 }),
     etiquetas: await moldura('etiquetas', 'etiquetas.png', TELA),
-    planilha: await moldura('planilha', 'planilha.png', { largura: 2104, raio: 8 }),
-    bancada: await moldura('bancada', 'bancada.png', TELA),
+    // A folha do setor de fertilizantes (NPK), inteira, com os quadros de equipamentos no rodapé.
+    planilhaSetor: await moldura('planilha-setor', 'planilha-npk.png', { largura: 2000, raio: 8 }),
     resultados: await moldura('resultados', 'resultados.png', TELA),
-    revisao: await moldura('revisao', 'revisao.png', TELA),
+    liberar: await moldura('liberar', 'liberar.png', TELA),
     laudo: await moldura('laudo', 'laudo.png', { largura: 1400, raio: 8, recorte: { left: 0, top: 0, width: 1588, height: 1700 }, desbotar: 260 }),
     arquivo: await moldura('arquivo', 'arquivo.png', TELA),
     qualidade: await moldura('qualidade', 'qualidade.png', TELA),
@@ -393,10 +397,9 @@ async function montar() {
   {
     const s = novo('CAPA', 'Abertura');
     s.addText('Gestão do laboratório, do balcão ao laudo', { placeholder: 'title' });
-    s.addText([
-      { text: 'Apresentação do Safra LIMS', options: { breakLine: true } },
-      { text: DATA_REUNIAO },
-    ], { placeholder: 'body' });
+    s.addText(DATA_REUNIAO
+      ? [{ text: 'Apresentação do Safra LIMS', options: { breakLine: true } }, { text: DATA_REUNIAO }]
+      : 'Apresentação do Safra LIMS', { placeholder: 'body' });
     imagem(s, img.painel, DIREITA - 6.15, 1.72, 6.15, 'Painel do Safra LIMS');
     s.addNotes([
       'Bom dia a todos e obrigado pelo tempo de vocês. [Apresente-se e apresente a DSM em uma frase.]',
@@ -528,7 +531,7 @@ async function montar() {
     decisao(1, 0, 'CONFERÊNCIA', ['Amostra', 'conforme?']);
     await no(2, 0, { n: 1, papel: 'RECEPÇÃO', tit: 'Protocolo do pedido', sub: 'numera pedido e amostras' });
     await no(3, 0, { n: 2, papel: 'RECEPÇÃO', tit: 'Etiquetas', sub: 'código de barras' });
-    await no(4, 0, { n: 3, papel: 'ANALISTA', tit: 'Planilha de trabalho', sub: 'uma folha por pacote' });
+    await no(4, 0, { n: 3, papel: 'ANALISTA', tit: 'Planilha do setor', sub: 'a folha da bancada' });
     seta(sx(0) + NW, cy(0), G, 0, { nome: 'Balcão para conferência' });
     seta(sx(1) + NW, cy(0), G, 0, { nome: 'Conforme para protocolo' });
     rotuloSeta('Sim', sx(1) + NW, cy(0) - 0.3, G);
@@ -550,8 +553,8 @@ async function montar() {
     seta(cx(4), LINHA[0] + NH, 0, LINHA[1] - LINHA[0] - NH, { nome: 'Planilha para bancada' });
 
     // Linha 2, da direita para a esquerda: bancada → resultados → revisão → laudo → cliente.
-    await no(4, 1, { n: 4, papel: 'ANALISTA', tit: 'Análise na bancada', sub: 'leitura do equipamento' });
-    await no(3, 1, { n: 5, papel: 'ANALISTA', tit: 'Resultados', sub: 'cálculos automáticos' });
+    await no(4, 1, { n: 4, papel: 'ANALISTA', tit: 'Análise na bancada', sub: 'anota a leitura' });
+    await no(3, 1, { n: 5, papel: 'ANALISTA', tit: 'Resultados', sub: 'leitura vira resultado' });
     decisao(2, 1, 'REVISÃO (RT)', ['Resultado', 'aprovado?']);
     s.addShape(F.ellipse, { x: sx(2) + 0.1, y: LINHA[1] - 0.04, w: 0.34, h: 0.34, fill: { color: C.accent1 }, line: { type: 'none' }, objectName: 'Número 6' });
     texto(s, '6', { x: sx(2) + 0.1, y: LINHA[1] - 0.04, w: 0.34, h: 0.34, fontSize: 12, bold: true, color: C.background1, align: 'center', valign: 'middle' });
@@ -605,9 +608,9 @@ async function montar() {
       '',
       'O cliente entrega as amostras no balcão. A recepção confere: se alguma amostra chegou fora do padrão — pouca massa, embalagem danificada —, registra a não conformidade e avisa o cliente; a amostra segue com isso anotado no protocolo.',
       '',
-      'Em seguida vem o protocolo do pedido: o sistema gera o número sequencial do pedido e o número sequencial de cada amostra. Daí saem as etiquetas com código de barras e, para a bancada, a planilha de trabalho.',
+      'Em seguida vem o protocolo do pedido: o sistema gera o número sequencial do pedido e o número sequencial de cada amostra. Daí saem as etiquetas com código de barras e, para a bancada, a planilha do setor.',
       '',
-      'Na segunda linha, o analista faz a análise — a leitura pode vir direto do equipamento —, lança os resultados e o sistema calcula o resto. O responsável técnico revisa: aprovado, segue para o laudo; reprovado, volta para a bancada para repetir.',
+      'Na segunda linha, o analista faz a análise e anota na planilha a leitura de cada equipamento. Em Resultados, digita essa leitura: a fórmula do laboratório transforma a leitura em resultado, o sistema calcula o resto e confere na hora se os números fazem sentido. O responsável técnico revisa: aprovado, segue para o laudo; reprovado, volta para a bancada para repetir.',
       '',
       'O laudo é assinado e vai para o cliente em PDF. A amostra vai para o arquivo, numa caixa por dia, em ordem cronológica; quando o prazo de guarda vence, o descarte é registrado.',
       '',
@@ -625,10 +628,10 @@ async function montar() {
     alt: 'Tela de recepção de amostras',
     lado: 'direita',
     lista: [
-      { icone: 'ClipboardList', titulo: 'Protocolo do pedido', texto: 'Cliente, grupo de análise e quantidade: o sistema gera o nº do pedido e o nº de cada amostra.' },
-      { icone: 'ClipboardCheck', titulo: 'Conferência na entrada', texto: 'O roteiro de conferência está na tela; o que vier fora do padrão vira não conformidade registrada.' },
-      { icone: 'Printer', titulo: 'Comprovante para o cliente', texto: 'Amostras numeradas, análises, prazo e valor do pedido, impressos na hora.' },
-      { icone: 'FlaskConical', titulo: 'Direto para a bancada', texto: 'Os ensaios já entram na fila do laboratório, sem redigitar nada.' },
+      { icone: 'Search', titulo: 'Cliente pela lupa', texto: 'Busca por nome, código, CNPJ ou cidade; cliente novo se cadastra ali mesmo.' },
+      { icone: 'ClipboardList', titulo: 'Protocolo do pedido', texto: 'Nº do pedido e de cada amostra, com data e hora; os ensaios já entram na fila.' },
+      { icone: 'ClipboardCheck', titulo: 'Conferência na entrada', texto: 'O roteiro está na tela; o que vier fora do padrão vira não conformidade registrada.' },
+      { icone: 'Printer', titulo: 'Comprovante na hora', texto: 'Amostras numeradas, análises, prazo e valor do pedido, impressos para o cliente.' },
     ],
     extra: async (s) => {
       // O protocolo impresso, por cima da tela.
@@ -637,9 +640,9 @@ async function montar() {
       imagemPorAltura(s, img.protocolo, DIREITA - w - 0.25, BASE - h - 0.12, h, 'Protocolo do pedido impresso');
     },
     notas: [
-      'Tudo começa no balcão. A recepção escolhe o cliente, o grupo de análise — solo, foliar, fertilizante — e a quantidade de amostras, e marca as análises pedidas.',
+      'Tudo começa no balcão. A recepção acha o cliente pela lupa — por nome, código, CNPJ ou cidade — e, se for cliente novo, cadastra ali mesmo, sem sair da tela [é a lista aberta na tela]. Depois escolhe o grupo de análise — solo, foliar, fertilizante —, a quantidade de amostras e as análises pedidas.',
       '',
-      'Ao protocolar, o sistema gera o número do pedido e numera cada amostra em sequência. Os ensaios já entram na fila da bancada: ninguém redigita nada.',
+      'Ao protocolar, o sistema gera o número do pedido, numera cada amostra em sequência e grava a data e a hora do recebimento. Os ensaios já entram na fila da bancada: ninguém redigita nada.',
       '',
       'A conferência de entrada está na própria tela, com o procedimento. Se a amostra chegou fora do padrão, a não conformidade é registrada ali mesmo.',
       '',
@@ -657,120 +660,178 @@ async function montar() {
     alt: 'Tela de etiquetas com código de barras',
     lado: 'esquerda',
     lista: [
-      { icone: 'Tags', titulo: 'Uma etiqueta por destino', texto: 'De 1 a 4 por amostra: no saco, no copo da bancada e na caixa do arquivo.' },
-      { icone: 'ScanBarcode', titulo: 'É só bipar', texto: 'O leitor bipa a etiqueta em Resultados e no Arquivo e acha a amostra na hora.' },
-      { icone: 'Printer', titulo: 'A4 ou impressora térmica', texto: 'Folhas A4 de 3×8 e 2×7 ou etiqueta térmica de 50×25 mm.' },
-      { icone: 'RotateCcw', titulo: 'Reimpressão', texto: 'Estragou uma etiqueta? Reimprime só aquela, pela ficha da amostra.' },
+      { icone: 'CalendarDays', titulo: 'Separadas por dia', texto: 'As amostras aparecem pelo dia de entrada, na ordem em que chegaram.' },
+      { icone: 'CheckCheck', titulo: 'Escolhe o que imprimir', texto: 'Marca as amostras e imprime de 1 a 4 etiquetas para cada uma.' },
+      { icone: 'CircleCheck', titulo: 'Impressa fica verde', texto: 'Com a data e a hora: dá para ver o que já saiu e o que falta.' },
+      { icone: 'ScanBarcode', titulo: 'É só bipar', texto: 'O leitor bipa a etiqueta em Resultados e no Arquivo e acha a amostra.' },
     ],
     notas: [
       'Cada amostra recebe a sua etiqueta, com o número em código de barras.',
       '',
-      'Dá para imprimir de uma a quatro etiquetas por amostra: uma vai no saco, outra no copo da bancada e outra na caixa do arquivo. Funciona em folha A4 ou em impressora térmica.',
+      'A tela separa as amostras por dia de entrada, na ordem em que chegaram. A pessoa marca as que quer e imprime de uma a quatro etiquetas por amostra: uma vai no saco, outra no copo da bancada e outra na caixa do arquivo.',
       '',
-      'A partir daí ninguém precisa digitar número de amostra: o leitor de código de barras bipa a etiqueta em Resultados e no Arquivo e o sistema acha a amostra na hora. Se uma etiqueta estragar, reimprime só aquela, direto da ficha da amostra.',
+      'A etiqueta impressa fica verde, com a data e a hora da impressão [mostre as verdes na tela], e um clique seleciona só as que faltam. Assim ninguém imprime em dobro nem esquece amostra. Funciona em folha A4, de 3×8 ou 2×7, ou em impressora térmica de 50×25 mm.',
+      '',
+      'A partir daí ninguém precisa digitar número de amostra: o leitor de código de barras bipa a etiqueta em Resultados e no Arquivo e o sistema acha a amostra na hora.',
     ].join('\n'),
   });
 
-  /* ---- Etapa 3: planilha de trabalho ---- */
+  /* ---- Etapa 3: planilhas do setor ---- */
   {
     const s = novo('CONTEUDO', 'O fluxo da amostra');
-    cabecalho(s, 'ETAPA 3 · PLANILHA DE TRABALHO', 'A corrida impressa para a bancada',
-      'O analista leva para a bancada uma folha por pacote de análise, com uma casa para cada leitura.');
+    cabecalho(s, 'ETAPA 3 · PLANILHAS DO SETOR', 'As planilhas que a bancada já usa',
+      'O sistema imprime o formulário de cada setor, em branco, ou a folha da corrida com as amostras.');
     trilha(s, 3);
-    const larguraTexto = 3.55;
-    const wImg = 12.133 - larguraTexto - 0.45;
-    const hImg = wImg / img.planilha.proporcao;
-    imagem(s, img.planilha, MX, TOPO + (ALTURA - hImg) / 2, wImg, 'Planilha de trabalho impressa');
+    const hImg = ALTURA;
+    const wImg = hImg * img.planilhaSetor.proporcao;
+    imagemPorAltura(s, img.planilhaSetor, MX, TOPO, hImg, 'Planilha do setor de fertilizantes (NPK) impressa');
+    const x = MX + wImg + 0.45;
     await pontos(s, [
-      { icone: 'Sheet', titulo: 'Uma folha por pacote', texto: 'Em paisagem, com uma casa em branco para cada leitura.' },
-      { icone: 'Calculator', titulo: 'Calculados hachurados', texto: 'SB, CTC e V% o sistema calcula; ninguém preenche à mão.' },
-      { icone: 'Ban', titulo: 'Não pedida em cinza', texto: 'A análise que a amostra não pediu já vem marcada.' },
-      { icone: 'ListChecks', titulo: 'Para conferir', texto: 'A versão com os resultados lançados confere a digitação.' },
-    ], DIREITA - larguraTexto, TOPO, larguraTexto, ALTURA);
+      { icone: 'Sheet', titulo: 'O formulário de cada setor', texto: 'Fertilizantes (10 folhas) e foliar (2), no formato que a bancada já preenche.' },
+      { icone: 'Scale', titulo: 'Equipamentos no rodapé', texto: 'Balança, bureta, padrões e soluções, com TAG, calibração e validade.' },
+      { icone: 'FlaskConical', titulo: 'Faixa do padrão impressa', texto: 'No foliar, a faixa aceita do material de referência já vem na folha.' },
+      { icone: 'ListOrdered', titulo: 'Ou a folha da corrida', texto: 'As amostras já listadas; o que o sistema calcula vem hachurado.' },
+    ], x, TOPO, DIREITA - x, ALTURA);
     s.addNotes([
-      'Para a bancada, o analista imprime a planilha de trabalho da corrida: uma folha por pacote de análise, em paisagem, com uma casa em branco para cada leitura.',
+      'Para a bancada, o sistema imprime as planilhas de cada setor: os mesmos formulários que a equipe já preenche no dia a dia, agora saindo do sistema. Esta é a de NPK, de fertilizantes; ao todo são dez folhas de fertilizantes e duas de foliar.',
       '',
-      'Repare em dois detalhes: as colunas calculadas — H+Al, SB, CTC, saturação por bases — vêm hachuradas, porque quem calcula é o sistema; e a análise que a amostra não pediu vem em cinza. Assim ninguém preenche o que não deve.',
+      'No rodapé vêm os quadros de controle: balança, bureta, espectrofotômetro, padrões e soluções, com TAG, calibração e validade. É o registro de equipamentos que a ISO/IEC 17025 pede em cada análise.',
       '',
-      'Depois de lançar, dá para imprimir a mesma planilha com os resultados preenchidos, para conferir o que foi digitado.',
+      'No foliar, a folha de macro e micro já traz a faixa aceita do material de referência, para o analista conferir o padrão ali mesmo.',
       '',
-      'No cabeçalho ficam o número da planilha, quem emitiu, a data da análise, o equipamento e o lote do reagente.',
+      'E tem a outra opção: a folha da corrida, com as amostras já listadas e uma casa para cada leitura. O que o sistema calcula (H+Al, SB, CTC, V%) vem hachurado, e a análise que a amostra não pediu vem em cinza.',
+      '',
+      '[Na implantação, as planilhas de cada setor do laboratório de vocês entram do mesmo jeito.]',
     ].join('\n'));
   }
 
-  /* ---- Etapa 4: bancada ---- */
-  await etapa({
-    n: 4,
-    sobre: 'ETAPA 4 · BANCADA',
-    tit: 'A leitura vem direto do equipamento',
-    cham: 'No pHmetro, o sistema acompanha a estabilização e grava a leitura sozinho.',
-    tela: img.bancada,
-    alt: 'Estação de leitura do pHmetro',
-    lado: 'direita',
-    lista: [
-      { icone: 'Activity', titulo: 'Captura automática', texto: 'Grava quando a leitura estabiliza, com potencial, temperatura e deriva.' },
-      { icone: 'Gauge', titulo: 'Calibração conferida', texto: 'Calibração multiponto com tampões, com slope e offset avaliados.' },
-      { icone: 'Lock', titulo: 'Vencido não lê', texto: 'Calibração ou verificação vencida bloqueia o aparelho até recalibrar.' },
-      { icone: 'Laptop', titulo: 'Conexão serial ou USB', texto: 'Leitura direta no Chrome ou no Edge, e bancada virtual para treino.' },
-    ],
-    notas: [
-      'Aqui é a bancada, com o pHmetro como exemplo. O analista escolhe a amostra na fila e inicia a leitura.',
+  /* ---- Etapa 4: análise na bancada ---- */
+  {
+    const s = novo('CONTEUDO', 'O fluxo da amostra');
+    cabecalho(s, 'ETAPA 4 · ANÁLISE NA BANCADA', 'Cada equipamento dá uma leitura',
+      'O analista anota na planilha o que o equipamento mostra; a fórmula do laboratório faz a conta.');
+    trilha(s, 4);
+    const linhas = [
+      { icone: 'Activity', eq: 'Espectrofotômetro', sub: 'MO, fósforo e enxofre', leitura: 'T = 76 %', formula: '(2 − log T) ÷ 0,0048', obs: 'o 0,0048 vem do padrão de MO',
+        res: [['MO ', false], ['24,8', true], [' g/dm³', false]] },
+      { icone: 'Scale', eq: 'Balança', sub: 'areia na latinha', leitura: '14,41 g', formula: '(P − 8,41) × 50', obs: '8,41 g é a tara da latinha',
+        res: [['Areia ', false], ['300', true], [' g/kg', false]] },
+      { icone: 'TestTube', eq: 'Densímetro', sub: 'argila', leitura: '12 g/L', formula: '(L + (25 − 20) × 0,2) × 25', obs: 'corrige a temperatura da suspensão',
+        res: [['Argila ', false], ['325', true], [' g/kg', false]] },
+      { icone: 'Gauge', eq: 'pHmetro', sub: 'índice SMP', leitura: 'SMP 6,3', formula: 'Tabela SMP → H+Al', obs: 'a tabela do laboratório',
+        res: [['H+Al ', false], ['0,90', true], [' cmolc/dm³', false]] },
+    ];
+    // Colunas: equipamento → leitura → fórmula → resultado, com uma seta entre elas.
+    const pad = 0.22;
+    const vaoSeta = 0.42;
+    const larguras = [3.18, 1.7, 3.25, 2.32];
+    const xs = [];
+    {
+      let xc = MX + pad;
+      for (const w of larguras) { xs.push(xc); xc += w + vaoSeta; }
+    }
+    const rotulos = ['NA BANCADA', 'A LEITURA', 'A FÓRMULA DO LABORATÓRIO', 'O RESULTADO'];
+    for (const [i, r] of rotulos.entries()) {
+      texto(s, r, { x: xs[i], y: TOPO, w: larguras[i], h: 0.26, fontSize: 11, bold: true, color: C.accent1, charSpacing: 1.5, valign: 'middle' });
+    }
+    const hL = 0.76;
+    const gL = 0.12;
+    const y0 = TOPO + 0.38;
+    for (const [k, l] of linhas.entries()) {
+      const y = y0 + k * (hL + gL);
+      cartao(s, MX, y, DIREITA - MX, hL, `Leitura ${l.eq}`, { raio: 0.1 });
+      await iconeEmCirculo(s, l.icone, xs[0], y + (hL - 0.48) / 2, 0.48);
+      texto(s, l.eq, { x: xs[0] + 0.66, y: y + 0.12, w: larguras[0] - 0.66, h: 0.3, fontSize: 15, bold: true, color: C.text1, valign: 'middle' });
+      texto(s, l.sub, { x: xs[0] + 0.66, y: y + 0.42, w: larguras[0] - 0.66, h: 0.24, fontSize: 12, color: C.text2, valign: 'middle' });
+      texto(s, l.leitura, { x: xs[1], y, w: larguras[1], h: hL, fontSize: 20, bold: true, color: C.text1, valign: 'middle' });
+      texto(s, l.formula, { x: xs[2], y: y + 0.12, w: larguras[2], h: 0.3, fontSize: 15, bold: true, color: C.accent3, valign: 'middle' });
+      texto(s, l.obs, { x: xs[2], y: y + 0.42, w: larguras[2], h: 0.24, fontSize: 12, color: C.text2, valign: 'middle' });
+      s.addShape(F.roundRect, {
+        x: xs[3], y: y + 0.13, w: larguras[3], h: hL - 0.26, rectRadius: 0.1,
+        fill: { color: C.accent1 }, line: { type: 'none' }, objectName: `Resultado ${l.eq}`,
+      });
+      texto(s, l.res.map(([t, forte]) => ({ text: t, options: forte ? { bold: true, fontSize: 18 } : { fontSize: 13 } })),
+        { x: xs[3] + 0.14, y: y + 0.13, w: larguras[3] - 0.2, h: hL - 0.26, color: C.background1, valign: 'middle' });
+      for (let c = 0; c < 3; c++) {
+        const xa = xs[c] + larguras[c] + (vaoSeta - 0.26) / 2;
+        s.addImage({ data: await icone('ArrowRight', COR.dk2, 2.25), x: xa, y: y + (hL - 0.26) / 2, w: 0.26, h: 0.26, altText: '' });
+      }
+    }
+    {
+      const y = y0 + linhas.length * (hL + gL) + 0.06;
+      const h = BASE - y;
+      cartao(s, MX, y, DIREITA - MX, h, 'Fórmulas do laboratório', { cor: C.accent1, transparencia: 90, borda: null, comSombra: false });
+      await iconeEmCirculo(s, 'SlidersHorizontal', MX + 0.22, y + (h - 0.48) / 2, 0.48, { fundo: C.background1, transparencia: 0 });
+      texto(s, [
+        { text: 'As fórmulas são do laboratório e ficam em Cadastros › Fórmulas. ', options: { bold: true, color: C.text1 } },
+        { text: 'Refez a curva ou trocou a latinha? Muda o número ali, sem programação. A leitura fica gravada junto com o resultado.', options: { color: C.text2 } },
+      ], { x: MX + 0.9, y, w: DIREITA - MX - 1.1, h, fontSize: 14, valign: 'middle' });
+    }
+    s.addNotes([
+      'Na bancada, cada equipamento dá uma leitura, e o resultado é uma conta em cima dela. O analista anota a leitura na planilha, como já faz hoje; no sistema, digita essa leitura, e a conta quem faz é a fórmula do laboratório.',
       '',
-      'O sistema acompanha a curva de estabilização e grava sozinho quando a leitura estabiliza, junto com o potencial, a temperatura e a deriva. Nada de anotar no papel e digitar depois. E nas réplicas, se a variação passar do limite do método, o sistema pede para repetir a determinação.',
+      'Alguns exemplos da rotina de solo:',
+      '• No espectrofotômetro, a matéria orgânica, o fósforo e o enxofre saem da transmitância: T de 76 % dá 24,8 g/dm³ de matéria orgânica.',
+      '• Na balança, a areia é pesada na latinha: tira a tara de 8,41 g e multiplica por 50 para chegar a g/kg.',
+      '• No densímetro, a leitura da argila é corrigida pela temperatura da suspensão; o silte sai por diferença.',
+      '• No pHmetro, o índice SMP vira H+Al pela tabela do laboratório.',
+      '• E na titulação do alumínio, o volume gasto na bureta, menos o branco de 0,05 mL, dá o Al em cmolc/dm³.',
       '',
-      'O equipamento precisa estar calibrado: a calibração é multiponto, com os tampões, e o sistema confere slope e offset. Se a calibração ou a verificação vencer, o aparelho fica bloqueado para leitura até ser recalibrado.',
+      'As fórmulas ficam em Cadastros › Fórmulas. Se o laboratório refizer a curva ou trocar a latinha, muda o coeficiente ali, sem programação. E a leitura fica gravada junto com o resultado, então a conta pode ser refeita e conferida a qualquer momento.',
       '',
-      'A conexão é pela porta serial ou USB, no Chrome ou no Edge. E existe uma bancada virtual para treinar a equipe sem o aparelho.',
-    ].join('\n'),
-  });
+      '[Se perguntarem sobre ler direto do equipamento: o sistema tem esse módulo guardado para uma fase seguinte; hoje a leitura é digitada.]',
+    ].join('\n'));
+  }
 
   /* ---- Etapa 5: resultados ---- */
   await etapa({
     n: 5,
     sobre: 'ETAPA 5 · RESULTADOS',
-    tit: 'Resultados lançados em grade',
-    cham: 'O analista bipa o copo ou filtra a corrida e digita na grade, na ordem em que a bancada lê.',
+    tit: 'A conta e a conferência na hora',
+    cham: 'O analista digita a leitura; o sistema faz a conta e confere se os números fazem sentido.',
     tela: img.resultados,
-    alt: 'Grade de lançamento de resultados',
+    alt: 'Grade de lançamento de resultados com a conferência dos dados',
     lado: 'esquerda',
     lista: [
       { icone: 'ScanBarcode', titulo: 'Corrida pelo código de barras', texto: 'Bipa o copo ou filtra por faixa de amostras, análise e data de entrada.' },
-      { icone: 'Table', titulo: 'Grade como a bancada lê', texto: 'Enter e setas andam pela coluna, na ordem das leituras.' },
-      { icone: 'Calculator', titulo: 'Calculados na hora', texto: 'SB, CTC, V%, m% e H+Al pelo SMP saem das fórmulas cadastradas.' },
-      { icone: 'FileSpreadsheet', titulo: 'Importação', texto: 'Resultados do Excel ou do arquivo do equipamento, sem redigitar.' },
+      { icone: 'Calculator', titulo: 'Leitura ou resultado', texto: 'Digita a leitura e o resultado aparece embaixo; ou digita o resultado pronto.' },
+      { icone: 'TriangleAlert', titulo: 'Conferência na digitação', texto: 'Ca ou Mg alto pede repetir; pH, CTC, V% ou Al incoerente pede conferir.' },
+      { icone: 'Send', titulo: 'Gravar e enviar para revisão', texto: 'SB, CTC, V% e H+Al saem das fórmulas cadastradas.' },
     ],
     notas: [
-      'Para lançar os resultados, o analista define a corrida: bipa o copo ou filtra pela faixa de amostras, pela análise e pela data de entrada.',
+      'Em Resultados, o analista define a corrida: bipa o copo ou filtra pela faixa de amostras, pela análise e pela data de entrada.',
       '',
-      'A grade funciona do jeito que a bancada lê: o Enter e as setas andam pela coluna. Os valores calculados — soma de bases, CTC, V%, m% e o H+Al pelo índice SMP — saem sozinhos, pelas fórmulas cadastradas.',
+      'Na grade, ele digita a leitura que anotou (a transmitância, o volume gasto, o peso) e o resultado já aparece embaixo de cada casa, pela fórmula do laboratório [aponte o "= 24,8 g/dm³" embaixo do 76]. Se preferir, troca para digitar o resultado pronto.',
       '',
-      'E se o equipamento exporta planilha ou arquivo, a Importação traz os resultados direto, sem redigitar: o sistema entende o relatório do aparelho e converte a leitura bruta pela curva de calibração.',
+      'Enquanto ele digita, o sistema confere a coerência dos dados brutos, como a conferência que o laboratório faz no papel. Cálcio ou magnésio alto demais pede repetir, em vermelho. Diferença fora do normal entre o pH em água e em CaCl₂, CTC incoerente com a matéria orgânica, V% baixo para o pH ou alumínio com pH alto pedem conferir, em âmbar.',
+      '',
+      'No fim, Gravar e enviar para revisão. Os calculados (SB, CTC, V%, H+Al pelo SMP) saem sozinhos. E se o equipamento exporta planilha, a Importação traz os resultados sem redigitar.',
     ].join('\n'),
   });
 
-  /* ---- Etapa 6: revisão ---- */
+  /* ---- Etapa 6: revisão e liberação ---- */
   await etapa({
     n: 6,
-    sobre: 'ETAPA 6 · REVISÃO TÉCNICA',
-    tit: 'Quem lança não aprova',
-    cham: 'O responsável técnico revisa os resultados antes de qualquer laudo sair.',
-    tela: img.revisao,
-    alt: 'Tela de revisão técnica dos ensaios',
+    sobre: 'ETAPA 6 · REVISÃO E LIBERAÇÃO',
+    tit: 'Quem lança não libera',
+    cham: 'O responsável técnico confere os alertas e libera os resultados; só então o laudo pode sair.',
+    tela: img.liberar,
+    alt: 'Liberação dos resultados pelo responsável técnico',
     lado: 'direita',
     lista: [
-      { icone: 'ShieldCheck', titulo: 'Segregação de funções', texto: 'Ninguém aprova o próprio resultado, e essa regra não se desliga.' },
-      { icone: 'CircleCheck', titulo: 'Aprovação em lote', texto: 'O responsável técnico seleciona e aprova vários ensaios de uma vez.' },
+      { icone: 'ShieldCheck', titulo: 'Segregação de funções', texto: 'Quem lançou não libera o próprio resultado, e essa regra não se desliga.' },
+      { icone: 'ListChecks', titulo: 'Liberar em lote', texto: 'Marca as amostras prontas e libera todos os resultados de uma vez.' },
+      { icone: 'TriangleAlert', titulo: 'Alertas à vista', texto: 'Na Revisão, a coluna da conferência mostra o que pede atenção.' },
       { icone: 'RotateCcw', titulo: 'Repetir quando preciso', texto: 'Resultado duvidoso volta para a bancada, marcado como em repetição.' },
-      { icone: 'FileCheck2', titulo: 'Liberação', texto: 'Amostra com todos os ensaios aprovados segue para o laudo.' },
     ],
     notas: [
-      'Antes de qualquer laudo sair, o responsável técnico revisa.',
+      'Antes de qualquer laudo sair, o responsável técnico revisa e libera.',
       '',
-      'A regra mais importante: ninguém aprova o próprio resultado. É a segregação de funções que a ISO/IEC 17025 exige, e o sistema não deixa desligar — ela é conferida na tela e no banco de dados.',
+      'A regra mais importante: quem lançou não libera o próprio resultado. É a segregação de funções que a ISO/IEC 17025 exige, e o sistema não deixa desligar: a amostra que o próprio RT lançou aparece com um cadeado.',
       '',
-      'O RT vê os ensaios por situação, seleciona e aprova vários de uma vez. Se algum resultado parecer estranho, manda repetir: o ensaio volta para a bancada, marcado como em repetição.',
+      'Em Resultados, na aba Lista, o RT pesquisa a corrida, clica em Marcar todas as prontas e em Liberar resultados: tudo de uma vez [é a barra embaixo da tela]. Só fica pronta a amostra com todas as leituras lançadas.',
       '',
-      'Quando todos os ensaios de uma amostra estão aprovados, ela é liberada para o laudo.',
+      'Na tela de Revisão, a coluna e o filtro da conferência mostram os alertas que apareceram na digitação. Se algum resultado parecer estranho, o RT devolve para repetir: o ensaio volta para a bancada, marcado como em repetição. Liberado, segue para o laudo.',
     ].join('\n'),
   });
 
@@ -819,7 +880,7 @@ async function montar() {
     notas: [
       'Depois do laudo, a amostra não some: ela vai para o arquivo com a etiqueta, como contraprova.',
       '',
-      'O arquivo é organizado em caixas por matriz e por dia de entrada — SOL-20261210, por exemplo, é a caixa de solo do dia 10 de dezembro — e o sistema mostra as caixas em ordem cronológica, da mais antiga para a mais nova.',
+      'O arquivo é organizado em caixas por matriz e por dia de entrada — SOL-20261211, por exemplo, é a caixa de solo do dia 11 de dezembro — e o sistema mostra as caixas em ordem cronológica, da mais antiga para a mais nova.',
       '',
       'Cada caixa tem prazo de guarda. O padrão é 90 dias para solo, 30 para foliar e perecíveis e 180 para fertilizantes e corretivos — e a gente ajusta para a rotina de vocês na implantação. Na última semana a caixa avisa que vai vencer; vencida, registra-se o descarte com a data, e o histórico continua.',
       '',
@@ -873,7 +934,7 @@ async function montar() {
     cabecalho(s, 'GESTÃO', 'Gestão do dia a dia',
       'Prazos, clientes, equipamentos e reagentes acompanhados junto com as amostras.');
     const colunas = [
-      { img: img.miniPainel, titulo: 'Painel', texto: 'Amostras em análise, fila da bancada e alerta de prazo estourado.' },
+      { img: img.miniPainel, titulo: 'Painel', texto: 'Amostras em análise, resultados aguardando revisão e alerta de prazo estourado.' },
       { img: img.miniClientes, titulo: 'Clientes', texto: 'Carteira com o histórico de amostras e laudos de cada cliente.' },
       { img: img.miniEquipamentos, titulo: 'Equipamentos', texto: 'Calibração, manutenção preventiva e vida útil do eletrodo.' },
       { img: img.miniEstoque, titulo: 'Estoque', texto: 'Reagentes por lote e validade, nível mínimo e produtos controlados.' },
@@ -893,7 +954,7 @@ async function montar() {
       texto(s, c.texto, { x: xt, y: y + 0.56, w: wt, h: hImg - 0.7, fontSize: 14, color: C.text2, valign: 'top' });
     }
     s.addNotes([
-      'Para quem gerencia o laboratório: o Painel mostra as amostras em análise, a fila da bancada e avisa quando alguma amostra passou do prazo de entrega combinado.',
+      'Para quem gerencia o laboratório: o Painel mostra as amostras em análise, as determinações do dia, os resultados aguardando revisão e avisa quando alguma amostra passou do prazo de entrega combinado.',
       '',
       'Os clientes ficam numa carteira, com o histórico de amostras e laudos de cada um.',
       '',
@@ -911,7 +972,7 @@ async function montar() {
       { icone: 'Package', titulo: 'Pacotes de análise', texto: 'Elementos, prazo e preço' },
       { icone: 'FlaskConical', titulo: 'Métodos e curvas', texto: 'Metodologia e curva analítica' },
       { icone: 'Sprout', titulo: 'Interpretação', texto: 'Faixas por elemento e cultura' },
-      { icone: 'Calculator', titulo: 'Fórmulas', texto: 'SB, CTC, V% e outros calculados' },
+      { icone: 'Calculator', titulo: 'Fórmulas', texto: 'Da leitura ao resultado e calculados' },
       { icone: 'FileText', titulo: 'Modelos de laudo', texto: 'Analítico, foliar ou genérico' },
       { icone: 'Wheat', titulo: 'Recomendação', texto: 'Tabelas, alvos por cultura e doses' },
     ];
@@ -944,7 +1005,7 @@ async function montar() {
     s.addNotes([
       'Uma pergunta comum é: o sistema se adapta ao nosso laboratório? Sim, e sem programação.',
       '',
-      'O catálogo já vem pronto, e tudo o que muda de um laboratório para outro fica em Cadastros: os pacotes de análise com prazo e preço, os métodos e as curvas analíticas, as faixas de interpretação por cultura, as fórmulas dos calculados, os modelos de laudo e as tabelas de recomendação.',
+      'O catálogo já vem pronto, e tudo o que muda de um laboratório para outro fica em Cadastros: os pacotes de análise com prazo e preço, os métodos e as curvas analíticas, as faixas de interpretação por cultura, as fórmulas (as que transformam a leitura da bancada em resultado e as dos calculados), os modelos de laudo e as tabelas de recomendação.',
       '',
       'Os resultados podem vir do Excel ou do arquivo que o equipamento exporta, com um modelo de importação salvo para cada aparelho.',
       '',
@@ -989,8 +1050,8 @@ async function montar() {
       'Um pedido novo, do balcão ao arquivo, em cerca de dez minutos.');
     const paradas = [
       { icone: 'ClipboardList', titulo: 'Recepção', texto: 'Protocolar um pedido com 4 amostras e imprimir o comprovante.' },
-      { icone: 'Tags', titulo: 'Etiquetas e planilha', texto: 'Duas etiquetas por amostra e a planilha de trabalho.' },
-      { icone: 'Table', titulo: 'Resultados e revisão', texto: 'Lançar como analista e aprovar como responsável técnico.' },
+      { icone: 'Tags', titulo: 'Etiquetas e planilha', texto: 'Imprimir as etiquetas e a planilha do setor.' },
+      { icone: 'Table', titulo: 'Resultados', texto: 'Digitar a leitura como analista e liberar como responsável técnico.' },
       { icone: 'Archive', titulo: 'Laudo e arquivo', texto: 'Assinar o laudo e achar a amostra na caixa do arquivo.' },
     ];
     const w = 2.8;
@@ -1013,19 +1074,22 @@ async function montar() {
     s.addNotes([
       'Agora eu abro o sistema e faço o caminho completo de uma amostra. Os dados são de um laboratório fictício.',
       '',
+      'ANTES DE APRESENTAR: clique no seu nome (canto superior direito) → Recomeçar a demonstração. Apaga os testes e deixa os dados prontos.',
+      '',
       'ROTEIRO (cerca de 10 minutos):',
-      '1. Recepção → Novo protocolo: cliente, grupo Solo, 4 amostras, marque as análises → Protocolar lote → Imprimir protocolo.',
-      '2. Etiquetas → busque o cliente → Por amostra: 2× → Imprimir.',
-      '3. Clique no seu nome (canto superior direito) → Operar como → Ricardo (analista de bancada).',
-      '4. Resultados → informe a amostra inicial e a final do pedido → Pesquisar → Planilha de trabalho (mostre e feche) → aba Lançamento → digite os valores → Gravar. Mostre os calculados aparecendo.',
-      '5. Operar como → Helena (responsável técnica) → Revisão → busque o cliente → selecione → Aprovar selecionados.',
-      '6. Laudos → abra o laudo do cliente → Assinar e emitir → Imprimir / salvar PDF.',
-      '7. Arquivo → Localizar amostra: digite o número de uma das amostras.',
+      '1. Recepção → grupo Solo → Empresa / cliente: busque pela lupa (ou Cadastrar cliente novo) → 4 amostras → Protocolar lote → Imprimir protocolo.',
+      '2. Etiquetas → busque o cliente → Por amostra: 2× → marque as amostras → Imprimir selecionadas. As impressas ficam verdes.',
+      '3. Clique no seu nome → Operar como → Ricardo (Analista de bancada).',
+      '4. Resultados → amostra inicial e final do pedido → Pesquisar → Planilha de trabalho: mostre Do setor (Foliar → Macro e micro) e Da corrida, e feche.',
+      '5. Aba Lançamento → digite as leituras: MO e P em T (%), por exemplo 76 e 80, e os pHs. O resultado aparece embaixo de cada casa → Gravar e enviar para revisão.',
+      '6. Operar como → Helena (Responsável Técnico) → Resultados → mesma faixa → Pesquisar → aba Lista → Marcar todas as prontas → Liberar resultados.',
+      '7. Laudos → abra o laudo do cliente → Assinar e emitir → Imprimir / salvar PDF.',
+      '8. Arquivo → Localizar amostra: digite o número de uma das amostras.',
       '',
       'DICAS:',
-      '• Se tentar aprovar com o mesmo usuário que lançou, o sistema bloqueia: é a segregação de funções. Dá para mostrar isso de propósito.',
-      '• A leitura no pHmetro (menu Bancada) leva cerca de um minuto para estabilizar; se o tempo estiver curto, mostre só no slide.',
-      '• Os dados ficam guardados no navegador. Para começar limpo: Configurações → aba Dados → Recomeçar a demonstração.',
+      '• Para mostrar a conferência: em Resultados, filtre Análise Solo e Tipo Fertilidade completa → aba Lançamento → digite Ca 5,2 numa amostra: aparece "repetir Ca" em vermelho.',
+      '• A amostra que o próprio usuário lançou aparece com cadeado na hora de liberar: é a segregação de funções. Dá para mostrar isso de propósito.',
+      '• Os dados ficam guardados no navegador. Para começar limpo de novo: clique no seu nome → Recomeçar a demonstração.',
     ].join('\n'));
   }
 
@@ -1034,7 +1098,7 @@ async function montar() {
     cabecalho(s, 'PRÓXIMOS PASSOS', 'Como começamos',
       'Uma implantação em quatro etapas, com os dados e o jeito de trabalhar do laboratório de vocês.');
     const passos = [
-      { icone: 'ClipboardList', titulo: 'Levantamento', texto: 'Análises, métodos, modelos de laudo, equipamentos e a rotina de cada setor.' },
+      { icone: 'ClipboardList', titulo: 'Levantamento', texto: 'Análises, métodos, planilhas de cada setor, modelos de laudo e equipamentos.' },
       { icone: 'Settings', titulo: 'Configuração', texto: 'Catálogo, preços, faixas de interpretação, usuários e papéis.' },
       { icone: 'GraduationCap', titulo: 'Treinamento', texto: 'Recepção, bancada e responsável técnico, cada um na sua tela.' },
       { icone: 'Rocket', titulo: 'Início da operação', texto: 'O laboratório rodando no Safra LIMS, com a DSM por perto.' },
@@ -1058,21 +1122,21 @@ async function montar() {
       await iconeEmCirculo(s, 'FolderOpen', MX + 0.28, y + (h - 0.56) / 2, 0.56, { fundo: C.background1, transparencia: 0 });
       texto(s, [
         { text: 'Para o levantamento, ajuda ter em mãos:', options: { bold: true, color: C.text1, breakLine: true } },
-        { text: 'a lista de análises e métodos, um laudo atual de cada matriz e a relação de equipamentos da bancada.', options: { color: C.text2 } },
+        { text: 'a lista de análises e métodos, as planilhas de cada setor, um laudo atual de cada matriz e a relação de equipamentos.', options: { color: C.text2 } },
       ], { x: MX + 1.1, y, w: 12.133 - 1.4, h, fontSize: 15, valign: 'middle' });
     }
     s.addNotes([
       'Para começar, a proposta é uma implantação em quatro etapas.',
       '',
-      'Primeiro um levantamento: as análises que vocês fazem, os métodos, os modelos de laudo, os equipamentos e a rotina de cada setor.',
+      'Primeiro um levantamento: as análises que vocês fazem, os métodos, as planilhas que cada setor usa na bancada, os modelos de laudo e os equipamentos.',
       '',
-      'Depois a configuração do sistema com os dados de vocês: catálogo, preços, faixas de interpretação, usuários e papéis.',
+      'Depois a configuração do sistema com os dados de vocês: catálogo, preços, fórmulas, planilhas do setor, faixas de interpretação, usuários e papéis.',
       '',
       'Em seguida o treinamento da recepção, da bancada e do responsável técnico, cada um na sua tela.',
       '',
       'E aí o laboratório começa a operar no Safra LIMS, com a gente por perto nas primeiras semanas.',
       '',
-      'Para o levantamento andar rápido, peça a lista de análises e métodos, um laudo atual de cada matriz e a relação de equipamentos. [Combine aqui a data da próxima conversa.]',
+      'Para o levantamento andar rápido, peça a lista de análises e métodos, as planilhas de cada setor com as fórmulas, um laudo atual de cada matriz e a relação de equipamentos. [Combine aqui a data da próxima conversa.]',
     ].join('\n'));
   }
 

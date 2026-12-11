@@ -3,10 +3,10 @@
 
    Percorre o fluxo da amostra com um cliente novo, do balcão ao
    arquivo, e fotografa cada etapa para os slides: o protocolo do
-   pedido, as etiquetas, a leitura no pHmetro, a planilha de
-   trabalho, a grade de resultados, a revisão, o laudo e o arquivo.
-   Depois, as telas de gestão (painel, clientes, qualidade, estoque,
-   equipamentos, usuários e auditoria).
+   pedido, as etiquetas, as planilhas do setor, a leitura da bancada
+   virando resultado com a conferência, a liberação pelo responsável
+   técnico, o laudo e o arquivo. Depois, as telas de gestão (painel,
+   clientes, qualidade, estoque, equipamentos, usuários e auditoria).
 
    O navegador roda no fuso de Tóquio para o painel dizer "Bom dia"
    — a apresentação é de manhã. As datas do sistema seguem no fuso
@@ -38,7 +38,11 @@ const contexto = await navegador.newContext({
   timezoneId: 'Asia/Tokyo',
   locale: 'pt-BR',
 });
-await contexto.addInitScript(() => localStorage.setItem('bancada:tema:v2', 'light'));
+await contexto.addInitScript(() => {
+  localStorage.setItem('bancada:tema:v2', 'light');
+  // Sem diálogo de impressão: o sistema marca as etiquetas como impressas e segue.
+  window.print = () => {};
+});
 const p = await contexto.newPage();
 p.on('pageerror', (e) => console.error('erro na página:', e.message));
 
@@ -49,6 +53,8 @@ const limpar = () => p.addStyleTag({
   content: `
     header > div:has(svg.lucide-flask-conical) { visibility: hidden !important; }
     button[aria-label="Abrir assistente de ajuda"] { display: none !important; }
+    /* A barra do topo é translúcida: na foto, o texto que rolou por baixo aparece borrado. */
+    header.sticky { background: hsl(var(--card)) !important; }
     * { caret-color: transparent !important; }
   `,
 });
@@ -62,8 +68,11 @@ const menu = async (nome) => {
 };
 
 const semAvisos = async () => {
-  await p.locator('[data-sonner-toast]').first().waitFor({ state: 'detached', timeout: 12_000 }).catch(() => {});
+  await p.mouse.move(5, 5);
+  await p.locator('[data-sonner-toast]').first().waitFor({ state: 'detached', timeout: 15_000 }).catch(() => {});
 };
+
+const semFoco = () => p.evaluate(() => document.activeElement?.blur());
 
 const foto = async (nome) => {
   await p.screenshot({ path: `${SAIDA}/${nome}.png` });
@@ -75,18 +84,33 @@ const fotoDe = async (nome, locator) => {
   console.log(`  ${nome}.png (recorte)`);
 };
 
+/** Troca de usuário pelo menu do nome, no canto (não pelo "Ver como", que só mostra o papel). */
 const operarComo = async (nome) => {
   await p.locator('header').getByRole('button')
-    .filter({ hasText: /Responsável|Analista|Técnic|Recep|Admin|Gerente|Coorden/ }).last().click();
+    .filter({ hasText: /Responsável|Analista|Técnic|Recep|Admin|Gerente|Coorden/ })
+    .filter({ hasNotText: /Ver como/ })
+    .last().click();
   await espera(300);
   await p.getByRole('menuitem').filter({ hasText: nome }).first().click();
   await espera(700);
   await limpar();
 };
 
+/** Escolhe numa lista com busca (a lupa): abre, digita e clica na opção. */
+const escolher = async (gatilho, busca, opcao) => {
+  await gatilho.click();
+  await espera(250);
+  if (busca) {
+    await p.locator('[cmdk-input]').last().fill(busca);
+    await espera(300);
+  }
+  await p.getByRole('option', { name: opcao }).first().click();
+  await espera(300);
+};
+
 /** Fotografa como sai no papel: largura de uma folha A4 e regras de impressão. */
-const emPapel = async (fotografar) => {
-  await p.setViewportSize({ width: 794, height: 1123 });
+const emPapel = async (fotografar, { largura = 794, altura = 1123 } = {}) => {
+  await p.setViewportSize({ width: largura, height: altura });
   await p.emulateMedia({ media: 'print' });
   await espera(600);
   await fotografar();
@@ -95,13 +119,24 @@ const emPapel = async (fotografar) => {
   await espera(300);
 };
 
-/** Rola a área rolável de um diálogo até o fim. */
-const rolarDialogoAoFim = () => p.evaluate(() => {
-  const d = document.querySelector('[role="dialog"]');
-  const rolavel = [d, ...(d?.querySelectorAll('*') ?? [])].find((el) => el && el.scrollHeight > el.clientHeight + 20
-    && ['auto', 'scroll'].includes(getComputedStyle(el).overflowY));
-  if (rolavel) rolavel.scrollTop = rolavel.scrollHeight;
-});
+/** Preenche a grade de lançamento linha a linha, pelo nome do elemento. */
+const lancar = async (lancamentos) => {
+  const linhas = p.locator('main table').first().locator('tbody tr');
+  for (const [i, valores] of lancamentos.entries()) {
+    for (const [rotulo, valor] of Object.entries(valores)) {
+      const campo = linhas.nth(i).locator(`input[aria-label^="${rotulo}"]:not([readonly])`);
+      if (await campo.count()) await campo.first().fill(valor);
+      else console.warn(`  (sem casa para ${rotulo} na linha ${i + 1})`);
+    }
+  }
+  await espera(400);
+};
+
+const gravar = async () => {
+  await p.getByRole('button', { name: /^Gravar/ }).click();
+  await espera(900);
+  await semAvisos();
+};
 
 console.log('Capturando as telas da apresentação de', BASE);
 await p.goto(`${BASE}/?demo=1`, { waitUntil: 'networkidle' });
@@ -129,9 +164,18 @@ await p.getByRole('button', { name: /^Novo/ }).first().click();
 
 /* ---------- 1. Recepção e protocolo do pedido ---------- */
 await menu('Recepção');
-await p.locator('main button[role="combobox"]').nth(1).click();
-await p.getByRole('option', { name: /Santa Clara/ }).first().click();
-await p.locator('main input[inputmode="numeric"], main input[type="number"]').first().fill('4');
+{
+  // A lista de clientes tem lupa: digita parte do nome e escolhe.
+  await p.getByRole('combobox', { name: 'Empresa / cliente' }).click();
+  await espera(250);
+  await p.locator('[cmdk-input]').last().fill('santa cl');
+  await espera(400);
+  await foto('recepcao-busca');
+  await p.getByRole('option', { name: /Santa Clara/ }).first().click();
+  await espera(300);
+}
+await p.locator('main input[type="number"]').first().fill('4');
+await semFoco();
 await espera(300);
 await foto('recepcao');
 await p.getByRole('button', { name: /Protocolar lote/ }).click();
@@ -154,41 +198,38 @@ await espera(600);
 const amostras = (await p.locator('main tbody tr').allInnerTexts()).map((t) => t.trim().split(/\s+/)[0]).sort();
 console.log('  amostras do pedido:', amostras.join(', '));
 
-/* ---------- 2. Etiquetas ---------- */
+/* ---------- 2. Etiquetas: separadas por dia, as impressas em verde ---------- */
 await menu('Etiquetas');
 await p.locator('main input').first().fill('Santa Clara');
 await espera(600);
 await p.getByRole('tab', { name: '2×' }).click();
-await espera(600);
-await foto('etiquetas');
-await p.locator('.folha-etiquetas').scrollIntoViewIfNeeded();
-await p.evaluate(() => window.scrollBy(0, -120));
-await espera(300);
-await foto('etiquetas-folha');
-
-/* ---------- 3. Bancada: leitura no pHmetro ---------- */
-await operarComo('Ricardo');
-await menu('Bancada');
+await espera(400);
 {
-  const item = p.locator('main button, main [role="button"], main li').filter({ hasText: amostras[0] }).first();
-  await item.scrollIntoViewIfNeeded();
-  await item.click();
-  await espera(700);
-  await p.evaluate(() => window.scrollTo(0, 0));
-  await p.getByRole('button', { name: /Iniciar leitura/ }).click();
-  await p.locator('[data-sonner-toast]').filter({ hasText: 'Leitura estável capturada' }).first().waitFor({ timeout: 150_000 });
-  await espera(600);
-  const mostrador = p.locator('.panel-sunken').filter({ hasText: 'Leitura potenciométrica' }).first();
-  await mostrador.scrollIntoViewIfNeeded();
-  await p.evaluate(() => window.scrollBy(0, -90));
-  await espera(300);
-  await foto('bancada');
-  await p.getByRole('button', { name: /Gravar resultado/ }).click();
+  const etiqueta = (protocolo) => p.locator(`main [role="button"][aria-label^="${protocolo}"]`).first();
+  // As duas primeiras já foram para a impressora…
+  await etiqueta(amostras[0]).click();
+  await etiqueta(amostras[1]).click();
+  await p.getByRole('button', { name: /Imprimir selecionadas/ }).click();
   await espera(600);
   await semAvisos();
+  // …e as outras duas estão escolhidas para a próxima folha.
+  await etiqueta(amostras[2]).click();
+  await etiqueta(amostras[3]).click();
+  await espera(300);
+}
+await p.evaluate(() => window.scrollTo(0, 0));
+await espera(200);
+await foto('etiquetas');
+{
+  const topo = await p.locator('main').getByText(/^Hoje —/).first()
+    .evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+  await p.evaluate((y) => window.scrollTo(0, y - 150), topo);
+  await espera(300);
+  await foto('etiquetas-dia');
 }
 
-/* ---------- 5. Resultados do pedido novo (para a revisão ter o que aprovar) ---------- */
+/* ---------- 5. Resultados: o analista lança as leituras do pedido ---------- */
+await operarComo('Ricardo');
 await menu('Resultados');
 await p.locator('#f-ini').fill(amostras[0]);
 await p.locator('#f-fim').fill(amostras[amostras.length - 1]);
@@ -196,86 +237,128 @@ await p.getByRole('button', { name: /Pesquisar/ }).click();
 await espera(800);
 await p.getByRole('tab', { name: /Lançamento/ }).click();
 await espera(800);
-{
-  const VAL = { 'pH em água': '5,6', 'pH em CaCl': '5,0', 'Índice SMP': '6,2', 'pH em KCl': '4,8', 'Matéria orgânica': '28', 'Fósforo': '14,2' };
-  const entradas = p.locator('main table tbody input:not([readonly])');
-  const n = await entradas.count();
-  for (let i = 0; i < n; i++) {
-    const rotulo = (await entradas.nth(i).getAttribute('aria-label')) ?? '';
-    const chave = Object.keys(VAL).find((k) => rotulo.startsWith(k));
-    const atual = await entradas.nth(i).inputValue();
-    if (!atual) await entradas.nth(i).fill(chave ? VAL[chave] : '10');
-  }
-  await p.getByRole('button', { name: /^Gravar$/ }).click();
-  await espera(800);
-  await semAvisos();
-}
+await lancar([
+  // MO e P são lidos no espectrofotômetro: digita-se a transmitância (T %).
+  { 'pH em água': '5,6', 'pH em CaCl': '5,0', 'Índice SMP': '6,2', 'pH em KCl': '4,8', 'Matéria orgânica': '76', 'Fósforo': '80' },
+  { 'pH em água': '5,1', 'pH em CaCl': '4,5', 'Índice SMP': '5,9', 'pH em KCl': '4,3', 'Matéria orgânica': '80', 'Fósforo': '86' },
+  { 'pH em água': '6,0', 'pH em CaCl': '5,3', 'Índice SMP': '6,6', 'pH em KCl': '5,1', 'Matéria orgânica': '70', 'Fósforo': '70' },
+  { 'pH em água': '5,4', 'pH em CaCl': '4,8', 'Índice SMP': '6,1', 'pH em KCl': '4,6', 'Matéria orgânica': '78', 'Fósforo': '83' },
+]);
+await gravar();
 
-/* ---------- 4. Planilha de trabalho e 5. grade da fertilidade completa ---------- */
+/* ---------- 3. Planilhas: as do setor e a da corrida ---------- */
 await menu('Resultados');
 await p.getByRole('button', { name: /limpar filtros/i }).click();
 await espera(400);
-await p.locator('#f-tipo').click();
-await p.getByRole('option', { name: /Fertilidade completa/ }).click();
-await espera(300);
+await escolher(p.locator('#f-grupo'), 'solo', /SOLO/);
+await escolher(p.locator('#f-tipo'), 'fertilidade', /Fertilidade completa/);
 await p.getByRole('button', { name: /Pesquisar/ }).click();
 await espera(900);
 await p.getByRole('button', { name: /Planilha de trabalho/ }).click();
 await espera(900);
 await limpar();
-await foto('planilha-tela');
-await fotoDe('planilha', p.locator('.pagina-planilha').first());
-await p.keyboard.press('Escape');
-await espera(500);
-await p.getByRole('tab', { name: /Lançamento/ }).click();
-await espera(900);
 {
-  const linhas = p.locator('main table').first().locator('tbody tr');
-  const LANCAMENTOS = [
-    { 'pH em água': '5,6', 'Índice SMP': '6,3', 'Matéria orgânica': '28', 'Fósforo (Mehlich-1)': '14,2', 'Potássio trocável': '96', 'Cálcio trocável': '2,8', 'Magnésio trocável': '0,9', 'Alumínio trocável': '0,1' },
-    { 'pH em água': '5,1', 'Índice SMP': '5,9', 'Matéria orgânica': '22', 'Fósforo (Mehlich-1)': '8,6', 'Potássio trocável': '71', 'Cálcio trocável': '1,7', 'Magnésio trocável': '0,6', 'Alumínio trocável': '0,4' },
-    { 'pH em água': '6,0', 'Índice SMP': '6,6', 'Matéria orgânica': '33', 'Fósforo (Mehlich-1)': '21,5', 'Potássio trocável': '128', 'Cálcio trocável': '3,6', 'Magnésio trocável': '1,2', 'Alumínio trocável': '0,0' },
-    { 'pH em água': '5,4', 'Índice SMP': '6,1', 'Matéria orgânica': '25', 'Fósforo (Mehlich-1)': '11,8', 'Potássio trocável': '88', 'Cálcio trocável': '2,3', 'Magnésio trocável': '0,8', 'Alumínio trocável': '0,2' },
-  ];
-  for (const [i, valores] of LANCAMENTOS.entries()) {
-    for (const [rotulo, valor] of Object.entries(valores)) {
-      const campo = linhas.nth(i).locator(`input[aria-label^="${rotulo}"]`);
-      if (await campo.count()) await campo.first().fill(valor);
+  const d = p.locator('[role="dialog"]');
+  const folhaSo = async (setor, nomeFolha) => {
+    await escolher(d.locator('#planilha-setor'), setor, new RegExp(setor, 'i'));
+    await espera(500);
+    const opcoes = d.locator('[role="group"][aria-label="Folhas para imprimir"] label');
+    const n = await opcoes.count();
+    for (let i = 0; i < n; i++) {
+      const rotulo = (await opcoes.nth(i).innerText()).trim();
+      const caixa = opcoes.nth(i).locator('[role="checkbox"]');
+      const marcada = (await caixa.getAttribute('data-state')) === 'checked';
+      if ((rotulo === nomeFolha) !== marcada) await caixa.click();
     }
-  }
-  await p.getByRole('button', { name: /^Gravar$/ }).click();
-  await espera(900);
-  await semAvisos();
-  // A grade é mais larga que a tela: rola até Ca, Mg e os calculados.
-  await p.evaluate(() => {
-    const t = document.querySelector('main table');
-    const rolavel = t?.closest('[class*="overflow-x"]') ?? t?.parentElement;
-    const cabecalhos = [...(t?.querySelectorAll('thead th') ?? [])];
-    const ca = cabecalhos.find((th) => th.querySelector('span')?.textContent?.trim() === 'CA');
-    if (rolavel && ca && cabecalhos[0]) rolavel.scrollLeft = ca.offsetLeft - cabecalhos[0].offsetWidth - 8;
-    const topo = (t?.closest('section') ?? t)?.getBoundingClientRect().top ?? 0;
-    window.scrollBy(0, topo - 64);
+    await espera(500);
+  };
+  // Foliar: a folha de macro e micro, com a faixa do padrão da corrida.
+  await folhaSo('foliar', 'Macro e micro');
+  await d.evaluate((el) => {
+    const rolavel = [el, ...el.querySelectorAll('*')].find((x) => x.scrollHeight > x.clientHeight + 20
+      && ['auto', 'scroll'].includes(getComputedStyle(x).overflowY));
+    if (rolavel) rolavel.scrollTop = 0;
   });
   await espera(300);
-  await foto('resultados');
+  await foto('planilha-tela');
+  await fotoDe('planilha-macro-micro', d.locator('.pagina-setor').first());
+  // Fertilizantes: a planilha de NPK.
+  await folhaSo('fertilizantes', 'NPK');
+  await fotoDe('planilha-npk', d.locator('.pagina-setor').first());
+  // Da corrida: as amostras da pesquisa, com a leitura que a bancada anota.
+  await d.getByRole('tab', { name: /Da corrida/ }).click();
+  await espera(700);
+  await emPapel(() => fotoDe('planilha-corrida', d.locator('.pagina-planilha').first()), { largura: 1123, altura: 794 });
 }
+await p.keyboard.press('Escape');
+await espera(500);
 
-/* ---------- 6. Revisão técnica ---------- */
+/* ---------- 5. A leitura da bancada vira resultado, com a conferência ---------- */
+await p.getByRole('tab', { name: /Lançamento/ }).click();
+await espera(900);
+await lancar([
+  // T (%) no espectrofotômetro para MO, P e S; volume gasto na titulação do Al.
+  { 'pH em água': '5,8', 'Índice SMP': '6,3', 'Matéria orgânica': '76', 'Fósforo': '80', 'Potássio': '96', 'Cálcio': '2,8', 'Magnésio': '0,9', 'Alumínio': '0,30', 'Enxofre': '88' },
+  { 'pH em água': '5,1', 'Índice SMP': '5,9', 'Matéria orgânica': '80', 'Fósforo': '86', 'Potássio': '71', 'Cálcio': '1,7', 'Magnésio': '0,6', 'Alumínio': '0,45', 'Enxofre': '87' },
+  { 'pH em água': '6,0', 'Índice SMP': '6,6', 'Matéria orgânica': '70', 'Fósforo': '70', 'Potássio': '128', 'Cálcio': '5,2', 'Magnésio': '1,2', 'Alumínio': '0,05', 'Enxofre': '85' },
+  { 'pH em água': '5,4', 'Índice SMP': '6,1', 'Matéria orgânica': '78', 'Fósforo': '83', 'Potássio': '88', 'Cálcio': '2,3', 'Magnésio': '0,8', 'Alumínio': '0,25', 'Enxofre': '89' },
+]);
+await semFoco();
+await p.evaluate(() => {
+  const grade = document.querySelector('#grade-lancamento');
+  for (const el of grade?.querySelectorAll('.overflow-x-auto') ?? []) el.scrollLeft = 0;
+  const topo = grade?.getBoundingClientRect().top ?? 0;
+  window.scrollBy(0, topo - 72);
+});
+await p.mouse.move(5, 5);
+await espera(400);
+await foto('resultados');
+await gravar();
+
+/* ---------- 6. O responsável técnico libera o pedido ---------- */
 await operarComo('Helena');
-await menu('Revisão');
-await p.locator('main input[placeholder*="Buscar"]').first().fill('Santa Clara');
+await menu('Resultados');
+await p.getByRole('button', { name: /limpar filtros/i }).click();
+await espera(400);
+await p.locator('#f-ini').fill(amostras[0]);
+await p.locator('#f-fim').fill(amostras[amostras.length - 1]);
+await p.locator('#f-situacao').click();
+await p.getByRole('option', { name: 'Todas' }).click();
+await espera(300);
+await p.getByRole('button', { name: /Pesquisar/ }).click();
+await espera(900);
+await p.getByRole('tab', { name: /^Lista/ }).click();
 await espera(600);
+await p.getByRole('button', { name: /Marcar todas as prontas/ }).click();
+await espera(400);
 {
-  const caixas = p.locator('main tbody [role="checkbox"]');
-  const n = await caixas.count();
-  for (let i = 0; i < n; i++) await caixas.nth(i).click();
+  const lista = p.locator('main table').first();
+  const topo = await lista.evaluate((t) => t.getBoundingClientRect().top);
+  await p.evaluate((y) => window.scrollBy(0, y - 150), topo);
+  await espera(400);
+}
+await foto('liberar');
+await p.getByRole('button', { name: /Liberar resultados/ }).click();
+await espera(500);
+await p.getByRole('alertdialog').getByRole('button', { name: /^Liberar$/ }).click();
+await espera(800);
+await semAvisos();
+
+/* A revisão por ensaio, com a coluna da conferência. */
+await menu('Revisão');
+await p.getByRole('tab', { name: /^Lidos/ }).click();
+await espera(500);
+{
+  // Só o que a conferência apontou: o revisor olha estes antes de aprovar.
+  const alertas = p.getByRole('button', { name: /Alertas da conferência/ });
+  if (await alertas.count()) {
+    await alertas.click();
+    await espera(500);
+  }
 }
 await p.evaluate(() => window.scrollTo(0, 0));
 await espera(400);
 await foto('revisao');
-await p.getByRole('button', { name: /Aprovar selecionados/ }).click();
-await espera(800);
-await semAvisos();
 
 /* ---------- 7. Laudo ---------- */
 await menu('Laudos');
