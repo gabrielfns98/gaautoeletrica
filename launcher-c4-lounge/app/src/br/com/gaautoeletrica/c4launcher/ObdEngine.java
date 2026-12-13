@@ -21,6 +21,8 @@ final class ObdEngine {
         void onAdapter(String version);
         void onConnected(String info);
         void onReading(Reading r);
+        /** Resultado de {@link #requestDtc()} / {@link #requestClear()}. */
+        void onDtc(Dtc.Result r);
     }
 
     /** Uma leitura completa. NaN = não suportado ou sem resposta. */
@@ -30,6 +32,9 @@ final class ObdEngine {
         double fuelLevel = Double.NaN, ethanol = Double.NaN, phi = Double.NaN;
         double stft = 0, ltft = 0;
         int fuelStatus = -1;
+        /** Luz de injeção acesa e quantos códigos gravados (0101); -1 = não leu. */
+        boolean mil;
+        int dtcCount = -1;
         double litersPerHour;
         boolean fuelCut, usingMaf;
         long time;
@@ -40,6 +45,7 @@ final class ObdEngine {
             r.load = load; r.volts = volts; r.fuelLevel = fuelLevel; r.ethanol = ethanol; r.phi = phi;
             r.stft = stft; r.ltft = ltft; r.fuelStatus = fuelStatus; r.litersPerHour = litersPerHour;
             r.fuelCut = fuelCut; r.usingMaf = usingMaf; r.time = time;
+            r.mil = mil; r.dtcCount = dtcCount;
             return r;
         }
 
@@ -52,6 +58,10 @@ final class ObdEngine {
     private final boolean[] supported = new boolean[0x61];
     private volatile boolean stop;
     private int timeouts;
+    /** 0 = nada; 1 = ler os códigos de falha; 2 = apagar e ler de novo. */
+    private volatile int dtcRequest;
+    /** Protocolo CAN (lê os códigos com cabeçalho para saber de qual central vieram). */
+    private boolean can;
     /** Última resposta crua ao 010C (rotação), para mostrar no diagnóstico. */
     private String lastRpmRaw;
     /** Protocolo que funcionou da última vez (o processo todo); -1 = nenhum ainda. */
@@ -87,6 +97,12 @@ final class ObdEngine {
     }
 
     void stop() { stop = true; }
+
+    /** Pede a leitura dos códigos de falha; o resultado vem em {@link Listener#onDtc}. */
+    void requestDtc() { if (dtcRequest == 0) dtcRequest = 1; }
+
+    /** Pede para apagar os códigos (e a luz de injeção) e ler de novo. */
+    void requestClear() { dtcRequest = 2; }
 
     boolean supports(int pid) { return pid > 0 && pid < supported.length && supported[pid]; }
 
@@ -165,11 +181,14 @@ final class ObdEngine {
             supported[0x0F] = true;
         }
         String proto = firstLine(elm.cmd("ATDP", 2000)).replace("AUTO,", "").trim();
+        String pu = proto.toUpperCase(Locale.ROOT);
+        can = pu.contains("15765") || pu.contains("CAN") || (lastGoodProtocol >= 6 && lastGoodProtocol <= 9);
         listener.onConnected((version.isEmpty() ? "ELM327" : version) + (proto.isEmpty() ? "" : " · " + proto));
 
         Reading cur = new Reading();
         int cycle = 0, silent = 0;
         while (!stop) {
+            if (dtcRequest != 0) handleDtc();
             cur.speed = one(0x0D);
             cur.rpm = two(0x0C) / 4.0;
             cur.usingMaf = supports(0x10);
@@ -196,6 +215,7 @@ final class ObdEngine {
                 cur.fuelLevel = one(0x2F) * 100.0 / 255.0;
                 cur.ethanol = one(0x52) * 100.0 / 255.0;
                 cur.phi = two(0x44) * 2.0 / 65536.0;
+                readMil(cur);
             }
             compute(cur);
             cur.time = System.currentTimeMillis();
@@ -252,6 +272,57 @@ final class ObdEngine {
     }
 
     // ------------------------------------------------------------ PIDs
+
+    /** 0101: luz de injeção e número de códigos, somando todas as centrais que responderem. */
+    private void readMil(Reading cur) throws IOException {
+        if (!supports(0x01)) return;
+        String r;
+        try {
+            r = elm.cmd("0101", 2500);
+        } catch (Elm.Timeout t) {
+            return;
+        }
+        java.util.List<int[]> all = Elm.parseAll(r, 0x01);
+        if (all.isEmpty()) return;
+        boolean mil = false;
+        int count = 0;
+        for (int[] b : all) {
+            if (b.length < 1) continue;
+            mil |= (b[0] & 0x80) != 0;
+            count += b[0] & 0x7F;
+        }
+        cur.mil = mil;
+        cur.dtcCount = count;
+    }
+
+    /** Lê (e, se pedido, apaga) os códigos de falha de todas as centrais. */
+    private void handleDtc() {
+        boolean clear = dtcRequest == 2;
+        dtcRequest = 0;
+        Boolean cleared = null;
+        java.util.List<Dtc.Item> items = new java.util.ArrayList<>();
+        String error = null;
+        try {
+            if (clear) {
+                listener.onStatus("Conectado · apagando os códigos de falha…");
+                String r = elm.cmd("04", 6000);
+                cleared = Elm.lines(r).length > 0 && r.toUpperCase(Locale.ROOT).replaceAll("\\s", "").contains("44");
+            }
+            if (can) elm.cmd("ATH1", 2500);
+            try {
+                String r3 = elm.cmd("03", 6000);
+                String r7 = elm.cmd("07", 6000);
+                items.addAll(can ? Dtc.parseCan(r3, 0x43) : Dtc.parsePlain(r3, 0x43));
+                items.addAll(can ? Dtc.parseCan(r7, 0x47) : Dtc.parsePlain(r7, 0x47));
+            } finally {
+                if (can) elm.cmd("ATH0", 2500);
+            }
+        } catch (IOException e) {
+            error = "Não deu para ler: " + e.getMessage();
+        }
+        listener.onDtc(new Dtc.Result(items, error, cleared, System.currentTimeMillis()));
+        listener.onStatus("Conectado");
+    }
 
     private void bitmaps(int base, String resp) {
         if (resp == null) return;

@@ -1,0 +1,83 @@
+package br.com.gaautoeletrica.c4launcher;
+
+import java.util.Locale;
+
+/**
+ * Alertas a partir das leituras do OBD2: motor esquentando, bateria/alternador,
+ * luz de injeção acesa e rotação alta com o motor frio. Java puro (testável no PC).
+ */
+final class Alerts {
+    /** Ligam e desligam em pontos diferentes para não ficar piscando. */
+    static final double HOT_ON = 108, HOT_OFF = 103;
+    static final double LOW_V_ON = 12.8, LOW_V_OFF = 13.2, HIGH_V_ON = 15.2, HIGH_V_OFF = 14.9;
+    static final double COLD = 55, COLD_RPM = 3500;
+    /** A tensão baixa precisa durar um tempo (partida e ventoinha derrubam por instantes). */
+    static final long LOW_V_MS = 20000;
+
+    private boolean hot, lowV, highV;
+    private long lowVSince = -1;
+    private String active;
+
+    /** Alerta atual (o mais grave) ou null. */
+    String active() { return active; }
+
+    /** Atualiza com uma leitura. Devolve o texto quando um alerta NOVO começa (para avisar), senão null. */
+    String update(ObdEngine.Reading r, long now) {
+        boolean running = r.rpm > 500;
+
+        if (!Double.isNaN(r.coolant)) {
+            if (r.coolant >= HOT_ON) hot = true;
+            else if (r.coolant <= HOT_OFF) hot = false;
+        }
+
+        if (running && !Double.isNaN(r.volts) && r.volts > 5) {
+            if (r.volts < LOW_V_ON) {
+                if (lowVSince < 0) lowVSince = now;
+                if (now - lowVSince >= LOW_V_MS) lowV = true;
+            } else {
+                lowVSince = -1;
+                if (r.volts >= LOW_V_OFF) lowV = false;
+            }
+            if (r.volts >= HIGH_V_ON) highV = true;
+            else if (r.volts <= HIGH_V_OFF) highV = false;
+        } else if (!running) {
+            // Motor desligado: bateria abaixo de 12,8 V é normal, não é alternador.
+            lowVSince = -1;
+            lowV = false;
+            highV = false;
+        }
+
+        boolean cold = running && !Double.isNaN(r.coolant) && r.coolant < COLD && r.rpm > COLD_RPM;
+
+        String next;
+        if (hot) {
+            next = String.format(Locale.ROOT, "Motor esquentando: %.0f °C. Pare em local seguro e desligue o motor", r.coolant);
+        } else if (lowV) {
+            next = String.format(new Locale("pt", "BR"), "Bateria/alternador: %.1f V com o motor ligado (normal 13,5–14,7 V)", r.volts);
+        } else if (highV) {
+            next = String.format(new Locale("pt", "BR"), "Tensão alta: %.1f V (regulador do alternador?)", r.volts);
+        } else if (r.mil) {
+            next = "Luz de injeção acesa" + (r.dtcCount > 0 ? " (" + r.dtcCount + (r.dtcCount == 1 ? " código)" : " códigos)") : "")
+                    + ". Toque em FALHAS para ver";
+        } else if (cold) {
+            next = String.format(Locale.ROOT, "Motor frio (%.0f °C): evite passar de 3.000 rpm", r.coolant);
+        } else {
+            next = null;
+        }
+
+        String old = active;
+        active = next;
+        if (next == null) return null;
+        // Novo alerta = mudou de tipo (não só o número da temperatura/tensão).
+        return old == null || !kind(old).equals(kind(next)) ? next : null;
+    }
+
+    void reset() {
+        hot = lowV = highV = false;
+        lowVSince = -1;
+        active = null;
+    }
+
+    /** Tipo do alerta: o começo do texto ("Motor esqu", "Bateria/al", "Luz de inj"...). */
+    private static String kind(String s) { return s.length() > 10 ? s.substring(0, 10) : s; }
+}

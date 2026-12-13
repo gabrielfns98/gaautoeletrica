@@ -10,5 +10,5 @@ python3 mock_elm327.py $((PORT + 1)) --sem-auto & MOCK2=$!
 python3 mock_elm327.py $((PORT + 2)) --duas-centrais & MOCK3=$!
 trap 'kill $MOCK $MOCK2 $MOCK3 2>/dev/null; rm -rf "$OUT"' EXIT
 sleep 0.5
-javac -nowarn -d "$OUT" $SRC/Fuel.java $SRC/Accum.java $SRC/Elm.java $SRC/ObdEngine.java ObdEngineTest.java
+javac -nowarn -d "$OUT" $SRC/Fuel.java $SRC/Accum.java $SRC/Elm.java $SRC/Dtc.java $SRC/Alerts.java $SRC/ObdEngine.java ObdEngineTest.java
 java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.ObdEngineTest "$PORT" $((PORT + 1)) $((PORT + 2))

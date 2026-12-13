@@ -17,6 +17,15 @@ final class Obd {
     static volatile String status = "Desconectado";
     static volatile String info = "";
     static volatile ObdEngine.Reading last;
+    /** Alerta atual (motor esquentando, bateria...) ou null. */
+    static volatile String alert;
+    /** Última leitura dos códigos de falha (null = ainda não leu). */
+    static volatile Dtc.Result dtc;
+
+    static void setDtc(Dtc.Result r) {
+        dtc = r;
+        changed();
+    }
 
     /** Velocidade (km/h) e consumo (L/h) suavizados para exibição. */
     static volatile double speed = Double.NaN, lph = Double.NaN;
@@ -41,6 +50,7 @@ final class Obd {
         if (!isConnected) {
             speed = Double.NaN;
             lph = Double.NaN;
+            alert = null;
         }
         changed();
     }

@@ -37,6 +37,7 @@ import java.util.Set;
 /** Computador de bordo: consumo instantâneo, viagem, tanque, sensores e histórico. */
 public class ObdActivity extends Activity {
     private static final int DIALOG_THEME = AlertDialog.THEME_DEVICE_DEFAULT_DARK;
+    static final int ALERT_COLOR = 0xFFFFB020;
 
     private Prefs prefs;
     private TripStore store;
@@ -44,7 +45,7 @@ public class ObdActivity extends Activity {
     private float k = 1f;
     private final Handler handler = new Handler();
 
-    private TextView statusText, connectLabel, viewToggleLabel;
+    private TextView statusText, connectLabel, viewToggleLabel, faultLabel;
     private View statusDot;
     private TextView instValue, instUnit, instNote;
     private Sparkline spark;
@@ -195,6 +196,13 @@ public class ObdActivity extends Activity {
             }
         });
         head.addView(toggle, buttonLp());
+
+        View faults = headButton(Glyph.ENGINE, "FALHAS");
+        faultLabel = (TextView) ((ViewGroup) faults).getChildAt(1);
+        faults.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showFaults(); }
+        });
+        head.addView(faults, buttonLp());
 
         View settings = headButton(Glyph.SETTINGS, "AJUSTES");
         settings.setOnClickListener(new View.OnClickListener() {
@@ -432,8 +440,14 @@ public class ObdActivity extends Activity {
                 : connected ? "Conectado · " + Obd.info
                 : running ? Obd.status
                 : "Desconectado";
-        statusText.setText(status);
+        String alert = connected ? Obd.alert : null;
+        statusText.setText(alert != null ? "⚠ " + alert : status);
+        statusText.setTextColor(alert != null ? ALERT_COLOR : Ui.TEXT_DIM);
         connectLabel.setText(running ? "DESCONECTAR" : "CONECTAR");
+        ObdEngine.Reading lr = connected ? Obd.last : null;
+        boolean mil = lr != null && lr.mil;
+        faultLabel.setText(mil && lr.dtcCount > 0 ? "FALHAS (" + lr.dtcCount + ")" : "FALHAS");
+        faultLabel.setTextColor(mil ? ALERT_COLOR : Ui.TEXT);
 
         if (dashboard.getVisibility() == View.VISIBLE) refreshDashboard(connected);
         else refreshHistory();
@@ -865,6 +879,119 @@ public class ObdActivity extends Activity {
                         String addr = e.getText().toString().trim();
                         if (!addr.isEmpty()) useAdapter(Prefs.WIFI, addr, "Wi-Fi " + addr);
                     }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------ códigos de falha
+
+    private AlertDialog faultDialog;
+    private TextView faultText;
+    private long faultAsked;
+
+    /** Lê os códigos de falha (motor e câmbio) e mostra com a explicação. */
+    private void showFaults() {
+        if (!Obd.connected) {
+            new AlertDialog.Builder(this, DIALOG_THEME)
+                    .setTitle("Códigos de falha")
+                    .setMessage("Conecte o OBD2 com a ignição ligada para ler as falhas do motor e do câmbio.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        faultText = new TextView(this);
+        faultText.setTextSize(17);
+        faultText.setTextColor(Ui.TEXT);
+        faultText.setLineSpacing(0, 1.15f);
+        faultText.setPadding(px(28), px(12), px(28), px(8));
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(faultText);
+        faultDialog = new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Códigos de falha")
+                .setView(sv)
+                .setPositiveButton("LER DE NOVO", null)
+                .setNeutralButton("APAGAR", null)
+                .setNegativeButton("FECHAR", null)
+                .create();
+        faultDialog.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface d) {
+                faultDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { askFaults(false); }
+                });
+                faultDialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { confirmClear(); }
+                });
+            }
+        });
+        faultDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface d) {
+                handler.removeCallbacks(faultPoll);
+                faultDialog = null;
+            }
+        });
+        faultDialog.show();
+        askFaults(false);
+    }
+
+    private void askFaults(boolean clear) {
+        faultAsked = System.currentTimeMillis();
+        if (!ObdService.requestDtc(clear)) {
+            faultText.setText("O OBD2 não está conectado agora. Ligue a ignição e tente de novo.");
+            return;
+        }
+        faultText.setText(clear ? "Apagando os códigos…" : "Lendo os códigos do motor e do câmbio…");
+        handler.removeCallbacks(faultPoll);
+        handler.postDelayed(faultPoll, 300);
+    }
+
+    private final Runnable faultPoll = new Runnable() {
+        @Override public void run() {
+            if (faultDialog == null) return;
+            Dtc.Result r = Obd.dtc;
+            if (r == null || r.time < faultAsked) {
+                if (System.currentTimeMillis() - faultAsked > 25000) {
+                    faultText.setText("O carro não respondeu. Confira se a ignição está ligada e toque em LER DE NOVO.");
+                } else {
+                    handler.postDelayed(this, 300);
+                }
+                return;
+            }
+            faultText.setText(formatFaults(r));
+        }
+    };
+
+    private static String formatFaults(Dtc.Result r) {
+        StringBuilder b = new StringBuilder();
+        if (r.cleared != null) {
+            b.append(r.cleared ? "Códigos apagados.\n\n"
+                    : "O carro não aceitou apagar (tente com o motor desligado e a ignição ligada).\n\n");
+        }
+        if (r.error != null) return b.append(r.error).toString();
+        if (r.items.isEmpty()) {
+            return b.append("Nenhum código de falha gravado.\n\nSe a luz de injeção estiver acesa mesmo assim, "
+                    + "pode ser um código próprio da Citroën que o OBD2 padrão não mostra.").toString();
+        }
+        for (Dtc.Item it : r.items) {
+            b.append(it.code);
+            if (!it.ecu.isEmpty()) b.append("  ·  ").append(it.ecu);
+            if (it.pending) b.append("  ·  pendente");
+            b.append("\n").append(it.description()).append("\n\n");
+        }
+        b.append("\"Pendente\" = o defeito apareceu, mas ainda não acendeu a luz. Apague só depois do conserto: "
+                + "se o defeito continuar, o código volta.");
+        return b.toString();
+    }
+
+    private void confirmClear() {
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Apagar os códigos de falha?")
+                .setMessage("Apaga a luz de injeção e os códigos do motor e do câmbio.\n\n"
+                        + "• Só apague depois de consertar: se o defeito continuar, a luz volta.\n"
+                        + "• O carro também zera os testes de emissões e reaprende em alguns dias de uso.\n"
+                        + "• Faça com o motor DESLIGADO e a ignição ligada.")
+                .setPositiveButton("APAGAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { askFaults(true); }
                 })
                 .setNegativeButton("CANCELAR", null)
                 .show();

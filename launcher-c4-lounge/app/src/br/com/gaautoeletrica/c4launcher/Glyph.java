@@ -11,7 +11,7 @@ import android.view.View;
 final class Glyph extends View {
     static final int NAV = 0, WAZE = 1, MUSIC = 2, RADIO = 3, PHONE = 4, VIDEO = 5, CAMERA = 6,
             SETTINGS = 7, PREV = 8, PLAY = 9, NEXT = 10, APPS = 11, PALETTE = 12, CLOSE = 13, RESET = 14,
-            PLUG = 15, LIST = 16, FUEL = 17;
+            PLUG = 15, LIST = 16, FUEL = 17, ENGINE = 18;
 
     private final int kind;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -140,6 +140,14 @@ final class Glyph extends View {
                 c.drawLine(4, 10, 14, 10, stroke);
                 p.moveTo(14, 9); p.lineTo(17, 9); p.lineTo(17, 17); p.quadTo(17, 19, 18.5f, 19);
                 p.quadTo(20, 19, 20, 17); p.lineTo(20, 8); p.lineTo(17.5f, 5.5f);
+                c.drawPath(p, stroke);
+                break;
+            case ENGINE: // luz de injeção (bloco do motor)
+                p.moveTo(3, 10); p.lineTo(5, 10); p.lineTo(5, 8); p.lineTo(8, 8); p.lineTo(8, 6);
+                p.lineTo(14, 6); p.lineTo(14, 8); p.lineTo(17, 8); p.lineTo(17, 10); p.lineTo(19, 10);
+                p.lineTo(19, 8.5f); p.lineTo(21, 8.5f); p.lineTo(21, 16); p.lineTo(19, 16); p.lineTo(19, 14);
+                p.lineTo(17, 14); p.lineTo(17, 18); p.lineTo(8, 18); p.lineTo(6, 16); p.lineTo(5, 16);
+                p.lineTo(5, 14); p.lineTo(3, 14); p.close();
                 c.drawPath(p, stroke);
                 break;
             case RESET:

@@ -44,6 +44,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private int silentStreak;
     /** O adaptador respondeu nesta tentativa (mesmo com o carro desligado). */
     private volatile boolean adapterAnswered;
+    private final Alerts alerts = new Alerts();
 
     /** Última busca por aparelhos Bluetooth ainda não pareados. */
     private long lastDiscovery;
@@ -84,6 +85,19 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private static final String[] WIFI_DEFAULTS = {"192.168.0.10:35000", "192.168.1.10:35000"};
 
     static void start(Context c) { c.startService(new Intent(c, ObdService.class)); }
+
+    /**
+     * Pede a leitura (ou o apagamento) dos códigos de falha. Devolve false se não está
+     * conectado ao carro agora. O resultado chega em {@link Obd#dtc}.
+     */
+    static boolean requestDtc(boolean clear) {
+        ObdService s = instance;
+        ObdEngine e = s == null ? null : s.engine;
+        if (e == null || !Obd.connected) return false;
+        if (clear) e.requestClear();
+        else e.requestDtc();
+        return true;
+    }
 
     /**
      * Liga o serviço de fora da tela (central ligou, app atualizado). No Android 8+
@@ -202,6 +216,8 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 conn = null;
                 engine = null;
                 store.save();
+                alerts.reset();
+                cancelAlert();
             }
             boolean woke;
             try {
@@ -595,6 +611,14 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             store.add(dt, Double.isNaN(r.speed) ? 0 : r.speed, r.litersPerHour, r.time);
         }
         if (!Obd.connected || (!Double.isNaN(r.rpm) && !"Conectado".equals(Obd.status))) Obd.setStatus("Conectado", true);
+        String fresh = alerts.update(r, r.time);
+        Obd.alert = alerts.active();
+        // Com som só o que é grave (motor esquentando, bateria/alternador); luz de injeção e
+        // motor frio aparecem só na tela, para não apitar toda vez que o carro liga.
+        if (fresh != null && (fresh.startsWith("Motor esq") || fresh.startsWith("Bateria") || fresh.startsWith("Tensão"))) {
+            showAlert(fresh);
+        }
+        else if (Obd.alert == null) cancelAlert();
         Obd.update(r);
         if (r.time - lastSave > 15000) {
             lastSave = r.time;
@@ -605,6 +629,27 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             Accum t = store.trip;
             notifyText("Viagem: " + Ui.num(t.km, 1) + " km · média " + Ui.num(t.kmPerLiter(), 1) + " km/L");
         }
+    }
+
+    @Override
+    public void onDtc(Dtc.Result r) { Obd.setDtc(r); }
+
+    private boolean alertShown;
+
+    private void showAlert(String text) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+            nm.notify(Compat.ALERT_ID, Compat.alertNotification(this, text));
+            alertShown = true;
+        } catch (RuntimeException ignored) {}
+    }
+
+    private void cancelAlert() {
+        if (!alertShown) return;
+        alertShown = false;
+        try {
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(Compat.ALERT_ID);
+        } catch (RuntimeException ignored) {}
     }
 
     private void notifyText(String text) {

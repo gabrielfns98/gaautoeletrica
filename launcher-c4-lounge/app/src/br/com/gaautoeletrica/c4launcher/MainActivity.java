@@ -387,6 +387,11 @@ public class MainActivity extends Activity {
                     ? (prefs.obdConfigured() ? "Média da última viagem" : "Toque para ligar o OBD2")
                     : "OBD2: " + shortStatus(Obd.status));
         }
+        // Alerta (motor esquentando, bateria, luz de injeção) por cima da linha de baixo, em laranja.
+        if (obdSub.getTag() == null) obdSub.setTag(obdSub.getCurrentTextColor());
+        String alert = Obd.connected ? Obd.alert : null;
+        if (alert != null) obdSub.setText("⚠ " + alert);
+        obdSub.setTextColor(alert != null ? ObdActivity.ALERT_COLOR : (Integer) obdSub.getTag());
         if (garageSpark != null) garageSpark.setValues(Obd.sparkline());
         updateSpeedText();
     }

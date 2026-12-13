@@ -9,6 +9,8 @@ NOAUTO = "--sem-auto" in sys.argv
 # --duas-centrais: o câmbio automático (TCU) responde ao 0100 antes do motor, como no C4 Lounge AT6.
 MULTI = "--duas-centrais" in sys.argv
 T0 = None
+# Códigos de falha gravados (some depois do modo 04).
+DTCS = {"on": True}
 
 def state():
     t = time.time() - T0
@@ -20,8 +22,22 @@ def state():
         return dict(v=80, rpm=1800, map=22, load=10, fs=4)
     return dict(v=0, rpm=800, map=35, load=25, fs=2)   # marcha lenta
 
-def answer(cmd, proto="0"):
+def answer(cmd, proto="0", headers=False):
     c = cmd.upper().replace(" ", "")
+    if c in ("03", "07", "04"):
+        if c == "04":
+            DTCS["on"] = False
+            return "44" if not MULTI else "44\r44"
+        if c == "07":
+            return "7E8 02 47 00" if headers else "47 00"
+        if not DTCS["on"]:
+            return ("7E8 02 43 00" + ("\r7E9 02 43 00" if MULTI else "")) if headers else "43 00"
+        if not headers:
+            return "43 02 01 33 03 01"
+        # Motor: P0133 e P0301 em quadro único; câmbio: P0700 + 3 códigos em vários quadros.
+        eng = "7E8 06 43 02 01 33 03 01"
+        tcu = "7E9 10 0C 43 05 07 00 07 31\r7E9 21 07 40 07 15 07 20 00"
+        return eng + ("\r" + tcu if MULTI else "")
     if NOAUTO and not c.startswith("AT") and proto != "6":
         return "SEARCHING...\rUNABLE TO CONNECT" if proto == "0" else "NO DATA"
     if c == "ATZ": return "\r\rELM327 v1.5"
@@ -31,7 +47,7 @@ def answer(cmd, proto="0"):
     if c.startswith("AT"): return "OK"
     s = state()
     pids = {
-        "0100": "41 00 BE 3E B0 13",   # sem 0x10 (MAF)
+        "0100": "41 00 BE 3E B0 13",   # sem 0x10 (MAF); 0x01 suportado
         "0120": "41 20 80 02 20 01",
         "0140": "41 40 40 00 40 00",
         "010D": "41 0D %02X" % int(s["v"]),
@@ -46,6 +62,7 @@ def answer(cmd, proto="0"):
         "0142": "NO DATA",             # anunciado mas não responde
         "012F": "NO DATA",
         "0152": "41 52 45",            # 27% etanol
+        "0101": "41 01 82 07 E5 00" if DTCS["on"] else "41 01 00 07 E5 00",  # luz de injeção, 2 códigos
     }
     if MULTI:
         tcu = {"0100": "41 00 80 08 00 01", "0120": "41 20 00 00 00 00"}
@@ -55,7 +72,7 @@ def answer(cmd, proto="0"):
 
 def client(conn):
     global T0
-    echo, buf, proto = True, b"", "0"
+    echo, buf, proto, headers = True, b"", "0", False
     while True:
         d = conn.recv(256)
         if not d: return
@@ -67,10 +84,12 @@ def client(conn):
             cu = cmd.upper().replace(" ", "")
             if cu == "ATE0": echo = False
             if cu.startswith("ATSP"): proto = cu[4:] or "0"
+            if cu == "ATH1": headers = True
+            if cu == "ATH0": headers = False
             if cmd.upper() == "0100" and T0 is None: T0 = time.time()
             if T0 is None: T0 = time.time()
             time.sleep(0.02)  # latência típica de adaptador
-            out = (cmd + "\r" if echo else "") + answer(cmd, proto) + "\r\r>"
+            out = (cmd + "\r" if echo else "") + answer(cmd, proto, headers) + "\r\r>"
             conn.sendall(out.encode())
 
 srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

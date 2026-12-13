@@ -93,6 +93,19 @@ painel, do lado do motorista.
   Para desligar: **AJUSTES** → "Conectar e procurar o adaptador sozinho". **DESCONECTAR** para a busca
   até você tocar em **CONECTAR** de novo.
 
+**Códigos de falha (FALHAS):** no computador de bordo, o botão **FALHAS** lê os códigos gravados e pendentes
+(modos 03 e 07) de todas as centrais que respondem ao OBD2 (no C4 Lounge: motor e câmbio AT6), com a central de
+origem e uma explicação em português. **APAGAR** manda o modo 04 (apaga a luz de injeção); o ideal é com o motor
+desligado e a ignição ligada, e só depois do conserto. Códigos P1xxx/P3xxx são próprios da Citroën/PSA: o
+launcher diz isso, mas o detalhe só sai em scanner da marca. O botão fica laranja com o número de códigos
+quando a luz de injeção está acesa (lido do 0101).
+
+**Alertas:** com o OBD2 conectado, aparecem em laranja no cartão de consumo e no computador de bordo:
+- motor esquentando (≥ 108 °C; some abaixo de 103 °C), **com som**;
+- bateria/alternador: abaixo de 12,8 V por 20 s com o motor ligado, ou acima de 15,2 V, **com som**;
+- luz de injeção acesa (só na tela);
+- rotação acima de 3.500 rpm com o motor frio (abaixo de 55 °C, só na tela).
+
 **Primeiro uso:** pareie o adaptador nos ajustes de Bluetooth da central (senha `1234` ou `0000`) e volte
 para a tela inicial: o launcher acha e conecta sozinho. Se ele tiver um nome diferente, toque no cartão de
 consumo → **CONECTAR** → escolha o adaptador. Em **AJUSTES**, confira o combustível, o motor (o Tendance

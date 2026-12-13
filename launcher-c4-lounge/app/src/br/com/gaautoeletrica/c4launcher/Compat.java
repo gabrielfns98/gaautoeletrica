@@ -17,6 +17,39 @@ final class Compat {
     static final String CHANNEL = "obd";
     static final int NOTIFICATION_ID = 1;
 
+    static final String ALERT_CHANNEL = "alertas";
+    static final int ALERT_ID = 2;
+
+    /** Aviso que aparece por cima de outros apps, com som (motor esquentando, bateria...). */
+    static Notification alertNotification(Context c, String text) {
+        Notification.Builder b = null;
+        if (Build.VERSION.SDK_INT >= 26) {
+            try {
+                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                Class<?> ch = Class.forName("android.app.NotificationChannel");
+                Object channel = ch.getConstructor(String.class, CharSequence.class, int.class)
+                        .newInstance(ALERT_CHANNEL, "Alertas do carro", 4 /* IMPORTANCE_HIGH */);
+                NotificationManager.class.getMethod("createNotificationChannel", ch).invoke(nm, channel);
+                b = Notification.Builder.class.getConstructor(Context.class, String.class).newInstance(c, ALERT_CHANNEL);
+            } catch (ReflectiveOperationException e) {
+                b = null;
+            }
+        }
+        if (b == null) b = new Notification.Builder(c);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        PendingIntent pi = PendingIntent.getActivity(c, 1, new Intent(c, ObdActivity.class), flags);
+        b.setSmallIcon(R.drawable.ic_stat_obd)
+                .setContentTitle("Atenção")
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setAutoCancel(true)
+                .setContentIntent(pi)
+                .setDefaults(Notification.DEFAULT_ALL)
+                .setPriority(Notification.PRIORITY_HIGH);
+        if (Build.VERSION.SDK_INT >= 21) b.setCategory(Notification.CATEGORY_ALARM);
+        return b.build();
+    }
+
     static Notification obdNotification(Context c, String title, String text) {
         Notification.Builder b = null;
         if (Build.VERSION.SDK_INT >= 26) {
