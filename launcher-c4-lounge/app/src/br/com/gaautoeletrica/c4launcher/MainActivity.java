@@ -1,0 +1,586 @@
+package br.com.gaautoeletrica.c4launcher;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.BroadcastReceiver;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.location.Location;
+import android.location.LocationListener;
+import android.location.LocationManager;
+import android.media.AudioManager;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.provider.AlarmClock;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+public class MainActivity extends Activity {
+    static final int REQ_PICK = 1;
+    private static final int REQ_LOCATION = 2;
+    private static final Locale PT_BR = new Locale("pt", "BR");
+
+    private Prefs prefs;
+    private final Handler handler = new Handler();
+
+    private float k = 1f; // escala conforme a altura da tela (base: 720dp)
+    private int accent;
+
+    private TextView clock, date, speed, speedUnit, gpsStatus;
+    private final TextView[] tileSubtitles = new TextView[Slots.ALL.length];
+    private final Slots.Target[] targets = new Slots.Target[Slots.ALL.length];
+    private boolean tilesDirty = true;
+
+    private LocationManager locationManager;
+    private long lastFixAt;
+    private boolean listening;
+
+    // ---------------------------------------------------------------- ciclo de vida
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        prefs = new Prefs(this);
+        Ui.loadFonts(this);
+        locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
+
+        IntentFilter pkg = new IntentFilter();
+        pkg.addAction(Intent.ACTION_PACKAGE_ADDED);
+        pkg.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        pkg.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        pkg.addDataScheme("package");
+        registerReceiver(packageReceiver, pkg);
+
+        buildUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        hideSystemBars();
+        IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
+        time.addAction(Intent.ACTION_TIME_CHANGED);
+        time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
+        registerReceiver(timeReceiver, time);
+        updateClock();
+        if (tilesDirty) refreshTiles();
+        startSpeed();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        try { unregisterReceiver(timeReceiver); } catch (IllegalArgumentException ignored) {}
+        stopSpeed();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        try { unregisterReceiver(packageReceiver); } catch (IllegalArgumentException ignored) {}
+        handler.removeCallbacksAndMessages(null);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
+    /** É a tela inicial: o botão voltar não deve fechar nada. */
+    @Override
+    public void onBackPressed() {}
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == REQ_PICK && res == RESULT_OK && data != null) {
+            String key = data.getStringExtra(AppsActivity.EXTRA_SLOT);
+            if (key == null) return;
+            if (data.getBooleanExtra(AppsActivity.EXTRA_RESET, false)) {
+                prefs.setSlot(key, null);
+            } else {
+                String cn = data.getStringExtra(AppsActivity.EXTRA_COMPONENT);
+                if (cn != null) prefs.setSlot(key, ComponentName.unflattenFromString(cn));
+            }
+            tilesDirty = true; // atualiza no onResume, que vem logo em seguida
+        }
+    }
+
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 19) {
+            getWindow().getDecorView().setSystemUiVisibility(
+                    View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                            | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_FULLSCREEN
+                            | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+    }
+
+    // ---------------------------------------------------------------- interface
+
+    private int px(float dp) { return Ui.dp(this, dp * k); }
+
+    private float sp(float v) { return v * k; }
+
+    private void buildUi() {
+        accent = prefs.accent();
+        float hDp = getResources().getDisplayMetrics().heightPixels
+                / getResources().getDisplayMetrics().density;
+        float wDp = getResources().getDisplayMetrics().widthPixels
+                / getResources().getDisplayMetrics().density;
+        k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundDrawable(new Backdrop(accent));
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(px(36), px(30), px(30), px(28));
+        root.addView(row, new FrameLayout.LayoutParams(-1, -1));
+
+        row.addView(buildLeft(), new LinearLayout.LayoutParams(0, -1, 0.37f));
+        View divider = new View(this);
+        divider.setBackgroundColor(Ui.LINE);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Math.max(1, px(1)), -1);
+        dl.setMargins(px(28), px(8), px(28), px(8));
+        row.addView(divider, dl);
+        row.addView(buildRight(), new LinearLayout.LayoutParams(0, -1, 0.63f));
+
+        setContentView(root);
+        tilesDirty = true;
+    }
+
+    private View buildLeft() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.HORIZONTAL);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView model = Ui.text(this, "C4 LOUNGE", sp(17), Ui.bold(), Ui.TEXT);
+        Ui.tracking(model, 0.22f);
+        brand.addView(model);
+        View bar = new View(this);
+        bar.setBackgroundColor(accent);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(px(2), px(16));
+        bl.setMargins(px(12), 0, px(12), 0);
+        brand.addView(bar, bl);
+        TextView version = Ui.text(this, "TENDANCE 2014", sp(14), Ui.light(), Ui.TEXT_DIM);
+        Ui.tracking(version, 0.18f);
+        brand.addView(version);
+        col.addView(brand);
+
+        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        clock = Ui.text(this, "00:00", sp(124), Ui.light(), Ui.TEXT);
+        Ui.tracking(clock, -0.02f);
+        clock.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openClockApp(); }
+        });
+        col.addView(clock);
+
+        date = Ui.text(this, "", sp(21), Ui.medium(), Ui.TEXT_DIM);
+        LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
+        dlp.setMargins(px(4), px(6), 0, 0);
+        col.addView(date, dlp);
+
+        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        col.addView(buildSpeedCard(), new LinearLayout.LayoutParams(-1, px(136)));
+
+        LinearLayout media = new LinearLayout(this);
+        media.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, px(84));
+        ml.setMargins(0, px(14), 0, 0);
+        media.addView(mediaButton(Glyph.PREV, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Faixa anterior"), weight(0, 7));
+        media.addView(mediaButton(Glyph.PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Tocar ou pausar"), weight(7, 7));
+        media.addView(mediaButton(Glyph.NEXT, KeyEvent.KEYCODE_MEDIA_NEXT, "Próxima faixa"), weight(7, 0));
+        col.addView(media, ml);
+        return col;
+    }
+
+    private LinearLayout.LayoutParams weight(int left, int right) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, 1f);
+        lp.setMargins(px(left), 0, px(right), 0);
+        return lp;
+    }
+
+    private View buildSpeedCard() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundDrawable(Ui.panel(this, accent, true));
+        card.setPadding(px(26), px(10), px(24), px(10));
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (hasLocationPermission()) return;
+                if (Build.VERSION.SDK_INT >= 23 && prefs.askedLocation()
+                        && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    // Usuário marcou "não perguntar de novo": abre os ajustes do app.
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", getPackageName(), null)));
+                    } catch (ActivityNotFoundException ignored) {}
+                    Toast.makeText(MainActivity.this, "Permita a localização para ver a velocidade",
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    askLocationPermission();
+                }
+            }
+        });
+
+        LinearLayout num = new LinearLayout(this);
+        num.setOrientation(LinearLayout.HORIZONTAL);
+        num.setGravity(Gravity.BOTTOM);
+        speed = Ui.text(this, "--", sp(76), Ui.bold(), Ui.TEXT);
+        speed.setMinWidth(px(130));
+        speed.setGravity(Gravity.RIGHT | Gravity.BOTTOM);
+        num.addView(speed);
+        speedUnit = Ui.text(this, "km/h", sp(20), Ui.medium(), accent);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
+        ul.setMargins(px(10), 0, 0, px(10));
+        num.addView(speedUnit, ul);
+        card.addView(num, new LinearLayout.LayoutParams(-2, -2));
+
+        card.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        LinearLayout info = new LinearLayout(this);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setGravity(Gravity.RIGHT);
+        TextView label = Ui.text(this, "VELOCIDADE GPS", sp(13), Ui.bold(), Ui.TEXT_DIM);
+        Ui.tracking(label, 0.16f);
+        info.addView(label);
+        gpsStatus = Ui.text(this, "", sp(15), Ui.medium(), Ui.TEXT_FAINT);
+        gpsStatus.setSingleLine(false);
+        gpsStatus.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
+        gl.setMargins(0, px(6), 0, 0);
+        info.addView(gpsStatus, gl);
+        card.addView(info, new LinearLayout.LayoutParams(-2, -2));
+        return card;
+    }
+
+    private View mediaButton(int glyph, final int keyCode, String description) {
+        FrameLayout b = new FrameLayout(this);
+        b.setBackgroundDrawable(Ui.panel(this, accent, false));
+        b.setContentDescription(description);
+        b.setClickable(true);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { sendMediaKey(keyCode); }
+        });
+        Glyph g = new Glyph(this, glyph, Ui.TEXT);
+        b.addView(g, new FrameLayout.LayoutParams(px(34), px(34), Gravity.CENTER));
+        return b;
+    }
+
+    private View buildRight() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        TextView hint = Ui.text(this, "Toque longo num atalho para trocar o app", sp(14), Ui.medium(), Ui.TEXT_FAINT);
+        hint.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        col.addView(hint, new LinearLayout.LayoutParams(-1, px(22)));
+
+        LinearLayout grid = new LinearLayout(this);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, 0, 1f);
+        gl.setMargins(0, px(14), 0, px(14));
+        col.addView(grid, gl);
+
+        int cols = 4;
+        for (int r = 0; r < 2; r++) {
+            LinearLayout line = new LinearLayout(this);
+            line.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, 0, 1f);
+            ll.setMargins(0, r == 0 ? 0 : px(7), 0, r == 0 ? px(7) : 0);
+            grid.addView(line, ll);
+            for (int c = 0; c < cols; c++) {
+                int i = r * cols + c;
+                LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(0, -1, 1f);
+                tl.setMargins(c == 0 ? 0 : px(7), 0, c == cols - 1 ? 0 : px(7), 0);
+                line.addView(buildTile(i), tl);
+            }
+        }
+
+        LinearLayout dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        col.addView(dock, new LinearLayout.LayoutParams(-1, px(84)));
+
+        View apps = dockButton(Glyph.APPS, "TODOS OS APPS", true);
+        apps.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, AppsActivity.class));
+            }
+        });
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(0, -1, 2.6f);
+        al.setMargins(0, 0, px(7), 0);
+        dock.addView(apps, al);
+
+        View color = dockButton(Glyph.PALETTE, "COR: " + Ui.ACCENT_NAMES[prefs.accentIndex()].toUpperCase(PT_BR), false);
+        color.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs.setAccentIndex((prefs.accentIndex() + 1) % Ui.ACCENTS.length);
+                buildUi();
+                refreshTiles();
+                updateClock();
+                updateSpeedText();
+                setGpsStatus(gpsStatusText);
+            }
+        });
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1.4f);
+        cl.setMargins(px(7), 0, 0, 0);
+        dock.addView(color, cl);
+        return col;
+    }
+
+    private View dockButton(int glyph, String label, boolean accentGlyph) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.HORIZONTAL);
+        b.setGravity(Gravity.CENTER);
+        b.setBackgroundDrawable(Ui.panel(this, accent, false));
+        b.setClickable(true);
+        b.addView(new Glyph(this, glyph, accent), new LinearLayout.LayoutParams(px(28), px(28)));
+        TextView t = Ui.text(this, label, sp(17), Ui.bold(), accentGlyph ? Ui.TEXT : Ui.TEXT_DIM);
+        Ui.tracking(t, 0.14f);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.setMargins(px(14), 0, 0, 0);
+        b.addView(t, tl);
+        return b;
+    }
+
+    private View buildTile(final int i) {
+        final Slots.Slot slot = Slots.ALL[i];
+        LinearLayout tile = new LinearLayout(this);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER_HORIZONTAL);
+        tile.setBackgroundDrawable(Ui.panel(this, accent, false));
+        tile.setPadding(px(16), px(18), px(16), px(16));
+        tile.setClickable(true);
+        tile.setLongClickable(true);
+        tile.setContentDescription(slot.title);
+
+        tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        tile.addView(new Glyph(this, slot.glyph, accent), new LinearLayout.LayoutParams(px(58), px(58)));
+        tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+
+        TextView title = Ui.text(this, slot.title.toUpperCase(PT_BR), sp(17), Ui.bold(), Ui.TEXT);
+        Ui.tracking(title, 0.08f);
+        title.setGravity(Gravity.CENTER);
+        tile.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView sub = Ui.text(this, "", sp(13), Ui.medium(), Ui.TEXT_FAINT);
+        sub.setGravity(Gravity.CENTER);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.setMargins(0, px(5), 0, 0);
+        tile.addView(sub, sl);
+        tileSubtitles[i] = sub;
+
+        tile.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTile(i); }
+        });
+        tile.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { pickApp(slot); return true; }
+        });
+        return tile;
+    }
+
+    // ---------------------------------------------------------------- atalhos
+
+    private void refreshTiles() {
+        List<ResolveInfo> apps = Slots.launchables(getPackageManager());
+        String[] labels = Slots.labels(getPackageManager(), apps);
+        for (int i = 0; i < Slots.ALL.length; i++) {
+            targets[i] = Slots.resolve(this, Slots.ALL[i], prefs, apps, labels);
+            if (tileSubtitles[i] == null) continue;
+            if (targets[i] == null) {
+                tileSubtitles[i].setText("Toque para escolher");
+                tileSubtitles[i].setTextColor(Ui.alpha(accent, 0.8f));
+            } else {
+                tileSubtitles[i].setText(targets[i].label);
+                tileSubtitles[i].setTextColor(Ui.TEXT_FAINT);
+            }
+        }
+        tilesDirty = false;
+    }
+
+    private void openTile(int i) {
+        Slots.Target t = targets[i];
+        if (t == null) {
+            pickApp(Slots.ALL[i]);
+            return;
+        }
+        try {
+            startActivity(t.intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            Toast.makeText(this, "Não foi possível abrir " + t.label, Toast.LENGTH_SHORT).show();
+            tilesDirty = true;
+            refreshTiles();
+        }
+    }
+
+    private void pickApp(Slots.Slot slot) {
+        Intent i = new Intent(this, AppsActivity.class);
+        i.putExtra(AppsActivity.EXTRA_SLOT, slot.key);
+        startActivityForResult(i, REQ_PICK);
+    }
+
+    private void openClockApp() {
+        try {
+            startActivity(new Intent(AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (ActivityNotFoundException e) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_DATE_SETTINGS));
+            } catch (ActivityNotFoundException ignored) {}
+        }
+    }
+
+    private void sendMediaKey(int keyCode) {
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        long now = SystemClock.uptimeMillis();
+        am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0));
+        am.dispatchMediaKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, keyCode, 0));
+    }
+
+    // ---------------------------------------------------------------- relógio
+
+    private void updateClock() {
+        if (clock == null) return;
+        Date now = new Date();
+        boolean is24 = android.text.format.DateFormat.is24HourFormat(this);
+        clock.setText(new SimpleDateFormat(is24 ? "HH:mm" : "h:mm", PT_BR).format(now));
+        String d = new SimpleDateFormat("EEEE, d 'de' MMMM", PT_BR).format(now);
+        date.setText(d.substring(0, 1).toUpperCase(PT_BR) + d.substring(1));
+    }
+
+    private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { updateClock(); }
+    };
+
+    private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            tilesDirty = true;
+            refreshTiles();
+        }
+    };
+
+    // ---------------------------------------------------------------- velocímetro GPS
+
+    private boolean hasLocationPermission() {
+        return Build.VERSION.SDK_INT < 23
+                || checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askLocationPermission() {
+        if (Build.VERSION.SDK_INT >= 23) {
+            prefs.setAskedLocation();
+            requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}, REQ_LOCATION);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] results) {
+        if (req == REQ_LOCATION) startSpeed();
+    }
+
+    private void startSpeed() {
+        if (locationManager == null) {
+            setGpsStatus("Central sem GPS");
+            return;
+        }
+        if (!hasLocationPermission()) {
+            setGpsStatus("Toque para ativar");
+            if (!prefs.askedLocation()) askLocationPermission();
+            return;
+        }
+        if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+            setGpsStatus("GPS desligado");
+            return;
+        }
+        if (!listening) {
+            try {
+                locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 500, 0, locationListener);
+                listening = true;
+            } catch (SecurityException | IllegalArgumentException e) {
+                setGpsStatus("GPS indisponível");
+                return;
+            }
+        }
+        handler.removeCallbacks(staleCheck);
+        handler.post(staleCheck);
+    }
+
+    private void stopSpeed() {
+        handler.removeCallbacks(staleCheck);
+        if (listening && locationManager != null) {
+            try { locationManager.removeUpdates(locationListener); } catch (SecurityException ignored) {}
+        }
+        listening = false;
+    }
+
+    private int lastSpeedKmh = -1;
+
+    private void updateSpeedText() {
+        if (speed == null) return;
+        speed.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
+    }
+
+    private String gpsStatusText = "";
+
+    private void setGpsStatus(String s) {
+        gpsStatusText = s;
+        if (gpsStatus != null) gpsStatus.setText(s);
+        if (speedUnit != null) speedUnit.setTextColor(listening && lastSpeedKmh >= 0 ? accent : Ui.TEXT_FAINT);
+    }
+
+    private final Runnable staleCheck = new Runnable() {
+        @Override public void run() {
+            if (SystemClock.elapsedRealtime() - lastFixAt > 4000) {
+                lastSpeedKmh = -1;
+                updateSpeedText();
+                setGpsStatus("Procurando satélites");
+            }
+            handler.postDelayed(this, 1000);
+        }
+    };
+
+    private final LocationListener locationListener = new LocationListener() {
+        @Override public void onLocationChanged(Location l) {
+            lastFixAt = SystemClock.elapsedRealtime();
+            float ms = l.hasSpeed() ? l.getSpeed() : 0f;
+            int kmh = Math.round(ms * 3.6f);
+            lastSpeedKmh = kmh < 2 ? 0 : kmh; // ignora a oscilação parado
+            updateSpeedText();
+            setGpsStatus("Sinal OK");
+        }
+        @Override public void onStatusChanged(String p, int s, Bundle b) {}
+        @Override public void onProviderEnabled(String p) { startSpeed(); }
+        @Override public void onProviderDisabled(String p) {
+            lastSpeedKmh = -1;
+            updateSpeedText();
+            setGpsStatus("GPS desligado");
+        }
+    };
+}
