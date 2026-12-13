@@ -5,13 +5,13 @@ final class RenderSpec {
     private RenderSpec() {}
 
     /** Área do carro (toque acende/apaga os faróis). */
-    static final float CAR_L = 378.0f, CAR_T = 194.5f, CAR_R = 1218.0f, CAR_B = 596.0f;
+    static final float CAR_L = 378.0f, CAR_T = 182.6f, CAR_R = 1218.0f, CAR_B = 595.5f;
 
     /** Cada luz: x, y, raio do brilho, força (0–1). */
     static final float[] LIGHTS = {
-            798.0f, 390.8f, 138.2f, 1.00f,
-            417.5f, 393.3f, 66.1f, 0.80f,
-            785.5f, 481.9f, 72.1f, 0.90f,
-            406.0f, 481.9f, 63.1f, 0.70f,
+            777.5f, 373.8f, 186.7f, 1.00f,
+            427.7f, 388.8f, 66.2f, 0.80f,
+            784.0f, 469.1f, 57.2f, 0.90f,
+            404.1f, 469.1f, 48.2f, 0.70f,
     };
 }

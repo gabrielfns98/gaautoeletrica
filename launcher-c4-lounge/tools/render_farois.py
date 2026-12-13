@@ -31,6 +31,16 @@ def main(src, maskp, lightsp, outdir, javap):
     sw, sh = im.size
     a = np.asarray(im).astype(np.float32) / 255
     m = np.asarray(Image.open(maskp).convert("RGBA").getchannel("A")).astype(np.float32) / 255
+    # Fundo do render (branco ou preto): tira a cor dele das bordas semitransparentes,
+    # senão sobra um contorno claro em volta do carro no fundo escuro.
+    border = np.concatenate([a[:8].reshape(-1, 3), a[-8:].reshape(-1, 3), a[:, :8].reshape(-1, 3), a[:, -8:].reshape(-1, 3)])
+    bgc = np.median(border, axis=0)
+    mi = Image.fromarray((m * 255).astype(np.uint8)).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    m = np.minimum(m, np.asarray(mi).astype(np.float32) / 255)
+    am = np.clip(m, 1e-3, 1)[..., None]
+    edge = ((m > 0.02) & (m < 0.98))[..., None]
+    a = np.where(edge, np.clip((a - (1 - am) * bgc) / am, 0, 1), a)
+
     spec = json.load(open(lightsp))
     lights = spec["luzes"] if isinstance(spec, dict) else spec
     wheels = spec.get("rodas", []) if isinstance(spec, dict) else []
@@ -41,7 +51,7 @@ def main(src, maskp, lightsp, outdir, javap):
     for R in wheels:
         d = np.sqrt(((xx0 - R["x"]) / R["rx"]) ** 2 + ((yy0 - R["y"]) / R["ry"]) ** 2)
         wgt = (1 - smooth(0.85, 1.05, d))[..., None]
-        black = (0.05 + 0.70 * lum0 ** 1.6)[..., None] * np.array([1.0, 1.02, 1.06], np.float32)
+        black = (0.04 + 0.42 * lum0 ** 2.2)[..., None] * np.array([1.0, 1.02, 1.06], np.float32)
         a = a * (1 - wgt) + np.minimum(a, black) * wgt
 
     # --- versão apagada: dentro de cada luz, as partes claras viram vidro escuro.

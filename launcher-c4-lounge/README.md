@@ -34,9 +34,12 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   iluminação do painel do carro.
 - **Dois visuais** (botão **VISUAL** no rodapé): **Garagem**, o padrão, com a foto do carro no fundo,
   relógio, música, velocidade e consumo em cartões em volta e os 8 atalhos numa barra embaixo; e
-  **Clássico**, com os blocos grandes. No Garagem, **VISUAL** → "Foto do carro" troca entre a
-  **foto inteira** (padrão: a foto de verdade, com o fundo escurecido e desfocado em volta do carro),
-  a **recortada** (carro num estúdio escuro) e **sem foto**. As fotos ficam em
+  **Clássico**, com os blocos grandes. No Garagem, **VISUAL** → "Foto do carro" troca entre o
+  **render 3D** (padrão: o carro em render, à direita, com velocidade e consumo numa coluna à
+  esquerda; **tocar no carro acende ou apaga os faróis**), a **foto inteira** (a foto de verdade, com
+  o fundo escurecido e desfocado em volta do carro), a **recortada** (carro num estúdio escuro) e
+  **sem foto**. As imagens do render são feitas por `tools/render_farois.py` (versão acesa e apagada,
+  rodas pretas; posições em `tools/render_farois_luzes.json`). As fotos ficam em
   `app/res/drawable-nodpi/garage_photo.jpg` (1280×720) e `garage_car.png`.
 - **Abertura Citroën**: quando a central liga, o launcher toca a animação da Citroën em tela cheia
   (cerca de 6 s) antes de mostrar a tela inicial. Toque na tela para pular. O botão **VISUAL**, no
