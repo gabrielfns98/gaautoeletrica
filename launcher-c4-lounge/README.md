@@ -67,6 +67,50 @@ próximo do real.
   Com ele a central fica sem internet enquanto conectada à rede do adaptador.
 - Adaptadores "v2.1" muito baratos às vezes não respondem a todos os comandos. Os "v1.5" costumam ir melhor.
 
+## Tela de inicialização (boot)
+
+A pasta [`boot/`](boot/) tem uma tela de inicialização no visual do launcher: o mostrador acende, o
+ponteiro varre até o fim e volta (como o painel do C4 Lounge faz ao ligar) e o nome aparece.
+Veja como fica em `boot/preview.mp4`.
+
+| Arquivo | Para quê |
+|---|---|
+| `logo-1280x720.png` / `.jpg` / `.bmp` | Logo parado, para centrais que deixam trocar o logo de inicialização |
+| `bootanimation.zip` | Animação de boot do Android (precisa de root) |
+| `preview.mp4` | Só para ver como fica |
+
+**Existem duas telas na inicialização**, e cada central troca de um jeito:
+
+1. **Logo de boot** (a primeira imagem, parada). Muitas vezes é ele que mostra o "Powered by Android".
+   Em várias centrais dá para trocar sem root: *Configurações → Configurações de fábrica*
+   (pede uma senha, que varia de modelo e costuma estar no manual ou com quem vendeu) → **Logo** →
+   opção de logo personalizado / do pendrive → escolha um dos arquivos `logo-1280x720`.
+   Algumas pedem PNG, outras BMP ou JPG, e algumas pedem um nome de arquivo específico na raiz do
+   pendrive: confira no manual. Se o menu de fábrica não tiver opção de logo, este logo só muda
+   gravando a partição de boot com a ferramenta do fabricante. **Não faça isso sem a ferramenta
+   e o arquivo certos do seu modelo: dá para travar a central.**
+2. **Animação de boot** (roda enquanto o Android carrega). Para trocar precisa de **root**.
+   Faça backup da original antes:
+
+   ```sh
+   adb push boot/bootanimation.zip /sdcard/
+   adb shell
+   su
+   ls /system/media /product/media /oem/media 2>/dev/null   # descubra onde fica a bootanimation.zip
+   mount -o rw,remount /system                               # (ou a partição onde ela estiver)
+   cp /system/media/bootanimation.zip /sdcard/bootanimation-original.zip
+   cp /sdcard/bootanimation.zip /system/media/bootanimation.zip
+   chmod 644 /system/media/bootanimation.zip
+   reboot
+   ```
+
+Para outra cor ou resolução, gere de novo (precisa do Pillow; o vídeo precisa do ffmpeg):
+
+```sh
+python3 boot/make_boot.py --cor FFB13B                    # âmbar
+python3 boot/make_boot.py --largura 1024 --altura 600     # tela 1024x600
+```
+
 ## Instalar na central
 
 1. Copie `dist/c4-lounge-launcher.apk` para um pendrive e abra pelo gerenciador de arquivos da central
