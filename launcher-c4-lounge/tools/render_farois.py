@@ -41,7 +41,7 @@ def main(src, maskp, lightsp, outdir, javap):
     for R in wheels:
         d = np.sqrt(((xx0 - R["x"]) / R["rx"]) ** 2 + ((yy0 - R["y"]) / R["ry"]) ** 2)
         wgt = (1 - smooth(0.85, 1.05, d))[..., None]
-        black = (0.035 + 0.42 * lum0 ** 2.4)[..., None] * np.array([1.0, 1.02, 1.06], np.float32)
+        black = (0.05 + 0.70 * lum0 ** 1.6)[..., None] * np.array([1.0, 1.02, 1.06], np.float32)
         a = a * (1 - wgt) + np.minimum(a, black) * wgt
 
     # --- versão apagada: dentro de cada luz, as partes claras viram vidro escuro.
