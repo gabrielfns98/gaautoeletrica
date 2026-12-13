@@ -126,6 +126,9 @@ final class GarageBackdrop extends View {
 
     private static float scale(int w, int h) { return Math.min(w / DW, h / DH); }
 
+    /** O render 3D com faróis está na tela (as imagens carregaram). */
+    boolean isRender() { return renderOff != null; }
+
     /** Escala de "preencher a tela" usada pelas fotos de 1280×720. */
     private float coverScale() { return Math.max(getWidth() / DW, getHeight() / DH); }
 

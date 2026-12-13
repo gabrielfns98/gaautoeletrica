@@ -547,7 +547,8 @@ public class MainActivity extends Activity {
     private View buildGarage() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF06090C);
-        root.addView(new GarageBackdrop(this, accent, prefs.carPhoto(), prefs), new FrameLayout.LayoutParams(-1, -1));
+        GarageBackdrop backdrop = new GarageBackdrop(this, accent, prefs.carPhoto(), prefs);
+        root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
 
         // Relógio
         LinearLayout top = new LinearLayout(this);
@@ -569,8 +570,25 @@ public class MainActivity extends Activity {
         root.addView(top, at(-2, -2, Gravity.TOP | Gravity.LEFT, 40, 28, 0, 0));
 
         root.addView(buildPlayer(), at(px(396), -2, Gravity.TOP | Gravity.RIGHT, 0, 28, 36, 0));
-        root.addView(buildGarageSpeed(), at(px(218), -2, Gravity.TOP | Gravity.LEFT, 36, 318, 0, 0));
-        root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));
+        if (backdrop.isRender()) {
+            // Carro em render à direita: velocidade e consumo numa coluna à esquerda,
+            // embaixo do relógio, para nada ficar na frente do carro.
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            View spd = buildGarageSpeed();
+            col.addView(spd, new LinearLayout.LayoutParams(-1, -2));
+            View co = buildGarageConsumption();
+            LinearLayout.LayoutParams cl2 = new LinearLayout.LayoutParams(-1, -2);
+            cl2.setMargins(0, px(12), 0, 0);
+            col.addView(co, cl2);
+            speed.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp(54));
+            obdValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp(54));
+            obdSub.setMaxLines(3);
+            root.addView(col, at(px(290), -2, Gravity.TOP | Gravity.LEFT, 36, 196, 0, 0));
+        } else {
+            root.addView(buildGarageSpeed(), at(px(218), -2, Gravity.TOP | Gravity.LEFT, 36, 318, 0, 0));
+            root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));
+        }
         root.addView(buildGarageDock(), at(-1, px(96), Gravity.BOTTOM, 36, 0, 36, 22));
         return root;
     }

@@ -13,8 +13,10 @@ import numpy as np
 from PIL import Image, ImageFilter
 
 W, H = 1280, 720
-CAR_W = 720          # largura do carro na tela (cabe entre os cartões)
-CAR_CX, CAR_BOTTOM = 624, 588
+# O carro fica à direita, livre: os cartões vão numa coluna à esquerda (x até ~330)
+# e a barra de apps começa em y = 602.
+CAR_W = 820
+CAR_CX, CAR_BOTTOM = 798, 586
 
 
 def smooth(e0, e1, x):
@@ -57,14 +59,14 @@ def main(src, maskp, lightsp, outdir, javap):
 
     # --- fundo de estúdio (o mesmo do visual recortado)
     gy, gx = np.mgrid[0:H, 0:W].astype(np.float32)
-    r = np.sqrt((gx - 640) ** 2 + (gy - 432) ** 2) / 960
+    r = np.sqrt((gx - CAR_CX) ** 2 + (gy - 432) ** 2) / 960
     c0, c1, c2 = [np.array(c, np.float32) / 255 for c in ((0x16, 0x21, 0x2B), (0x0C, 0x12, 0x18), (0x06, 0x09, 0x0C))]
     t1 = np.clip(r / 0.5, 0, 1)[..., None]
     t2 = np.clip((r - 0.5) / 0.5, 0, 1)[..., None]
     bg = np.where(r[..., None] < 0.5, c0 * (1 - t1) + c1 * t1, c1 * (1 - t2) + c2 * t2)
-    spot = np.clip(1 - np.sqrt(((gx - 640) / 520) ** 2 + ((gy - 380) / 230) ** 2), 0, 1) ** 1.6
+    spot = np.clip(1 - np.sqrt(((gx - CAR_CX) / 540) ** 2 + ((gy - 400) / 240) ** 2), 0, 1) ** 1.6
     bg = bg + spot[..., None] * np.array([0.62, 0.85, 1.0], np.float32) * 0.11
-    floor = np.clip(1 - np.sqrt(((gx - 640) / 560) ** 2 + ((gy - CAR_BOTTOM) / 70) ** 2), 0, 1) ** 1.4
+    floor = np.clip(1 - np.sqrt(((gx - CAR_CX) / 600) ** 2 + ((gy - CAR_BOTTOM) / 70) ** 2), 0, 1) ** 1.4
     bg = bg + floor[..., None] * np.array([0.47, 0.67, 0.82], np.float32) * 0.10
     # sombra embaixo do carro
     sh_img = Image.new("L", (W, H), 0)
