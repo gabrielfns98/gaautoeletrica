@@ -114,7 +114,7 @@ public class GaugeActivity extends Activity {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, 0, 1f);
         gl.setMargins(0, px(8), 0, px(8));
         root.addView(gauges, gl);
-        rpm = new GaugeView(this, "ROTAÇÃO", "x1000 rpm", 0, 7000, 6200, 1000, 1000, 0, accent).withPeak();
+        rpm = new GaugeView(this, "ROTAÇÃO", "rpm", 0, 7000, 6200, 1000, 1000, 0, accent).withPeak();
         speed = new GaugeView(this, "VELOCIDADE", "km/h", 0, 220, Double.NaN, 20, 1, 0, accent).withPeak();
         coolant = new GaugeView(this, "MOTOR", "°C", 40, 130, 108, 30, 1, 0, accent);
         volts = new GaugeView(this, "BATERIA", "V", 10, 16, 15.2, 2, 1, 1, accent).redBelow(12);

@@ -143,20 +143,32 @@ final class GaugeView extends View {
                     cx + (float) Math.cos(a) * r2, cy + (float) Math.sin(a) * r2, tick);
         }
 
-        // Rótulo e valor
-        txt.setColor(Ui.TEXT_DIM);
-        txt.setTypeface(Ui.bold());
-        txt.setTextSize(size * 0.06f);
-        c.drawText(label, cx, cy - r * 0.38f, txt);
+        // Valor no vão de baixo, encolhido se for largo para não encostar nos números da escala;
+        // embaixo dele, o nome e a unidade numa linha só (em cima ficava sobre a escala).
         txt.setColor(Ui.TEXT);
         txt.setTypeface(Ui.light());
-        txt.setTextSize(size * 0.2f);
+        float vs = size * 0.17f;
+        txt.setTextSize(vs);
         String val = Double.isNaN(target) ? "--" : Ui.num(target, decimals);
-        c.drawText(val, cx, cy + r * 0.52f, txt);
-        txt.setColor(accent);
+        float vw = txt.measureText(val), maxW = r * 0.64f;
+        if (vw > maxW) txt.setTextSize(vs * maxW / vw);
+        c.drawText(val, cx, cy + r * 0.62f, txt);
+        float ls = size * 0.05f;
+        txt.setTextSize(ls);
+        txt.setTypeface(Ui.bold());
+        String name = label + "  ";
+        float nw = txt.measureText(name);
         txt.setTypeface(Ui.medium());
-        txt.setTextSize(size * 0.06f);
-        c.drawText(unit, cx, cy + r * 0.72f, txt);
+        float uw = txt.measureText(unit);
+        float x0 = cx - (nw + uw) / 2, ly = cy + r * 0.8f;
+        txt.setTextAlign(Paint.Align.LEFT);
+        txt.setTypeface(Ui.bold());
+        txt.setColor(Ui.TEXT_DIM);
+        c.drawText(name, x0, ly, txt);
+        txt.setTypeface(Ui.medium());
+        txt.setColor(accent);
+        c.drawText(unit, x0 + nw, ly, txt);
+        txt.setTextAlign(Paint.Align.CENTER);
 
         // Ponteiro
         if (!Double.isNaN(shown)) {
