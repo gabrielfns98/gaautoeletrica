@@ -45,6 +45,8 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     /** O adaptador respondeu nesta tentativa (mesmo com o carro desligado). */
     private volatile boolean adapterAnswered;
     private final Alerts alerts = new Alerts();
+    private FuelInfo fuelInfo;
+    private long fuelInfoAt;
 
     /** Última busca por aparelhos Bluetooth ainda não pareados. */
     private long lastDiscovery;
@@ -611,7 +613,13 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             store.add(dt, Double.isNaN(r.speed) ? 0 : r.speed, r.litersPerHour, r.time);
         }
         if (!Obd.connected || (!Double.isNaN(r.rpm) && !"Conectado".equals(Obd.status))) Obd.setStatus("Conectado", true);
-        String fresh = alerts.update(r, r.time);
+        if (fuelInfo == null || r.time - fuelInfoAt > 30000) { // autonomia muda devagar
+            fuelInfo = FuelInfo.get(prefs, store, r);
+            fuelInfoAt = r.time;
+        }
+        FuelPlan.Advice adv = fuelInfo.advice;
+        String hint = adv.best < 0 ? null : adv.best == Fuel.ETHANOL ? "etanol" : "gasolina";
+        String fresh = alerts.update(r, r.time, fuelInfo.rangeKm, hint);
         Obd.alert = alerts.active();
         // Com som só o que é grave (motor esquentando, bateria/alternador); luz de injeção e
         // motor frio aparecem só na tela, para não apitar toda vez que o carro liga.

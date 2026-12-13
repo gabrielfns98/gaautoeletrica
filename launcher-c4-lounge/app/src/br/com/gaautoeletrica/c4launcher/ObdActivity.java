@@ -303,7 +303,7 @@ public class ObdActivity extends Activity {
             @Override public void onClick(View v) { showRefuel(); }
         }));
         tankAvg = bigAverage(tank);
-        tankRows = rows(tank, new String[]{"Distância", "Combustível", "Custo", "Custo por km", "No tanque", "Abastecido há"});
+        tankRows = rows(tank, new String[]{"Distância", "Combustível", "Custo", "Custo por km", "No tanque", "Autonomia"});
         row.addView(tank, cardLp(1f, 7, 0));
 
         // Sensores
@@ -494,9 +494,10 @@ public class ObdActivity extends Activity {
         double tankCost = tk.liters * prefs.price(tk.fuelType);
         tankRows[2].setText(Ui.money(tankCost));
         tankRows[3].setText(tk.km >= 1 ? Ui.money(tankCost / tk.km) : "--");
-        tankRows[4].setText(Fuel.NAMES[tk.fuelType].split(" ")[0]);
-        long days = (System.currentTimeMillis() - tk.startedAt) / (24L * 3600 * 1000);
-        tankRows[5].setText(days == 0 ? "hoje" : days == 1 ? "1 dia" : days + " dias");
+        FuelInfo fi = FuelInfo.get(prefs, store, r);
+        String fuelName = Fuel.NAMES[tk.fuelType].split(" ")[0];
+        tankRows[4].setText(Double.isNaN(fi.litersLeft) ? fuelName : fuelName + " · " + Ui.num(fi.litersLeft, 0) + " L");
+        tankRows[5].setText(Double.isNaN(fi.rangeKm) ? "encha e toque ABASTECI" : "≈ " + Ui.num(fi.rangeKm, 0) + " km");
 
         gaugeValues[0].setText(r == null ? "--" : Ui.num(r.rpm, 0));
         gaugeValues[1].setText(r == null ? "--" : Ui.num(r.coolant, 0));
@@ -580,6 +581,23 @@ public class ObdActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(px(28), px(12), px(28), 0);
 
+        final FuelInfo before = FuelInfo.get(prefs, store, Obd.connected ? Obd.last : null);
+        FuelPlan.Advice adv = before.advice;
+        TextView best = new TextView(this);
+        best.setText(adv.headline());
+        best.setTextColor(accent);
+        best.setTextSize(19);
+        best.setTypeface(Ui.bold());
+        box.addView(best);
+        TextView costs = new TextView(this);
+        costs.setText("Gasolina: " + FuelInfo.costLine(adv, Fuel.GASOLINE) + "\nEtanol: " + FuelInfo.costLine(adv, Fuel.ETHANOL)
+                + "\nCom os preços salvos. \"Medido\" = média real deste carro; \"estimado\" = calculado até rodar "
+                + Ui.num(FuelPlan.MIN_KM, 0) + " km com esse combustível.");
+        costs.setTextColor(Ui.TEXT_DIM);
+        costs.setTextSize(14);
+        costs.setPadding(0, px(4), 0, px(10));
+        box.addView(costs);
+
         TextView help = new TextView(this);
         help.setText("Escolha o que você colocou no tanque. Para deixar o consumo mais preciso, encha o tanque "
                 + "até o automático da bomba e informe os litros: o app compara com o que ele estimou e se ajusta. "
@@ -604,6 +622,12 @@ public class ObdActivity extends Activity {
         fl.setMargins(0, px(14), 0, px(4));
         box.addView(fuel, fl);
 
+        final android.widget.CheckBox full = new android.widget.CheckBox(this);
+        full.setText("Enchi o tanque (até o automático da bomba)");
+        full.setTextSize(16);
+        full.setChecked(true);
+        box.addView(full);
+
         box.addView(fieldLabel("Litros abastecidos (opcional, para calibrar)"));
         final EditText liters = numberField("Ex.: 42,30", "");
         box.addView(liters);
@@ -618,7 +642,7 @@ public class ObdActivity extends Activity {
 
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Abasteci")
-                .setView(box)
+                .setView(scroll(box))
                 .setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         int type = fuel.getCheckedRadioButtonId() - 100;
@@ -627,13 +651,19 @@ public class ObdActivity extends Activity {
                         if (p > 0) prefs.setPrice(type, p);
                         double l = parse(liters.getText().toString());
                         prefs.setFuelType(type);
-                        double ratio = store.refuel(prefs, l, type, System.currentTimeMillis());
+                        double ratio = store.refuel(prefs, full.isChecked() ? l : 0, type, System.currentTimeMillis());
+                        // Autonomia: tanque cheio = 60 L; senão o que havia mais o que entrou.
+                        double prev = before.litersLeft;
+                        prefs.setTankStartLiters(full.isChecked() ? FuelPlan.TANK_L
+                                : l > 0 && !Double.isNaN(prev) ? Math.min(FuelPlan.TANK_L, prev + l) : -1);
                         String msg;
                         if (!Double.isNaN(ratio)) {
                             int diff = (int) Math.round((ratio - 1) * 100);
                             msg = diff == 0 ? "Estimativa certinha! Calibração mantida."
                                     : "Calibrado: a estimativa estava " + Math.abs(diff) + "% "
                                     + (diff > 0 ? "abaixo" : "acima") + " do real.";
+                        } else if (l > 0 && !full.isChecked()) {
+                            msg = "Abastecimento salvo. A calibração só é feita com o tanque cheio.";
                         } else if (l > 0) {
                             msg = "Tanque zerado. Para calibrar é preciso ter rodado com pelo menos 5 L estimados.";
                         } else {
@@ -645,6 +675,12 @@ public class ObdActivity extends Activity {
                 })
                 .setNegativeButton("CANCELAR", null)
                 .show();
+    }
+
+    private View scroll(View v) {
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(v);
+        return sv;
     }
 
     /** Rótulo fixo acima do campo (a dica do campo some quando há texto). */

@@ -195,6 +195,39 @@ public class ObdEngineTest {
         String a4 = al.update(rr, 29000);
         check(a4 != null && a4.startsWith("Luz de injeção acesa (1 código)"), "luz de injeção: " + a4);
 
+        // 7) Autonomia e álcool ou gasolina
+        java.util.List<Accum> trips = new java.util.ArrayList<>();
+        Accum g1 = new Accum(0, Fuel.GASOLINE); g1.km = 200; g1.liters = 20; trips.add(g1);   // 10 km/L
+        double[] m = FuelPlan.measured(trips);
+        check(Math.abs(m[0] - 10) < 1e-9 && Double.isNaN(m[1]), "média medida só da gasolina");
+        double ratio = FuelPlan.ethanolToGasoline(1, 1);
+        check(ratio > 0.66 && ratio < 0.73, String.format("etanol rende %.2f da gasolina", ratio));
+        FuelPlan.Advice adv = FuelPlan.advise(m, 6.29, 3.99, 1, 1);
+        System.out.printf("gasolina R$ %.3f/km  etanol R$ %.3f/km (%.1f km/L estimado) -> %s%n",
+                adv.costGas, adv.costEth, adv.kmLEth, adv.headline());
+        FuelPlan.Advice tie = FuelPlan.advise(m, 6.29, 4.29, 1, 1);
+        check(tie.best < 0, "etanol a 68% do preço (rende 70%): tanto faz");
+        check(adv.best == Fuel.ETHANOL && adv.measuredGas && !adv.measuredEth, "etanol a 63% do preço compensa");
+        FuelPlan.Advice adv2 = FuelPlan.advise(m, 6.29, 4.79, 1, 1);
+        check(adv2.best == Fuel.GASOLINE, "etanol a 76% do preço não compensa: " + adv2.headline());
+        Accum e1 = new Accum(0, Fuel.ETHANOL); e1.km = 160; e1.liters = 20; trips.add(e1);    // 8 km/L medido
+        FuelPlan.Advice adv3 = FuelPlan.advise(FuelPlan.measured(trips), 6.29, 4.79, 1, 1);
+        check(adv3.measuredEth && Math.abs(adv3.kmLEth - 8) < 1e-9 && adv3.best == Fuel.ETHANOL,
+                "com o etanol medido (8 km/L) passa a valer: " + adv3.headline());
+        check(Math.abs(FuelPlan.litersLeft(50, -1, 0) - 30) < 1e-9, "nível do sensor 50% = 30 L");
+        check(Math.abs(FuelPlan.litersLeft(Double.NaN, 60, 12.5) - 47.5) < 1e-9, "tanque cheio menos o gasto");
+        check(Double.isNaN(FuelPlan.litersLeft(Double.NaN, -1, 3)), "sem tanque cheio não inventa autonomia");
+        Accum tk = new Accum(0, Fuel.GASOLINE); tk.km = 5; tk.liters = 0.6;
+        check(FuelPlan.rangeKmL(tk, m) == 10, "tanque com poucos km usa a média medida");
+        Alerts ar = new Alerts();
+        ObdEngine.Reading rq = new ObdEngine.Reading(); rq.rpm = 800; rq.coolant = 90; rq.volts = 14;
+        String res = ar.update(rq, 0, 60, "etanol");
+        check(res != null && res.startsWith("Reserva: ≈ 60 km") && res.contains("etanol"), "alerta de reserva: " + res);
+        ar.update(rq, 1000, 90, null);
+        check(ar.active() != null, "reserva continua até passar de 100 km");
+        ar.update(rq, 2000, 400, null);
+        check(ar.active() == null, "reserva some depois de abastecer");
+
         System.out.println(fails == 0 ? "TUDO OK" : fails + " FALHA(S)");
         System.exit(fails == 0 ? 0 : 1);
     }

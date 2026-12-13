@@ -22,8 +22,22 @@ final class Alerts {
     String active() { return active; }
 
     /** Atualiza com uma leitura. Devolve o texto quando um alerta NOVO começa (para avisar), senão null. */
-    String update(ObdEngine.Reading r, long now) {
+    String update(ObdEngine.Reading r, long now) { return update(r, now, Double.NaN, null); }
+
+    private boolean reserve;
+
+    /**
+     * @param rangeKm autonomia estimada (NaN = não sabe)
+     * @param fuelHint combustível que compensa ("etanol"/"gasolina") para a dica da reserva, ou null
+     */
+    String update(ObdEngine.Reading r, long now, double rangeKm, String fuelHint) {
         boolean running = r.rpm > 500;
+        if (!Double.isNaN(rangeKm)) {
+            if (rangeKm < FuelPlan.RESERVE_KM) reserve = true;
+            else if (rangeKm > FuelPlan.RESERVE_OFF_KM) reserve = false;
+        } else {
+            reserve = false;
+        }
 
         if (!Double.isNaN(r.coolant)) {
             if (r.coolant >= HOT_ON) hot = true;
@@ -59,6 +73,9 @@ final class Alerts {
         } else if (r.mil) {
             next = "Luz de injeção acesa" + (r.dtcCount > 0 ? " (" + r.dtcCount + (r.dtcCount == 1 ? " código)" : " códigos)") : "")
                     + ". Toque em FALHAS para ver";
+        } else if (reserve) {
+            next = String.format(Locale.ROOT, "Reserva: ≈ %.0f km de autonomia", Math.max(0, rangeKm))
+                    + (fuelHint != null ? ". Compensa abastecer com " + fuelHint : "");
         } else if (cold) {
             next = String.format(Locale.ROOT, "Motor frio (%.0f °C): evite passar de 3.000 rpm", r.coolant);
         } else {
@@ -73,7 +90,7 @@ final class Alerts {
     }
 
     void reset() {
-        hot = lowV = highV = false;
+        hot = lowV = highV = reserve = false;
         lowVSince = -1;
         active = null;
     }

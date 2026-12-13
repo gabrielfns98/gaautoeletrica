@@ -1138,7 +1138,11 @@ public class MainActivity extends Activity {
         boolean obd = Obd.connected && r != null && !Double.isNaN(r.speed);
         if (obd) {
             speed.setText(String.valueOf((int) r.speed));
-            gpsStatus.setText("OBD2");
+            if (SystemClock.elapsedRealtime() - rangeAt > 15000) {
+                rangeAt = SystemClock.elapsedRealtime();
+                rangeKm = FuelInfo.get(prefs, TripStore.get(this), r).rangeKm;
+            }
+            gpsStatus.setText(Double.isNaN(rangeKm) ? "OBD2" : "OBD2 · autonomia ≈ " + Ui.num(rangeKm, 0) + " km");
             speedUnit.setTextColor(accent);
         } else {
             speed.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
@@ -1148,6 +1152,8 @@ public class MainActivity extends Activity {
     }
 
     private String gpsStatusText = "";
+    private long rangeAt = -100000;
+    private double rangeKm = Double.NaN;
 
     private void setGpsStatus(String s) {
         gpsStatusText = s;

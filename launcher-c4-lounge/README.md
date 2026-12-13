@@ -100,6 +100,17 @@ desligado e a ignição ligada, e só depois do conserto. Códigos P1xxx/P3xxx s
 launcher diz isso, mas o detalhe só sai em scanner da marca. O botão fica laranja com o número de códigos
 quando a luz de injeção está acesa (lido do 0101).
 
+**Álcool ou gasolina?** Em **ABASTECI**, o topo mostra qual compensa e o custo por km de cada um, com os preços
+salvos e o consumo real do carro (média das viagens com cada combustível, a partir de 30 km). Enquanto um dos
+combustíveis não foi medido, ele é estimado pelo outro: o etanol rende ≈ 70% da gasolina (energia de cada um,
+corrigida pelas calibrações). Diferença abaixo de 2% = "tanto faz".
+
+**Autonomia:** quantos km ainda dá para rodar, no cartão de velocidade da tela inicial ("OBD2 · autonomia ≈ 320 km")
+e no cartão "Desde o abastecimento". Usa o nível do tanque do sensor (PID 2F) se o carro informar; senão, os litros
+no último abastecimento (tanque cheio = 60 L; parcial = o que havia + o que entrou) menos o gasto desde então.
+Por isso só aparece depois do primeiro **ABASTECI** com "Enchi o tanque" marcado. Abaixo de 80 km aparece o aviso
+de **reserva**, com o combustível que compensa. A calibração agora só é feita com o tanque cheio.
+
 **Alertas:** com o OBD2 conectado, aparecem em laranja no cartão de consumo e no computador de bordo:
 - motor esquentando (≥ 108 °C; some abaixo de 103 °C), **com som**;
 - bateria/alternador: abaixo de 12,8 V por 20 s com o motor ligado, ou acima de 15,2 V, **com som**;

@@ -104,6 +104,15 @@ final class TripStore {
 
     synchronized List<Accum> historySnapshot() { return new ArrayList<>(history); }
 
+    /** Histórico mais a viagem atual (para médias por combustível). */
+    synchronized List<Accum> allTrips() {
+        List<Accum> all = new ArrayList<>(history);
+        all.add(trip);
+        return all;
+    }
+
+    synchronized Accum tankSnapshot() { return tank; }
+
     synchronized void saveIfDirty() { if (dirty) save(); }
 
     synchronized void save() {

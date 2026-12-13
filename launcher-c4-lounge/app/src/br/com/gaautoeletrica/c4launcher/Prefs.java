@@ -126,6 +126,11 @@ final class Prefs {
 
     boolean obdConfigured() { return obdKind() != null && obdAddress() != null; }
 
+    /** Litros no tanque logo depois do último abastecimento (-1 = não sabe). */
+    double tankStartLiters() { return p.getFloat("tank_start_l", -1f); }
+
+    void setTankStartLiters(double l) { p.edit().putFloat("tank_start_l", (float) l).apply(); }
+
     boolean autoConnect() { return p.getBoolean("obd_auto", true); }
 
     void setAutoConnect(boolean v) { p.edit().putBoolean("obd_auto", v).apply(); }
