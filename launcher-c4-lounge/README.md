@@ -3,6 +3,8 @@
 Launcher (tela inicial) Android para centrais multimídia instaladas no **Citroën C4 Lounge Tendance 2014**,
 pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e outras resoluções.
 
+**[⬇ Baixar o APK, a logo e a animação de inicialização](downloads/)**
+
 ![Prévia da tela inicial](preview.png)
 ![Prévia do computador de bordo](preview-obd.png)
 

@@ -1,0 +1,34 @@
+# Baixar: Launcher C4 Lounge + tela de inicialização Citroën
+
+Toque no nome do arquivo para baixar direto.
+
+## 1. Launcher (APK)
+
+**[⬇ c4-lounge-launcher-v1.1.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v1.1.apk)** (346 KB)
+
+Como instalar pelo navegador da central:
+
+1. Toque no link acima e espere o download terminar.
+2. Abra o arquivo baixado (pela notificação ou pelo app *Arquivos / Downloads*).
+3. Se aparecer o aviso de **fontes desconhecidas**, permita a instalação para o navegador (ou para o gerenciador de arquivos) e toque em **Instalar**.
+4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
+
+Na primeira vez, permita **Localização** (velocidade pelo GPS). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+## 2. Logo da Citroën (opção "Definir logo")
+
+- **[⬇ logo-citroen-1280x720.jpg](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/logo-citroen-1280x720.jpg)** (60 KB): tente este primeiro
+- [⬇ logo-citroen-1280x720.png](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/logo-citroen-1280x720.png) (92 KB)
+- [⬇ logo-citroen-1280x720.bmp](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/logo-citroen-1280x720.bmp) (2,6 MB): se a central só aceitar BMP
+
+Configurações → *Definir logo* → escolha o arquivo baixado (ou copie para a raiz de um pendrive FAT32).
+
+## 3. Animação de inicialização Citroën
+
+**[⬇ bootanimation.zip](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/bootanimation.zip)** (13,4 MB)
+
+Não descompacte e não mude o nome. Coloque na raiz de um pendrive FAT32, conecte na central e veja se o menu *Animação de inicialização* mostra uma opção nova além do "Powered by Android". Se não mostrar, a troca da animação precisa de root.
+
+> Não grave firmware ou arquivo `logo.bin` de outro modelo na central: isso pode travar o aparelho.
+>
+> O APK teve a assinatura e o alinhamento verificados, mas ainda não foi testado numa central de verdade.
