@@ -52,8 +52,9 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 Precisa de um adaptador **ELM327** (Bluetooth ou Wi-Fi) na tomada OBD2. No C4 Lounge ela fica embaixo do
 painel, do lado do motorista.
 
-- **Consumo instantâneo** em km/L, com gráfico dos últimos 2 minutos. Parado (abaixo de 5 km/h) não existe km/L
-  instantâneo: a tela inicial mostra a média da viagem em km/L e, embaixo, o gasto parado em L/h.
+- **Tela inicial: consumo médio da viagem** em km/L (número estável), com um gráfico de como a média evoluiu nos
+  últimos 20 minutos. O **consumo instantâneo** (que pula a cada acelerada) fica no computador de bordo, com
+  gráfico dos últimos 2 minutos; parado, ele mostra o gasto em L/h.
 - **Viagem atual**: média, distância, litros, tempo, velocidade média e custo em R$.
   Uma viagem nova começa sozinha quando o carro fica mais de 20 minutos desligado, e a anterior vai para o
   **histórico**, que guarda as últimas 60 viagens e o resumo dos últimos 30 dias.

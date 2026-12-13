@@ -312,7 +312,7 @@ public class MainActivity extends Activity {
 
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
-        TextView label = Ui.text(this, "CONSUMO", sp(12), Ui.bold(), Ui.TEXT_DIM);
+        TextView label = Ui.text(this, "CONSUMO MÉDIO", sp(12), Ui.bold(), Ui.TEXT_DIM);
         Ui.tracking(label, 0.16f);
         right.addView(label);
         LinearLayout val = new LinearLayout(this);
@@ -360,26 +360,12 @@ public class MainActivity extends Activity {
         TripStore store = TripStore.get(this);
         double avg = store.trip.kmPerLiter();
         if (Obd.connected) {
-            ObdEngine.Reading r = Obd.last;
-            double inst = Obd.instantKmL();
-            if (r != null && r.fuelCut) {
-                obdValue.setText("∞");
-                obdUnit.setText("km/L");
-            } else if (Double.isNaN(inst)) {
-                // Parado não existe km/L instantâneo (não anda): mostra a média da viagem em km/L
-                // e o gasto parado (L/h) embaixo.
-                obdValue.setText(avg > 0 && avg < 99 ? Ui.num(avg, 1) : "--");
-                obdUnit.setText("km/L");
-            } else {
-                obdValue.setText(Ui.num(Math.min(inst, 99), 1));
-                obdUnit.setText("km/L");
-            }
-            if (Double.isNaN(inst) && (r == null || !r.fuelCut)) {
-                obdSub.setText("Média da viagem · parado " + Ui.num(Obd.lph, 1) + " L/h · "
-                        + Ui.num(store.trip.km, 1) + " km");
-            } else {
-                obdSub.setText("Média " + Ui.num(avg, 1) + " · " + Ui.num(store.trip.km, 1) + " km");
-            }
+            // Sempre a média da viagem: o instantâneo pula a cada acelerada e confunde.
+            // O instantâneo continua no computador de bordo.
+            obdValue.setText(avg > 0 && avg < 99 ? Ui.num(avg, 1) : "--");
+            obdUnit.setText("km/L");
+            obdSub.setText("Média desta viagem · " + Ui.num(store.trip.km, 1) + " km");
+            sampleAverage(avg);
         } else {
             obdValue.setText(Ui.num(avg, 1));
             obdUnit.setText("km/L");
@@ -392,8 +378,29 @@ public class MainActivity extends Activity {
         String alert = Obd.connected ? Obd.alert : null;
         if (alert != null) obdSub.setText("⚠ " + alert);
         obdSub.setTextColor(alert != null ? ObdActivity.ALERT_COLOR : (Integer) obdSub.getTag());
-        if (garageSpark != null) garageSpark.setValues(Obd.sparkline());
+        if (garageSpark != null) garageSpark.setValues(avgTrend());
         updateSpeedText();
+    }
+
+    /** Média da viagem a cada 10 s (últimos 20 min) para o gráfico do cartão: curva suave. */
+    private static final int TREND = 120;
+    private final float[] trend = new float[TREND];
+    private int trendCount;
+    private long trendAt;
+
+    private void sampleAverage(double avg) {
+        long now = SystemClock.elapsedRealtime();
+        if (now - trendAt < 10000 || !(avg > 0 && avg < 99)) return;
+        trendAt = now;
+        System.arraycopy(trend, 1, trend, 0, TREND - 1);
+        trend[TREND - 1] = (float) avg;
+        if (trendCount < TREND) trendCount++;
+    }
+
+    private float[] avgTrend() {
+        float[] out = new float[trendCount];
+        System.arraycopy(trend, TREND - trendCount, out, 0, trendCount);
+        return out;
     }
 
     /** Motivo de não estar conectado, sem o "tentando de novo em X s". */
@@ -764,7 +771,7 @@ public class MainActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openObd(); }
         });
-        card.addView(glassLabel("CONSUMO"));
+        card.addView(glassLabel("CONSUMO MÉDIO"));
         obdValue = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
         obdUnit = Ui.text(this, "km/L", sp(18), Ui.medium(), accent);
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
