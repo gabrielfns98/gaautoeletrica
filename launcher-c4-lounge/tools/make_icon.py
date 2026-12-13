@@ -32,3 +32,15 @@ for name, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 
     os.makedirs(out, exist_ok=True)
     img.resize((px, px), Image.LANCZOS).save(os.path.join(out, "ic_launcher.png"), optimize=True)
 print("ok")
+
+# Ícone da notificação do OBD2: branco sobre transparente (o Android pinta)
+for name, px in {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}.items():
+    n = Image.new("RGBA", (480, 480), (0, 0, 0, 0))
+    nd = ImageDraw.Draw(n)
+    nd.arc([40, 40, 440, 440], start=135, end=405, fill=(255, 255, 255, 255), width=56)
+    nd.line([240, 240, 360, 140], fill=(255, 255, 255, 255), width=56)
+    nd.ellipse([200, 200, 280, 280], fill=(255, 255, 255, 255))
+    out = os.path.join(APP, "res", f"drawable-{name}")
+    os.makedirs(out, exist_ok=True)
+    n.resize((px, px), Image.LANCZOS).save(os.path.join(out, "ic_stat_obd.png"), optimize=True)
+print("ok notificação")

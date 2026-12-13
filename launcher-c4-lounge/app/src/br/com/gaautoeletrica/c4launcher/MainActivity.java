@@ -45,7 +45,9 @@ public class MainActivity extends Activity {
     private float k = 1f; // escala conforme a altura da tela (base: 720dp)
     private int accent;
 
-    private TextView clock, date, speed, speedUnit, gpsStatus;
+    private TextView clock, date, speed, speedUnit, gpsStatus, obdValue, obdUnit, obdSub;
+    private final android.widget.ImageView[] tileIcons = new android.widget.ImageView[Slots.ALL.length];
+    private final Glyph[] tileGlyphs = new Glyph[Slots.ALL.length];
     private final TextView[] tileSubtitles = new TextView[Slots.ALL.length];
     private final Slots.Target[] targets = new Slots.Target[Slots.ALL.length];
     private boolean tilesDirty = true;
@@ -73,6 +75,7 @@ public class MainActivity extends Activity {
         registerReceiver(packageReceiver, pkg);
 
         buildUi();
+        if (prefs.obdConfigured() && prefs.autoConnect() && !Obd.running) ObdService.start(this);
     }
 
     @Override
@@ -86,6 +89,8 @@ public class MainActivity extends Activity {
         updateClock();
         if (tilesDirty) refreshTiles();
         startSpeed();
+        Obd.addListener(obdRefresher);
+        updateObdCard();
     }
 
     @Override
@@ -93,6 +98,7 @@ public class MainActivity extends Activity {
         super.onPause();
         try { unregisterReceiver(timeReceiver); } catch (IllegalArgumentException ignored) {}
         stopSpeed();
+        Obd.removeListener(obdRefresher);
     }
 
     @Override
@@ -227,59 +233,121 @@ public class MainActivity extends Activity {
         return lp;
     }
 
+    /** Cartão duplo: velocidade (OBD2 ou GPS) à esquerda, consumo à direita. Abre o computador de bordo. */
     private View buildSpeedCard() {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setBackgroundDrawable(Ui.panel(this, accent, true));
-        card.setPadding(px(26), px(10), px(24), px(10));
+        card.setPadding(px(20), px(12), px(20), px(12));
+        card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                if (hasLocationPermission()) return;
-                if (Build.VERSION.SDK_INT >= 23 && prefs.askedLocation()
-                        && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
-                    // Usuário marcou "não perguntar de novo": abre os ajustes do app.
-                    try {
-                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                android.net.Uri.fromParts("package", getPackageName(), null)));
-                    } catch (ActivityNotFoundException ignored) {}
-                    Toast.makeText(MainActivity.this, "Permita a localização para ver a velocidade",
-                            Toast.LENGTH_LONG).show();
-                } else {
-                    askLocationPermission();
-                }
-            }
+            @Override public void onClick(View v) { openObd(); }
         });
 
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Obd.connected || hasLocationPermission()) openObd();
+                else onSpeedPermissionTap();
+            }
+        });
         LinearLayout num = new LinearLayout(this);
         num.setOrientation(LinearLayout.HORIZONTAL);
         num.setGravity(Gravity.BOTTOM);
-        speed = Ui.text(this, "--", sp(76), Ui.bold(), Ui.TEXT);
-        speed.setMinWidth(px(130));
+        speed = Ui.text(this, "--", sp(62), Ui.bold(), Ui.TEXT);
+        speed.setMinWidth(px(100));
         speed.setGravity(Gravity.RIGHT | Gravity.BOTTOM);
         num.addView(speed);
-        speedUnit = Ui.text(this, "km/h", sp(20), Ui.medium(), accent);
+        speedUnit = Ui.text(this, "km/h", sp(17), Ui.medium(), accent);
         LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
-        ul.setMargins(px(10), 0, 0, px(10));
+        ul.setMargins(px(8), 0, 0, px(8));
         num.addView(speedUnit, ul);
-        card.addView(num, new LinearLayout.LayoutParams(-2, -2));
-
-        card.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
-
-        LinearLayout info = new LinearLayout(this);
-        info.setOrientation(LinearLayout.VERTICAL);
-        info.setGravity(Gravity.RIGHT);
-        TextView label = Ui.text(this, "VELOCIDADE GPS", sp(13), Ui.bold(), Ui.TEXT_DIM);
-        Ui.tracking(label, 0.16f);
-        info.addView(label);
-        gpsStatus = Ui.text(this, "", sp(15), Ui.medium(), Ui.TEXT_FAINT);
-        gpsStatus.setSingleLine(false);
-        gpsStatus.setGravity(Gravity.RIGHT);
+        left.addView(num);
+        gpsStatus = Ui.text(this, "", sp(13), Ui.medium(), Ui.TEXT_FAINT);
+        gpsStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
-        gl.setMargins(0, px(6), 0, 0);
-        info.addView(gpsStatus, gl);
-        card.addView(info, new LinearLayout.LayoutParams(-2, -2));
+        gl.setMargins(px(4), px(4), 0, 0);
+        left.addView(gpsStatus, gl);
+        card.addView(left, new LinearLayout.LayoutParams(-2, -2));
+
+        View div = new View(this);
+        div.setBackgroundColor(Ui.LINE);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Math.max(1, px(1)), px(80));
+        dl.setMargins(px(18), 0, px(18), 0);
+        card.addView(div, dl);
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        TextView label = Ui.text(this, "CONSUMO", sp(12), Ui.bold(), Ui.TEXT_DIM);
+        Ui.tracking(label, 0.16f);
+        right.addView(label);
+        LinearLayout val = new LinearLayout(this);
+        val.setOrientation(LinearLayout.HORIZONTAL);
+        val.setGravity(Gravity.BOTTOM);
+        obdValue = Ui.text(this, "--", sp(36), Ui.bold(), Ui.TEXT);
+        val.addView(obdValue);
+        obdUnit = Ui.text(this, "km/L", sp(15), Ui.medium(), accent);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-2, -2);
+        ol.setMargins(px(7), 0, 0, px(5));
+        val.addView(obdUnit, ol);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2);
+        vl.setMargins(0, px(4), 0, 0);
+        right.addView(val, vl);
+        obdSub = Ui.text(this, "", sp(13), Ui.medium(), Ui.TEXT_FAINT);
+        obdSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.setMargins(0, px(4), 0, 0);
+        right.addView(obdSub, sl);
+        card.addView(right, new LinearLayout.LayoutParams(0, -2, 1f));
         return card;
+    }
+
+    private void onSpeedPermissionTap() {
+        if (Build.VERSION.SDK_INT >= 23 && prefs.askedLocation()
+                && !shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            // Usuário marcou "não perguntar de novo": abre os ajustes do app.
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        android.net.Uri.fromParts("package", getPackageName(), null)));
+            } catch (ActivityNotFoundException ignored) {}
+            Toast.makeText(this, "Permita a localização para ver a velocidade pelo GPS", Toast.LENGTH_LONG).show();
+        } else {
+            askLocationPermission();
+        }
+    }
+
+    private void openObd() {
+        startActivity(new Intent(this, ObdActivity.class));
+    }
+
+    /** Atualiza o lado do consumo e a velocidade quando o OBD2 muda. */
+    private void updateObdCard() {
+        if (obdValue == null) return;
+        TripStore store = TripStore.get(this);
+        double avg = store.trip.kmPerLiter();
+        if (Obd.connected) {
+            ObdEngine.Reading r = Obd.last;
+            double inst = Obd.instantKmL();
+            if (r != null && r.fuelCut) {
+                obdValue.setText("∞");
+                obdUnit.setText("km/L");
+            } else if (Double.isNaN(inst)) {
+                obdValue.setText(Ui.num(Obd.lph, 1));
+                obdUnit.setText("L/h");
+            } else {
+                obdValue.setText(Ui.num(Math.min(inst, 99), 1));
+                obdUnit.setText("km/L");
+            }
+            obdSub.setText("Média " + Ui.num(avg, 1) + " · " + Ui.num(store.trip.km, 1) + " km");
+        } else {
+            obdValue.setText(Ui.num(avg, 1));
+            obdUnit.setText("km/L");
+            obdSub.setText(!prefs.obdConfigured() ? "Toque para ligar o OBD2"
+                    : Obd.running ? "OBD2 aguardando o carro" : "Média da última viagem");
+        }
+        updateSpeedText();
     }
 
     private View mediaButton(int glyph, final int keyCode, String description) {
@@ -345,8 +413,8 @@ public class MainActivity extends Activity {
                 buildUi();
                 refreshTiles();
                 updateClock();
-                updateSpeedText();
                 setGpsStatus(gpsStatusText);
+                updateObdCard();
             }
         });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1.4f);
@@ -382,7 +450,15 @@ public class MainActivity extends Activity {
         tile.setContentDescription(slot.title);
 
         tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
-        tile.addView(new Glyph(this, slot.glyph, accent), new LinearLayout.LayoutParams(px(58), px(58)));
+        FrameLayout iconBox = new FrameLayout(this);
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iconBox.addView(icon, new FrameLayout.LayoutParams(-1, -1));
+        Glyph glyph = new Glyph(this, slot.glyph, accent);
+        iconBox.addView(glyph, new FrameLayout.LayoutParams(px(58), px(58), Gravity.CENTER));
+        tileIcons[i] = icon;
+        tileGlyphs[i] = glyph;
+        tile.addView(iconBox, new LinearLayout.LayoutParams(px(76), px(76)));
         tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         TextView title = Ui.text(this, slot.title.toUpperCase(PT_BR), sp(17), Ui.bold(), Ui.TEXT);
@@ -415,6 +491,10 @@ public class MainActivity extends Activity {
         for (int i = 0; i < Slots.ALL.length; i++) {
             targets[i] = Slots.resolve(this, Slots.ALL[i], prefs, apps, labels);
             if (tileSubtitles[i] == null) continue;
+            boolean hasIcon = targets[i] != null && targets[i].icon != null;
+            tileIcons[i].setImageDrawable(hasIcon ? targets[i].icon : null);
+            tileIcons[i].setVisibility(hasIcon ? View.VISIBLE : View.GONE);
+            tileGlyphs[i].setVisibility(hasIcon ? View.GONE : View.VISIBLE);
             if (targets[i] == null) {
                 tileSubtitles[i].setText("Toque para escolher");
                 tileSubtitles[i].setTextColor(Ui.alpha(accent, 0.8f));
@@ -474,6 +554,10 @@ public class MainActivity extends Activity {
         String d = new SimpleDateFormat("EEEE, d 'de' MMMM", PT_BR).format(now);
         date.setText(d.substring(0, 1).toUpperCase(PT_BR) + d.substring(1));
     }
+
+    private final Runnable obdRefresher = new Runnable() {
+        @Override public void run() { updateObdCard(); }
+    };
 
     private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) { updateClock(); }
@@ -544,15 +628,24 @@ public class MainActivity extends Activity {
 
     private void updateSpeedText() {
         if (speed == null) return;
-        speed.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
+        ObdEngine.Reading r = Obd.last;
+        boolean obd = Obd.connected && r != null && !Double.isNaN(r.speed);
+        if (obd) {
+            speed.setText(String.valueOf((int) r.speed));
+            gpsStatus.setText("OBD2");
+            speedUnit.setTextColor(accent);
+        } else {
+            speed.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
+            gpsStatus.setText("GPS · " + gpsStatusText);
+            speedUnit.setTextColor(listening && lastSpeedKmh >= 0 ? accent : Ui.TEXT_FAINT);
+        }
     }
 
     private String gpsStatusText = "";
 
     private void setGpsStatus(String s) {
         gpsStatusText = s;
-        if (gpsStatus != null) gpsStatus.setText(s);
-        if (speedUnit != null) speedUnit.setTextColor(listening && lastSpeedKmh >= 0 ? accent : Ui.TEXT_FAINT);
+        updateSpeedText();
     }
 
     private final Runnable staleCheck = new Runnable() {

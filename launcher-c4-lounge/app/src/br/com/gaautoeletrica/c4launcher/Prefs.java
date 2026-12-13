@@ -34,4 +34,58 @@ final class Prefs {
     boolean askedLocation() { return p.getBoolean("asked_location", false); }
 
     void setAskedLocation() { p.edit().putBoolean("asked_location", true).apply(); }
+
+    // ------------------------------------------------------------ OBD2
+
+    static final String BT = "bt", WIFI = "wifi";
+    static final String[] ENGINES = {"2.0 16V Flex (1997 cm³)", "1.6 THP (1598 cm³)"};
+    private static final double[] ENGINE_L = {1.997, 1.598};
+
+    /** "bt", "wifi" ou null (nenhum adaptador escolhido). */
+    String obdKind() { return p.getString("obd_kind", null); }
+
+    /** MAC do Bluetooth ou host:porta do Wi-Fi. */
+    String obdAddress() { return p.getString("obd_addr", null); }
+
+    String obdName() { return p.getString("obd_name", null); }
+
+    void setObd(String kind, String address, String name) {
+        p.edit().putString("obd_kind", kind).putString("obd_addr", address).putString("obd_name", name).apply();
+    }
+
+    boolean obdConfigured() { return obdKind() != null && obdAddress() != null; }
+
+    boolean autoConnect() { return p.getBoolean("obd_auto", true); }
+
+    void setAutoConnect(boolean v) { p.edit().putBoolean("obd_auto", v).apply(); }
+
+    int fuelType() { return p.getInt("fuel", Fuel.GASOLINE); }
+
+    void setFuelType(int t) { p.edit().putInt("fuel", t).apply(); }
+
+    int engine() {
+        int e = p.getInt("engine", 0);
+        return e < 0 || e >= ENGINES.length ? 0 : e;
+    }
+
+    void setEngine(int e) { p.edit().putInt("engine", e).apply(); }
+
+    double displacementL() { return ENGINE_L[engine()]; }
+
+    /** Preço do litro; o modo automático usa o preço da gasolina. */
+    double price(int fuel) {
+        return fuel == Fuel.ETHANOL ? p.getFloat("price_eth", 4.29f) : p.getFloat("price_gas", 6.29f);
+    }
+
+    void setPrice(int fuel, double v) {
+        p.edit().putFloat(fuel == Fuel.ETHANOL ? "price_eth" : "price_gas", (float) v).apply();
+    }
+
+    double calibration(int fuel) {
+        return p.getFloat(fuel == Fuel.ETHANOL ? "cal_eth" : "cal_gas", 1f);
+    }
+
+    void setCalibration(int fuel, double v) {
+        p.edit().putFloat(fuel == Fuel.ETHANOL ? "cal_eth" : "cal_gas", (float) v).apply();
+    }
 }

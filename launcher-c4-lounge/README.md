@@ -3,18 +3,22 @@
 Launcher (tela inicial) Android para centrais multimídia instaladas no **Citroën C4 Lounge Tendance 2014**,
 pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e outras resoluções.
 
-![Prévia do layout](preview.png)
+![Prévia da tela inicial](preview.png)
+![Prévia do computador de bordo](preview-obd.png)
 
-> A imagem acima é uma prévia do layout em HTML, feita com as mesmas medidas, cores e fonte do app.
-> Não é uma captura do app rodando.
+> As imagens acima são prévias do layout em HTML, feitas com as mesmas medidas, cores e fonte do app.
+> Não são capturas do app rodando. Na tela inicial, os ícones coloridos são genéricos: no app aparecem
+> os ícones dos apps instalados.
 
 ## O que tem
 
 - **Relógio grande e data em português**. Tocar no relógio abre o app de alarmes.
-- **Velocímetro digital pelo GPS** da central, em km/h, com aviso de sinal ("Procurando satélites", "GPS desligado").
+- **Velocidade e consumo** num cartão só: velocidade pelo OBD2 (ou pelo GPS, sem OBD2) e consumo instantâneo
+  com a média da viagem. Tocar abre o computador de bordo.
 - **Controles de mídia** (anterior / tocar-pausar / próxima) que funcionam com o player que estiver tocando
   (Spotify, YouTube Music, rádio, Bluetooth…).
-- **8 atalhos grandes**: Navegação, Waze, Música, Rádio, Telefone, YouTube, Câmera de ré e Ajustes.
+- **8 atalhos grandes** com o **ícone original de cada app**: Navegação, Waze, Música, Rádio, Telefone,
+  YouTube, Câmera de ré e Ajustes. Atalho sem app mostra um ícone desenhado na cor de destaque.
   - Cada atalho acha o app sozinho: primeiro pelos pacotes conhecidos, depois pelo nome do app
     (ex.: qualquer app da central chamado "Rádio", "FM", "Bluetooth", "AVIN", "Câmera"…).
   - **Toque longo** num atalho para escolher outro app. No seletor, "PADRÃO" volta à escolha automática.
@@ -22,6 +26,42 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Cor de destaque** trocável com um toque (Azul, Branco, Âmbar, Vermelho, Verde), para combinar com a
   iluminação do painel do carro.
 - Funciona do **Android 4.4 ao Android 14**. Sem internet, sem anúncios, sem coleta de dados.
+
+## Computador de bordo (OBD2)
+
+Precisa de um adaptador **ELM327** (Bluetooth ou Wi-Fi) na tomada OBD2. No C4 Lounge ela fica embaixo do
+painel, do lado do motorista.
+
+- **Consumo instantâneo** em km/L (em L/h quando parado), com gráfico dos últimos 2 minutos.
+- **Viagem atual**: média, distância, litros, tempo, velocidade média e custo em R$.
+  Uma viagem nova começa sozinha quando o carro fica mais de 20 minutos desligado, e a anterior vai para o
+  **histórico**, que guarda as últimas 60 viagens e o resumo dos últimos 30 dias.
+- **Desde o abastecimento**: média do tanque, litros, custo e custo por km.
+- **Sensores**: rotação, temperatura do motor, tensão da bateria, carga do motor, temperatura de admissão
+  e % de etanol (se a central do motor informar).
+- Continua registrando com outro app na frente (Waze, Spotify…): fica um aviso fixo na barra de notificação.
+- Conecta sozinho quando a central liga. Se o carro ainda estiver desligado, tenta de novo a cada até 30 s.
+
+**Primeiro uso:** pareie o adaptador nos ajustes de Bluetooth da central (senha `1234` ou `0000`). Depois
+toque no cartão de consumo → **CONECTAR** → escolha o adaptador. Em **AJUSTES**, confira o combustível,
+o motor (o Tendance 2014 é o 2.0 16V Flex) e os preços.
+
+**Como o consumo é calculado:** o 2.0 Flex não tem sensor de fluxo de ar (MAF). Então o app estima o ar
+admitido pela pressão do coletor (MAP), rotação e temperatura de admissão. Com isso e a proporção
+ar/combustível da gasolina (E27) ou do etanol, chega aos litros por hora. Também considera as correções de
+mistura da central (*fuel trim*) e zera o consumo no corte de combustível do freio-motor.
+É uma **estimativa**: espere uns 10–15% de erro antes de calibrar.
+
+**Calibração (recomendado):** a cada abastecimento, toque em **ABASTECI**, escolha o combustível e, se
+encheu o tanque até o automático, informe os litros da bomba. O app compara com o que estimou e corrige
+a conta. Gasolina e etanol têm calibração separada. Depois de 2 ou 3 tanques cheios, o número fica bem
+próximo do real.
+
+**Limitações conhecidas:**
+- Algumas centrais chinesas usam o Bluetooth só para o telefone e não deixam outros apps usarem.
+  Se o adaptador não aparecer na lista, use um **ELM327 Wi-Fi** (endereço padrão `192.168.0.10:35000`).
+  Com ele a central fica sem internet enquanto conectada à rede do adaptador.
+- Adaptadores "v2.1" muito baratos às vezes não respondem a todos os comandos. Os "v1.5" costumam ir melhor.
 
 ## Instalar na central
 
@@ -49,11 +89,25 @@ se ela for assinada com a mesma chave. Com outra chave, é preciso desinstalar a
 
 Para trocar o ícone, edite e rode `python3 tools/make_icon.py` (precisa do Pillow).
 
+### Testar o OBD2 sem carro
+
+`test/run_tests.sh` sobe um ELM327 simulado (`test/mock_elm327.py`) que imita o C4 Lounge 2.0 Flex
+(sem MAF, com MAP, acelerando, em cruzeiro e no freio-motor). Ele roda o mesmo código de protocolo e
+cálculo do app e confere os resultados.
+
+O simulador também serve para testar o app de verdade: rode `python3 test/mock_elm327.py` num PC na mesma
+rede da central e, em AJUSTES → Adaptador → Wi-Fi, informe `IP-do-PC:35000`.
+
 ## Estrutura
 
 ```
 app/AndroidManifest.xml      manifesto (categoria HOME = vira tela inicial)
-app/src/.../MainActivity     tela inicial: relógio, velocímetro, mídia, atalhos
+app/src/.../MainActivity     tela inicial: relógio, velocidade/consumo, mídia, atalhos
+app/src/.../ObdActivity      computador de bordo: consumo, viagem, tanque, sensores, histórico
+app/src/.../ObdService       serviço que mantém a conexão OBD2 e registra as viagens
+app/src/.../ObdEngine, Elm   protocolo ELM327/OBD2 (Java puro, testado em test/)
+app/src/.../Fuel, Accum      cálculo de consumo e acumuladores (Java puro)
+app/src/.../TripStore        viagem, tanque e histórico salvos no aparelho
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos
 app/src/.../Slots            regras de cada atalho (pacotes conhecidos e palavras-chave)
 app/src/.../Glyph            ícones desenhados em código

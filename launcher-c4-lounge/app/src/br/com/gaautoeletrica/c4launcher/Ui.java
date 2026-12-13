@@ -85,6 +85,27 @@ final class Ui {
         return g;
     }
 
+    static final java.util.Locale PT_BR = new java.util.Locale("pt", "BR");
+
+    /** Número no formato brasileiro (vírgula decimal); "--" se não houver valor. */
+    static String num(double v, int decimals) {
+        if (Double.isNaN(v) || Double.isInfinite(v)) return "--";
+        java.text.NumberFormat f = java.text.NumberFormat.getNumberInstance(PT_BR);
+        f.setMinimumFractionDigits(decimals);
+        f.setMaximumFractionDigits(decimals);
+        return f.format(v);
+    }
+
+    static String money(double v) {
+        return Double.isNaN(v) ? "--" : "R$ " + num(v, 2);
+    }
+
+    static String duration(double seconds) {
+        long m = Math.round(seconds / 60.0);
+        if (m < 60) return m + " min";
+        return (m / 60) + "h" + String.format(java.util.Locale.ROOT, "%02d", m % 60);
+    }
+
     /** Fundo de botão/painel com estado pressionado e borda na cor de destaque. */
     static Drawable panel(Context c, int accent, boolean accentEdge) {
         int r = dp(c, 14);

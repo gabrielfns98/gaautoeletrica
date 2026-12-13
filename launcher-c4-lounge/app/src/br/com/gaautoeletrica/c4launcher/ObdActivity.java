@@ -1,0 +1,843 @@
+package br.com.gaautoeletrica.c4launcher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.content.ActivityNotFoundException;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.Window;
+import android.view.WindowManager;
+import android.widget.BaseAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** Computador de bordo: consumo instantâneo, viagem, tanque, sensores e histórico. */
+public class ObdActivity extends Activity {
+    private static final int DIALOG_THEME = AlertDialog.THEME_DEVICE_DEFAULT_DARK;
+
+    private Prefs prefs;
+    private TripStore store;
+    private int accent;
+    private float k = 1f;
+    private final Handler handler = new Handler();
+
+    private TextView statusText, connectLabel, viewToggleLabel;
+    private View statusDot;
+    private TextView instValue, instUnit, instNote;
+    private Sparkline spark;
+    private TextView tripAvg, tankAvg;
+    private TextView[] tripRows, tankRows;
+    private TextView[] gaugeValues;
+    private View dashboard, historyView;
+    private TextView historySummary, historyEmpty;
+    private HistoryAdapter historyAdapter;
+
+    private int px(float dp) { return Ui.dp(this, dp * k); }
+
+    private float sp(float v) { return v * k; }
+
+    // ------------------------------------------------------------ ciclo de vida
+
+    @Override
+    protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        Ui.loadFonts(this);
+        prefs = new Prefs(this);
+        store = TripStore.get(this);
+        accent = prefs.accent();
+        float hDp = getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density;
+        float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
+        buildUi();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT >= 19) {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                    | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+        }
+        Obd.addListener(refresher);
+        handler.post(ticker);
+        if (!prefs.obdConfigured()) {
+            handler.postDelayed(new Runnable() {
+                @Override public void run() { if (!isFinishing() && !prefs.obdConfigured()) chooseAdapter(); }
+            }, 400);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        Obd.removeListener(refresher);
+        handler.removeCallbacks(ticker);
+    }
+
+    private final Runnable refresher = new Runnable() {
+        @Override public void run() { refresh(); }
+    };
+
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            refresh();
+            handler.postDelayed(this, 1000);
+        }
+    };
+
+    // ------------------------------------------------------------ interface
+
+    private void buildUi() {
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundDrawable(new Backdrop(accent));
+        root.setPadding(px(36), px(24), px(30), px(22));
+
+        root.addView(buildHeader(), new LinearLayout.LayoutParams(-1, -2));
+
+        FrameLayout body = new FrameLayout(this);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, 0, 1f);
+        bl.setMargins(0, px(18), 0, 0);
+        root.addView(body, bl);
+
+        dashboard = buildDashboard();
+        body.addView(dashboard, new FrameLayout.LayoutParams(-1, -1));
+        historyView = buildHistory();
+        historyView.setVisibility(View.GONE);
+        body.addView(historyView, new FrameLayout.LayoutParams(-1, -1));
+
+        setContentView(root);
+        refresh();
+    }
+
+    private View buildHeader() {
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
+        TextView kicker = Ui.text(this, "COMPUTADOR DE BORDO · OBD2", sp(14), Ui.bold(), accent);
+        Ui.tracking(kicker, 0.2f);
+        titles.addView(kicker);
+        TextView title = Ui.text(this, "Consumo", sp(34), Ui.medium(), Ui.TEXT);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
+        tl.setMargins(0, px(4), 0, 0);
+        titles.addView(title, tl);
+
+        LinearLayout status = new LinearLayout(this);
+        status.setOrientation(LinearLayout.HORIZONTAL);
+        status.setGravity(Gravity.CENTER_VERTICAL);
+        statusDot = new View(this);
+        status.addView(statusDot, new LinearLayout.LayoutParams(px(9), px(9)));
+        statusText = Ui.text(this, "", sp(14), Ui.medium(), Ui.TEXT_DIM);
+        statusText.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+        sl.setMargins(px(8), 0, 0, 0);
+        status.addView(statusText, sl);
+        LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-1, -2);
+        stl.setMargins(0, px(6), 0, 0);
+        titles.addView(status, stl);
+        head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1f));
+
+        View connect = headButton(Glyph.PLUG, "CONECTAR");
+        connectLabel = (TextView) ((ViewGroup) connect).getChildAt(1);
+        connect.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!prefs.obdConfigured()) chooseAdapter();
+                else if (Obd.running) ObdService.stop(ObdActivity.this);
+                else ObdService.start(ObdActivity.this);
+                handler.postDelayed(refresher, 300);
+            }
+        });
+        head.addView(connect, buttonLp());
+
+        View toggle = headButton(Glyph.LIST, "HISTÓRICO");
+        viewToggleLabel = (TextView) ((ViewGroup) toggle).getChildAt(1);
+        toggle.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean showHistory = historyView.getVisibility() != View.VISIBLE;
+                historyView.setVisibility(showHistory ? View.VISIBLE : View.GONE);
+                dashboard.setVisibility(showHistory ? View.GONE : View.VISIBLE);
+                viewToggleLabel.setText(showHistory ? "PAINEL" : "HISTÓRICO");
+                refresh();
+            }
+        });
+        head.addView(toggle, buttonLp());
+
+        View settings = headButton(Glyph.SETTINGS, "AJUSTES");
+        settings.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSettings(); }
+        });
+        head.addView(settings, buttonLp());
+
+        View close = headButton(Glyph.CLOSE, "FECHAR");
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { finish(); }
+        });
+        LinearLayout.LayoutParams cl = buttonLp();
+        cl.setMargins(px(12), 0, 0, 0);
+        head.addView(close, cl);
+        return head;
+    }
+
+    private LinearLayout.LayoutParams buttonLp() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, px(64));
+        lp.setMargins(px(12), 0, 0, 0);
+        return lp;
+    }
+
+    private View headButton(int glyph, String label) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.HORIZONTAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(px(20), 0, px(22), 0);
+        b.setBackgroundDrawable(Ui.panel(this, accent, false));
+        b.setClickable(true);
+        b.addView(new Glyph(this, glyph, accent), new LinearLayout.LayoutParams(px(24), px(24)));
+        TextView t = Ui.text(this, label, sp(15), Ui.bold(), Ui.TEXT);
+        Ui.tracking(t, 0.12f);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+        l.setMargins(px(10), 0, 0, 0);
+        b.addView(t, l);
+        return b;
+    }
+
+    private LinearLayout card(boolean accentEdge) {
+        LinearLayout c = new LinearLayout(this);
+        c.setOrientation(LinearLayout.VERTICAL);
+        c.setBackgroundDrawable(Ui.rect(Ui.PANEL, accentEdge ? Ui.alpha(accent, 0.55f) : Ui.LINE,
+                Math.max(1, px(1)), px(14)));
+        c.setPadding(px(24), px(20), px(24), px(18));
+        return c;
+    }
+
+    private TextView label(String s) {
+        TextView t = Ui.text(this, s, sp(13), Ui.bold(), Ui.TEXT_DIM);
+        Ui.tracking(t, 0.16f);
+        return t;
+    }
+
+    private View buildDashboard() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        col.addView(row, new LinearLayout.LayoutParams(-1, 0, 1f));
+
+        // Consumo instantâneo
+        LinearLayout inst = card(true);
+        inst.addView(label("CONSUMO INSTANTÂNEO"));
+        LinearLayout val = new LinearLayout(this);
+        val.setOrientation(LinearLayout.HORIZONTAL);
+        val.setGravity(Gravity.BOTTOM);
+        instValue = Ui.text(this, "--", sp(92), Ui.light(), Ui.TEXT);
+        val.addView(instValue);
+        instUnit = Ui.text(this, "km/L", sp(24), Ui.medium(), accent);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
+        ul.setMargins(px(12), 0, 0, px(14));
+        val.addView(instUnit, ul);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2);
+        vl.setMargins(0, px(6), 0, 0);
+        inst.addView(val, vl);
+        instNote = Ui.text(this, "", sp(14), Ui.medium(), Ui.TEXT_FAINT);
+        inst.addView(instNote);
+        spark = new Sparkline(this, accent);
+        LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-1, 0, 1f);
+        spl.setMargins(0, px(16), 0, 0);
+        inst.addView(spark, spl);
+        row.addView(inst, cardLp(1.3f, 0, 7));
+
+        // Viagem
+        LinearLayout trip = card(false);
+        trip.addView(cardHeader("VIAGEM ATUAL", "ZERAR", new View.OnClickListener() {
+            @Override public void onClick(View v) { confirmResetTrip(); }
+        }));
+        tripAvg = bigAverage(trip);
+        tripRows = rows(trip, new String[]{"Distância", "Combustível", "Tempo", "Velocidade média", "Custo", "Custo por km"});
+        row.addView(trip, cardLp(1f, 7, 7));
+
+        // Tanque
+        LinearLayout tank = card(false);
+        tank.addView(cardHeader("DESDE O ABASTECIMENTO", "ABASTECI", new View.OnClickListener() {
+            @Override public void onClick(View v) { showRefuel(); }
+        }));
+        tankAvg = bigAverage(tank);
+        tankRows = rows(tank, new String[]{"Distância", "Combustível", "Custo", "Custo por km", "No tanque", "Abastecido há"});
+        row.addView(tank, cardLp(1f, 7, 0));
+
+        // Sensores
+        LinearLayout gauges = new LinearLayout(this);
+        gauges.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, px(104));
+        gl.setMargins(0, px(14), 0, 0);
+        col.addView(gauges, gl);
+        String[][] g = {{"ROTAÇÃO", "rpm"}, {"MOTOR", "°C"}, {"BATERIA", "V"}, {"CARGA", "%"},
+                {"ADMISSÃO", "°C"}, {"ETANOL", "%"}};
+        gaugeValues = new TextView[g.length];
+        for (int i = 0; i < g.length; i++) {
+            LinearLayout c = card(false);
+            c.setPadding(px(18), px(14), px(16), px(12));
+            c.addView(label(g[i][0]));
+            c.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+            LinearLayout v = new LinearLayout(this);
+            v.setOrientation(LinearLayout.HORIZONTAL);
+            v.setGravity(Gravity.BOTTOM);
+            gaugeValues[i] = Ui.text(this, "--", sp(32), Ui.bold(), Ui.TEXT);
+            v.addView(gaugeValues[i]);
+            TextView u = Ui.text(this, g[i][1], sp(15), Ui.medium(), Ui.TEXT_FAINT);
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+            l.setMargins(px(6), 0, 0, px(4));
+            v.addView(u, l);
+            c.addView(v);
+            gauges.addView(c, cardLp(1f, i == 0 ? 0 : 6, i == g.length - 1 ? 0 : 6));
+        }
+        return col;
+    }
+
+    private LinearLayout.LayoutParams cardLp(float weight, int left, int right) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, weight);
+        lp.setMargins(px(left), 0, px(right), 0);
+        return lp;
+    }
+
+    private View cardHeader(String title, String button, View.OnClickListener click) {
+        LinearLayout h = new LinearLayout(this);
+        h.setOrientation(LinearLayout.HORIZONTAL);
+        h.setGravity(Gravity.CENTER_VERTICAL);
+        h.addView(label(title), new LinearLayout.LayoutParams(0, -2, 1f));
+        TextView b = Ui.text(this, button, sp(13), Ui.bold(), accent);
+        Ui.tracking(b, 0.14f);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(px(14), 0, px(14), 0);
+        b.setBackgroundDrawable(Ui.panel(this, accent, true));
+        b.setClickable(true);
+        b.setOnClickListener(click);
+        h.addView(b, new LinearLayout.LayoutParams(-2, px(40)));
+        return h;
+    }
+
+    private TextView bigAverage(LinearLayout card) {
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.HORIZONTAL);
+        v.setGravity(Gravity.BOTTOM);
+        TextView avg = Ui.text(this, "--", sp(50), Ui.bold(), Ui.TEXT);
+        v.addView(avg);
+        TextView u = Ui.text(this, "km/L média", sp(16), Ui.medium(), accent);
+        LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
+        l.setMargins(px(10), 0, 0, px(8));
+        v.addView(u, l);
+        LinearLayout.LayoutParams vl = new LinearLayout.LayoutParams(-2, -2);
+        vl.setMargins(0, px(10), 0, 0);
+        card.addView(v, vl);
+        card.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        return avg;
+    }
+
+    private TextView[] rows(LinearLayout card, String[] labels) {
+        TextView[] out = new TextView[labels.length];
+        for (int i = 0; i < labels.length; i++) {
+            LinearLayout r = new LinearLayout(this);
+            r.setOrientation(LinearLayout.HORIZONTAL);
+            r.setGravity(Gravity.CENTER_VERTICAL);
+            r.addView(Ui.text(this, labels[i], sp(16), Ui.medium(), Ui.TEXT_DIM), new LinearLayout.LayoutParams(0, -2, 1f));
+            out[i] = Ui.text(this, "--", sp(18), Ui.bold(), Ui.TEXT);
+            r.addView(out[i]);
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-1, px(34));
+            card.addView(r, l);
+            if (i < labels.length - 1) {
+                View line = new View(this);
+                line.setBackgroundColor(Ui.LINE);
+                card.addView(line, new LinearLayout.LayoutParams(-1, Math.max(1, px(1) / 2)));
+            }
+        }
+        return out;
+    }
+
+    private View buildHistory() {
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+
+        LinearLayout summary = card(true);
+        summary.setPadding(px(24), px(16), px(24), px(16));
+        summary.addView(label("ÚLTIMOS 30 DIAS"));
+        historySummary = Ui.text(this, "", sp(22), Ui.medium(), Ui.TEXT);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+        sl.setMargins(0, px(8), 0, 0);
+        summary.addView(historySummary, sl);
+        col.addView(summary, new LinearLayout.LayoutParams(-1, -2));
+
+        FrameLayout listBox = new FrameLayout(this);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, 0, 1f);
+        ll.setMargins(0, px(14), 0, 0);
+        col.addView(listBox, ll);
+
+        ListView list = new ListView(this);
+        list.setDivider(new android.graphics.drawable.ColorDrawable(0));
+        list.setDividerHeight(px(10));
+        list.setSelector(new android.graphics.drawable.ColorDrawable(0));
+        historyAdapter = new HistoryAdapter();
+        list.setAdapter(historyAdapter);
+        listBox.addView(list, new FrameLayout.LayoutParams(-1, -1));
+
+        historyEmpty = Ui.text(this, "Nenhuma viagem registrada ainda.\nA viagem é salva aqui quando o carro fica "
+                + "desligado por mais de 20 minutos ou quando você toca em ZERAR.", sp(17), Ui.medium(), Ui.TEXT_FAINT);
+        historyEmpty.setSingleLine(false);
+        historyEmpty.setGravity(Gravity.CENTER);
+        listBox.addView(historyEmpty, new FrameLayout.LayoutParams(-1, -1));
+        return col;
+    }
+
+    // ------------------------------------------------------------ dados na tela
+
+    private void refresh() {
+        boolean connected = Obd.connected;
+        boolean running = Obd.running;
+        statusDot.setBackgroundDrawable(Ui.rect(connected ? 0xFF3EE0B0 : running ? 0xFFFFB13B : Ui.TEXT_FAINT,
+                0, 0, px(5)));
+        String status = !prefs.obdConfigured() ? "Nenhum adaptador escolhido · toque em CONECTAR"
+                : connected ? "Conectado · " + Obd.info
+                : running ? Obd.status
+                : "Desconectado";
+        statusText.setText(status);
+        connectLabel.setText(!prefs.obdConfigured() ? "CONECTAR" : running ? "DESCONECTAR" : "CONECTAR");
+
+        if (dashboard.getVisibility() == View.VISIBLE) refreshDashboard(connected);
+        else refreshHistory();
+    }
+
+    private void refreshDashboard(boolean connected) {
+        ObdEngine.Reading r = connected ? Obd.last : null;
+        double kmL = connected ? Obd.instantKmL() : Double.NaN;
+        if (r != null && r.fuelCut) {
+            instValue.setText("∞");
+            instUnit.setText("km/L");
+        } else if (connected && Double.isNaN(kmL)) {
+            instValue.setText(Ui.num(Obd.lph, 1));
+            instUnit.setText("L/h");
+        } else {
+            instValue.setText(Ui.num(kmL > 99 ? 99 : kmL, 1));
+            instUnit.setText("km/L");
+        }
+        String fuel = Fuel.NAMES[prefs.fuelType()].split(" ")[0];
+        if (r == null) {
+            instNote.setText(prefs.obdConfigured() ? "Aguardando conexão com o carro" : "Escolha o adaptador OBD2 para começar");
+        } else if (r.fuelCut) {
+            instNote.setText("Corte de combustível (freio-motor) · " + fuel);
+        } else if (Double.isNaN(kmL)) {
+            instNote.setText("Parado · consumo em litros por hora · " + fuel);
+        } else {
+            instNote.setText((r.usingMaf ? "Sensor de fluxo de ar (MAF)" : "Estimado pela pressão do coletor (MAP)") + " · " + fuel);
+        }
+        spark.setValues(Obd.sparkline());
+
+        Accum t = store.trip, tk = store.tank;
+        tripAvg.setText(Ui.num(t.kmPerLiter(), 1));
+        tripRows[0].setText(Ui.num(t.km, 1) + " km");
+        tripRows[1].setText(Ui.num(t.liters, 2) + " L");
+        tripRows[2].setText(Ui.duration(t.seconds));
+        double tripCost = t.liters * prefs.price(t.fuelType);
+        tripRows[3].setText(t.seconds > 60 ? Ui.num(t.km / (t.seconds / 3600.0), 0) + " km/h" : "--");
+        tripRows[4].setText(Ui.money(tripCost));
+        tripRows[5].setText(t.km >= 1 ? Ui.money(tripCost / t.km) : "--");
+
+        tankAvg.setText(Ui.num(tk.kmPerLiter(), 1));
+        tankRows[0].setText(Ui.num(tk.km, 1) + " km");
+        tankRows[1].setText(Ui.num(tk.liters, 2) + " L");
+        double tankCost = tk.liters * prefs.price(tk.fuelType);
+        tankRows[2].setText(Ui.money(tankCost));
+        tankRows[3].setText(tk.km >= 1 ? Ui.money(tankCost / tk.km) : "--");
+        tankRows[4].setText(Fuel.NAMES[tk.fuelType].split(" ")[0]);
+        long days = (System.currentTimeMillis() - tk.startedAt) / (24L * 3600 * 1000);
+        tankRows[5].setText(days == 0 ? "hoje" : days == 1 ? "1 dia" : days + " dias");
+
+        gaugeValues[0].setText(r == null ? "--" : Ui.num(r.rpm, 0));
+        gaugeValues[1].setText(r == null ? "--" : Ui.num(r.coolant, 0));
+        gaugeValues[2].setText(r == null ? "--" : Ui.num(r.volts, 1));
+        gaugeValues[3].setText(r == null ? "--" : Ui.num(r.load, 0));
+        gaugeValues[4].setText(r == null ? "--" : Ui.num(r.iat, 0));
+        gaugeValues[5].setText(r == null ? "--" : Ui.num(r.ethanol, 0));
+    }
+
+    private void refreshHistory() {
+        long now = System.currentTimeMillis();
+        double[] m = store.lastDays(30, now);
+        double avg = m[1] >= 0.02 ? m[0] / m[1] : Double.NaN;
+        historySummary.setText(Ui.num(m[0], 0) + " km   ·   " + Ui.num(m[1], 1) + " L   ·   média "
+                + Ui.num(avg, 1) + " km/L   ·   " + Ui.money(m[1] * prefs.price(prefs.fuelType())));
+        historyAdapter.items = store.historySnapshot();
+        historyAdapter.notifyDataSetChanged();
+        historyEmpty.setVisibility(historyAdapter.items.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    private final class HistoryAdapter extends BaseAdapter {
+        List<Accum> items = new ArrayList<>();
+        private final SimpleDateFormat day = new SimpleDateFormat("EEE dd/MM · HH:mm", Ui.PT_BR);
+
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int i) { return items.get(i); }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override
+        public View getView(int i, View convert, ViewGroup parent) {
+            LinearLayout row;
+            if (convert instanceof LinearLayout) {
+                row = (LinearLayout) convert;
+            } else {
+                row = new LinearLayout(ObdActivity.this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                row.setGravity(Gravity.CENTER_VERTICAL);
+                row.setPadding(px(24), 0, px(24), 0);
+                row.setBackgroundDrawable(Ui.rect(Ui.PANEL, Ui.LINE, Math.max(1, px(1)), px(12)));
+                row.setMinimumHeight(px(74));
+                row.addView(Ui.text(ObdActivity.this, "", sp(18), Ui.medium(), Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1.6f));
+                float[] w = {1f, 1f, 1.1f, 1f};
+                for (int c = 0; c < 4; c++) {
+                    TextView t = Ui.text(ObdActivity.this, "", sp(c == 2 ? 22 : 18), c == 2 ? Ui.bold() : Ui.medium(),
+                            c == 2 ? accent : Ui.TEXT_DIM);
+                    t.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+                    row.addView(t, new LinearLayout.LayoutParams(0, -2, w[c]));
+                }
+                row.setLayoutParams(new ListView.LayoutParams(-1, px(74)));
+            }
+            Accum a = items.get(i);
+            String d = day.format(new Date(a.startedAt));
+            ((TextView) row.getChildAt(0)).setText(d.substring(0, 1).toUpperCase(Ui.PT_BR) + d.substring(1)
+                    + "   ·   " + Ui.duration(a.seconds));
+            ((TextView) row.getChildAt(1)).setText(Ui.num(a.km, 1) + " km");
+            ((TextView) row.getChildAt(2)).setText(Ui.num(a.liters, 2) + " L");
+            ((TextView) row.getChildAt(3)).setText(Ui.num(a.kmPerLiter(), 1) + " km/L");
+            ((TextView) row.getChildAt(4)).setText(Ui.money(a.liters * prefs.price(a.fuelType)));
+            return row;
+        }
+    }
+
+    // ------------------------------------------------------------ ações
+
+    private void confirmResetTrip() {
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Zerar a viagem atual?")
+                .setMessage("Ela vai para o histórico (se tiver mais de 300 m) e uma nova viagem começa.")
+                .setPositiveButton("ZERAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        store.resetTrip(System.currentTimeMillis(), prefs.fuelType());
+                        refresh();
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    private void showRefuel() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(28), px(12), px(28), 0);
+
+        TextView help = new TextView(this);
+        help.setText("Escolha o que você colocou no tanque. Para deixar o consumo mais preciso, encha o tanque "
+                + "até o automático da bomba e informe os litros: o app compara com o que ele estimou e se ajusta. "
+                + "Funciona melhor se o abastecimento anterior também foi de tanque cheio.");
+        help.setTextColor(Ui.TEXT_DIM);
+        help.setTextSize(15);
+        box.addView(help);
+
+        final RadioGroup fuel = new RadioGroup(this);
+        fuel.setOrientation(RadioGroup.HORIZONTAL);
+        String[] names = {"Gasolina", "Etanol", "Automático"};
+        for (int i = 0; i < names.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(names[i]);
+            rb.setId(100 + i);
+            rb.setTextSize(17);
+            rb.setPadding(0, 0, px(24), 0);
+            fuel.addView(rb);
+        }
+        fuel.check(100 + prefs.fuelType());
+        LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-1, -2);
+        fl.setMargins(0, px(14), 0, px(4));
+        box.addView(fuel, fl);
+
+        final EditText liters = numberField("Litros abastecidos (opcional, para calibrar)", "");
+        box.addView(liters);
+        final EditText price = numberField("Preço por litro (R$)", Ui.num(prefs.price(prefs.fuelType()), 2));
+        box.addView(price);
+        fuel.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(RadioGroup g, int id) {
+                price.setText(Ui.num(prefs.price(id - 100), 2));
+            }
+        });
+
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Abasteci")
+                .setView(box)
+                .setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int type = fuel.getCheckedRadioButtonId() - 100;
+                        if (type < 0 || type > 2) type = Fuel.GASOLINE;
+                        double p = parse(price.getText().toString());
+                        if (p > 0) prefs.setPrice(type, p);
+                        double l = parse(liters.getText().toString());
+                        prefs.setFuelType(type);
+                        double ratio = store.refuel(prefs, l, type, System.currentTimeMillis());
+                        String msg;
+                        if (!Double.isNaN(ratio)) {
+                            int diff = (int) Math.round((ratio - 1) * 100);
+                            msg = diff == 0 ? "Estimativa certinha! Calibração mantida."
+                                    : "Calibrado: a estimativa estava " + Math.abs(diff) + "% "
+                                    + (diff > 0 ? "abaixo" : "acima") + " do real.";
+                        } else if (l > 0) {
+                            msg = "Tanque zerado. Para calibrar é preciso ter rodado com pelo menos 5 L estimados.";
+                        } else {
+                            msg = "Tanque zerado.";
+                        }
+                        Toast.makeText(ObdActivity.this, msg, Toast.LENGTH_LONG).show();
+                        refresh();
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    private EditText numberField(String hint, String value) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setText(value);
+        e.setTextSize(18);
+        e.setSingleLine(true);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
+        e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.,"));
+        return e;
+    }
+
+    /** Aceita "6,29", "6.29" e "1.234,50". */
+    static double parse(String s) {
+        String t = s.trim().replace(" ", "");
+        if (t.contains(",")) t = t.replace(".", "").replace(',', '.');
+        try {
+            return Double.parseDouble(t);
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    // ------------------------------------------------------------ ajustes
+
+    private void showSettings() {
+        final String[] items = {
+                "Adaptador OBD2:  " + (prefs.obdConfigured() ? prefs.obdName() : "não escolhido"),
+                "Combustível no tanque:  " + Fuel.NAMES[prefs.fuelType()],
+                "Motor:  " + Prefs.ENGINES[prefs.engine()],
+                "Preço da gasolina:  " + Ui.money(prefs.price(Fuel.GASOLINE)),
+                "Preço do etanol:  " + Ui.money(prefs.price(Fuel.ETHANOL)),
+                "Calibração:  gasolina " + Math.round(prefs.calibration(Fuel.GASOLINE) * 100) + "%  ·  etanol "
+                        + Math.round(prefs.calibration(Fuel.ETHANOL) * 100) + "%",
+                "Conectar sozinho ao ligar a central:  " + (prefs.autoConnect() ? "Sim" : "Não"),
+        };
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Ajustes do computador de bordo")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        switch (which) {
+                            case 0: chooseAdapter(); break;
+                            case 1: chooseFuel(); break;
+                            case 2: chooseEngine(); break;
+                            case 3: editPrice(Fuel.GASOLINE); break;
+                            case 4: editPrice(Fuel.ETHANOL); break;
+                            case 5: confirmResetCalibration(); break;
+                            case 6:
+                                prefs.setAutoConnect(!prefs.autoConnect());
+                                showSettings();
+                                break;
+                        }
+                    }
+                })
+                .setNegativeButton("FECHAR", null)
+                .show();
+    }
+
+    private void chooseFuel() {
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Combustível no tanque")
+                .setSingleChoiceItems(Fuel.NAMES, prefs.fuelType(), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.setFuelType(which);
+                        store.tank.fuelType = which;
+                        store.trip.fuelType = which;
+                        d.dismiss();
+                        showSettings();
+                    }
+                })
+                .show();
+    }
+
+    private void chooseEngine() {
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Motor do carro")
+                .setSingleChoiceItems(Prefs.ENGINES, prefs.engine(), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.setEngine(which);
+                        d.dismiss();
+                        showSettings();
+                    }
+                })
+                .show();
+    }
+
+    private void editPrice(final int fuel) {
+        final EditText e = numberField("R$ por litro", Ui.num(prefs.price(fuel), 2));
+        FrameLayout box = new FrameLayout(this);
+        box.setPadding(px(28), px(12), px(28), 0);
+        box.addView(e);
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle(fuel == Fuel.ETHANOL ? "Preço do etanol" : "Preço da gasolina")
+                .setView(box)
+                .setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        double v = parse(e.getText().toString());
+                        if (v > 0) prefs.setPrice(fuel, v);
+                        showSettings();
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    private void confirmResetCalibration() {
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Calibração")
+                .setMessage("A calibração é ajustada sozinha quando você informa os litros em ABASTECI. "
+                        + "Quer voltar os dois combustíveis para 100%?")
+                .setPositiveButton("VOLTAR PARA 100%", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        prefs.setCalibration(Fuel.GASOLINE, 1);
+                        prefs.setCalibration(Fuel.ETHANOL, 1);
+                        showSettings();
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    /** Lista os adaptadores Bluetooth pareados (os com cara de OBD primeiro) e a opção Wi-Fi. */
+    private void chooseAdapter() {
+        final List<String> labels = new ArrayList<>();
+        final List<String[]> options = new ArrayList<>(); // {kind, address, name}
+        BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
+        String btNote = null;
+        if (bt == null) {
+            btNote = "Esta central não tem Bluetooth Android padrão: use um adaptador Wi-Fi.";
+        } else if (!bt.isEnabled()) {
+            btNote = "O Bluetooth está desligado.";
+        } else {
+            try {
+                Set<BluetoothDevice> bonded = bt.getBondedDevices();
+                List<BluetoothDevice> obdFirst = new ArrayList<>(), others = new ArrayList<>();
+                for (BluetoothDevice d : bonded) {
+                    String n = d.getName() == null ? "" : d.getName().toUpperCase(Locale.ROOT);
+                    if (n.contains("OBD") || n.contains("ELM") || n.contains("V-LINK") || n.contains("VLINK")
+                            || n.contains("VGATE") || n.contains("ICAR") || n.contains("KONNWEI")) obdFirst.add(d);
+                    else others.add(d);
+                }
+                obdFirst.addAll(others);
+                for (BluetoothDevice d : obdFirst) {
+                    String name = d.getName() == null ? d.getAddress() : d.getName();
+                    labels.add("Bluetooth:  " + name);
+                    options.add(new String[]{Prefs.BT, d.getAddress(), name});
+                }
+                if (obdFirst.isEmpty()) btNote = "Nenhum aparelho Bluetooth pareado.";
+            } catch (SecurityException e) {
+                btNote = "Sem permissão para ver os aparelhos Bluetooth.";
+            }
+        }
+        labels.add("Wi-Fi:  adaptador ELM327 Wi-Fi…");
+        options.add(new String[]{Prefs.WIFI, null, null});
+        if (bt != null) {
+            labels.add("Abrir ajustes de Bluetooth para parear…");
+            options.add(new String[]{"pair", null, null});
+        }
+
+        AlertDialog.Builder b = new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Escolha o adaptador OBD2")
+                .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        String[] o = options.get(which);
+                        if ("pair".equals(o[0])) {
+                            try {
+                                startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
+                            } catch (ActivityNotFoundException ignored) {}
+                            Toast.makeText(ObdActivity.this, "Pareie o adaptador (senha 1234 ou 0000) e volte aqui",
+                                    Toast.LENGTH_LONG).show();
+                        } else if (Prefs.WIFI.equals(o[0])) {
+                            editWifi();
+                        } else {
+                            useAdapter(o[0], o[1], o[2]);
+                        }
+                    }
+                })
+                .setNegativeButton("CANCELAR", null);
+        if (btNote != null) b.setMessage(btNote + "\nPareie o adaptador nos ajustes de Bluetooth (senha 1234 ou 0000).");
+        b.show();
+    }
+
+    private void editWifi() {
+        final EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setTextSize(18);
+        String cur = Prefs.WIFI.equals(prefs.obdKind()) ? prefs.obdAddress() : "192.168.0.10:35000";
+        e.setText(cur);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(28), px(12), px(28), 0);
+        TextView help = new TextView(this);
+        help.setText("Conecte a central na rede Wi-Fi do adaptador (geralmente \"WiFi_OBDII\") e informe o "
+                + "endereço. O padrão da maioria é 192.168.0.10:35000.");
+        help.setTextColor(Ui.TEXT_DIM);
+        help.setTextSize(15);
+        box.addView(help);
+        box.addView(e);
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Adaptador Wi-Fi")
+                .setView(box)
+                .setPositiveButton("USAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        String addr = e.getText().toString().trim();
+                        if (!addr.isEmpty()) useAdapter(Prefs.WIFI, addr, "Wi-Fi " + addr);
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    private void useAdapter(String kind, String address, String name) {
+        prefs.setObd(kind, address, name);
+        ObdService.restart(this);
+        Toast.makeText(this, "Conectando a " + name + "…", Toast.LENGTH_SHORT).show();
+        handler.postDelayed(refresher, 300);
+    }
+}

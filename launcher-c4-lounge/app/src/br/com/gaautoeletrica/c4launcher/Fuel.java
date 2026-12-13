@@ -1,0 +1,58 @@
+package br.com.gaautoeletrica.c4launcher;
+
+/**
+ * Cálculo de consumo a partir dos dados do OBD2 (Java puro, sem Android).
+ *
+ * Sem sensor de fluxo de ar (MAF), o ar admitido é estimado pela pressão do coletor (MAP),
+ * rotação e temperatura de admissão ("speed-density"). O resultado é uma estimativa;
+ * a calibração no abastecimento corrige o erro sistemático.
+ */
+final class Fuel {
+    private Fuel() {}
+
+    static final int GASOLINE = 0, ETHANOL = 1, AUTO = 2;
+    static final String[] NAMES = {"Gasolina", "Etanol", "Automático (sensor do carro)"};
+
+    /** Eficiência volumétrica média assumida para o cálculo por MAP. */
+    static final double VE = 0.80;
+
+    // Gasolina pura / etanol hidratado: relação ar-combustível estequiométrica e densidade (g/L).
+    private static final double AFR_GAS = 14.7, DENS_GAS = 740;
+    private static final double AFR_ETH = 8.4, DENS_ETH = 809;
+    /** Gasolina comum vendida no Brasil: 27% de etanol anidro. */
+    static final double BR_GASOLINE_ETHANOL_PCT = 27;
+
+    /** Mistura com {@code ethanolPct}% de etanol (em volume): {afr, densidade g/L}. */
+    static double[] blend(double ethanolPct) {
+        double e = Math.max(0, Math.min(100, ethanolPct)) / 100.0;
+        double mg = (1 - e) * DENS_GAS, me = e * DENS_ETH;
+        double dens = mg + me;
+        double afr = (mg * AFR_GAS + me * AFR_ETH) / dens;
+        return new double[]{afr, dens};
+    }
+
+    /** Propriedades do combustível escolhido; no modo automático usa o sensor, se houver. */
+    static double[] props(int type, double sensorEthanolPct) {
+        if (type == ETHANOL) return blend(100);
+        if (type == AUTO && sensorEthanolPct >= 0) return blend(sensorEthanolPct);
+        return blend(BR_GASOLINE_ETHANOL_PCT);
+    }
+
+    /** Ar admitido em g/s pelo método speed-density. */
+    static double airFromMap(double mapKpa, double rpm, double iatC, double displacementL) {
+        double tK = iatC + 273.15;
+        return mapKpa * 1000.0 * (displacementL / 1000.0) * VE * (rpm / 120.0) / (287.05 * tK) * 1000.0;
+    }
+
+    /**
+     * Litros por hora.
+     * @param trimPct soma das correções de combustível curta + longa (%)
+     * @param phi     razão de equivalência comandada (1 = estequiométrico)
+     * @param cal     fator de calibração (1 = sem correção)
+     */
+    static double litersPerHour(double airGs, double afr, double densityGL, double trimPct, double phi, double cal) {
+        if (!(airGs > 0)) return 0;
+        double fuelGs = airGs * phi / afr * (1 + trimPct / 100.0);
+        return Math.max(0, fuelGs / densityGL * 3600.0 * cal);
+    }
+}

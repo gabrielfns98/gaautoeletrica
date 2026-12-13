@@ -10,7 +10,8 @@ import android.view.View;
 /** Ícones desenhados em código (grade de 24x24), na cor de destaque. */
 final class Glyph extends View {
     static final int NAV = 0, WAZE = 1, MUSIC = 2, RADIO = 3, PHONE = 4, VIDEO = 5, CAMERA = 6,
-            SETTINGS = 7, PREV = 8, PLAY = 9, NEXT = 10, APPS = 11, PALETTE = 12, CLOSE = 13, RESET = 14;
+            SETTINGS = 7, PREV = 8, PLAY = 9, NEXT = 10, APPS = 11, PALETTE = 12, CLOSE = 13, RESET = 14,
+            PLUG = 15, LIST = 16, FUEL = 17;
 
     private final int kind;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -119,6 +120,27 @@ final class Glyph extends View {
                 break;
             case CLOSE:
                 c.drawLine(6, 6, 18, 18, stroke); c.drawLine(18, 6, 6, 18, stroke);
+                break;
+            case PLUG: // conector OBD
+                p.moveTo(3.5f, 7); p.lineTo(20.5f, 7); p.lineTo(18.5f, 17); p.lineTo(5.5f, 17); p.close();
+                c.drawPath(p, stroke);
+                for (int i = 0; i < 4; i++) {
+                    c.drawCircle(7.5f + i * 3, 10.5f, 0.9f, fill);
+                    c.drawCircle(8.5f + i * 2.4f, 13.7f, 0.9f, fill);
+                }
+                break;
+            case LIST:
+                for (int i = 0; i < 3; i++) {
+                    c.drawCircle(4.5f, 6 + i * 6, 1.2f, fill);
+                    c.drawLine(8.5f, 6 + i * 6, 20.5f, 6 + i * 6, stroke);
+                }
+                break;
+            case FUEL: // bomba de combustível
+                r.set(4, 3.5f, 14, 21); c.drawRoundRect(r, 1.5f, 1.5f, stroke);
+                c.drawLine(4, 10, 14, 10, stroke);
+                p.moveTo(14, 9); p.lineTo(17, 9); p.lineTo(17, 17); p.quadTo(17, 19, 18.5f, 19);
+                p.quadTo(20, 19, 20, 17); p.lineTo(20, 8); p.lineTo(17.5f, 5.5f);
+                c.drawPath(p, stroke);
                 break;
             case RESET:
                 r.set(4.5f, 4.5f, 19.5f, 19.5f);

@@ -1,0 +1,69 @@
+"""ELM327 simulado (Wi-Fi/TCP) imitando um C4 Lounge 2.0 Flex: sem MAF, com MAP.
+Uso: python3 mock_elm327.py [porta]   (padrão 35000)
+Também serve para testar o app de verdade: rode no PC e configure o adaptador Wi-Fi com o IP do PC."""
+import socket, sys, time, threading
+
+PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 35000
+T0 = None
+
+def state():
+    t = time.time() - T0
+    if t < 4:      # acelerando 0 -> 60 km/h
+        v = 15 * t; return dict(v=v, rpm=900 + 600 * t, map=70, load=60, fs=2)
+    if t < 8:      # cruzeiro 100 km/h, 2500 rpm, MAP 55 kPa
+        return dict(v=100, rpm=2500, map=55, load=45, fs=2)
+    if t < 10:     # freio-motor: corte de combustível
+        return dict(v=80, rpm=1800, map=22, load=10, fs=4)
+    return dict(v=0, rpm=800, map=35, load=25, fs=2)   # marcha lenta
+
+def answer(cmd):
+    c = cmd.upper().replace(" ", "")
+    if c == "ATZ": return "\r\rELM327 v1.5"
+    if c == "ATI": return "ELM327 v1.5"
+    if c == "ATDP": return "AUTO, ISO 15765-4 (CAN 11/500)"
+    if c == "ATRV": return "13.9V"
+    if c.startswith("AT"): return "OK"
+    s = state()
+    pids = {
+        "0100": "41 00 BE 3E B0 13",   # sem 0x10 (MAF)
+        "0120": "41 20 80 02 20 01",
+        "0140": "41 40 40 00 40 00",
+        "010D": "41 0D %02X" % int(s["v"]),
+        "010C": "41 0C %02X %02X" % divmod(int(s["rpm"] * 4), 256),
+        "010B": "41 0B %02X" % s["map"],
+        "010F": "41 0F %02X" % (30 + 40),
+        "0103": "41 03 %02X 00" % s["fs"],
+        "0104": "41 04 %02X" % int(s["load"] * 255 / 100),
+        "0105": "41 05 %02X" % (90 + 40),
+        "0106": "41 06 82",            # +1,6%
+        "0107": "41 07 7E",            # -1,6%
+        "0142": "NO DATA",             # anunciado mas não responde
+        "012F": "NO DATA",
+        "0152": "41 52 45",            # 27% etanol
+    }
+    if c == "0100": return "SEARCHING...\r" + pids[c]
+    return pids.get(c, "NO DATA")
+
+def client(conn):
+    global T0
+    echo, buf = True, b""
+    while True:
+        d = conn.recv(256)
+        if not d: return
+        buf += d
+        while b"\r" in buf:
+            line, buf = buf.split(b"\r", 1)
+            cmd = line.decode().strip()
+            if not cmd: continue
+            if cmd.upper().replace(" ", "") == "ATE0": echo = False
+            if cmd.upper() == "0100" and T0 is None: T0 = time.time()
+            if T0 is None: T0 = time.time()
+            time.sleep(0.02)  # latência típica de adaptador
+            out = (cmd + "\r" if echo else "") + answer(cmd) + "\r\r>"
+            conn.sendall(out.encode())
+
+srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+srv.bind(("0.0.0.0", PORT)); srv.listen(1)
+print("mock ELM327 na porta", PORT, flush=True)
+while True:
+    c, _ = srv.accept(); threading.Thread(target=client, args=(c,), daemon=True).start()

@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Testa protocolo OBD2 e cálculo de consumo no PC, sem central nem carro.
+set -euo pipefail
+cd "$(dirname "$0")"
+SRC=../app/src/br/com/gaautoeletrica/c4launcher
+OUT=$(mktemp -d)
+PORT=${PORT:-35123}
+python3 mock_elm327.py "$PORT" & MOCK=$!
+trap 'kill $MOCK 2>/dev/null; rm -rf "$OUT"' EXIT
+sleep 0.5
+javac -nowarn -d "$OUT" $SRC/Fuel.java $SRC/Accum.java $SRC/Elm.java $SRC/ObdEngine.java ObdEngineTest.java
+java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.ObdEngineTest "$PORT"
