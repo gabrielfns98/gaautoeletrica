@@ -38,9 +38,17 @@ final class Slots {
         final ComponentName component; // null quando é uma intent genérica
         final CharSequence label;
         final android.graphics.drawable.Drawable icon;
+        /** true quando é o app que o usuário escolheu com o toque longo. */
+        final boolean chosen;
 
         Target(Intent intent, ComponentName component, CharSequence label, android.graphics.drawable.Drawable icon) {
+            this(intent, component, label, icon, false);
+        }
+
+        Target(Intent intent, ComponentName component, CharSequence label, android.graphics.drawable.Drawable icon,
+               boolean chosen) {
             this.intent = intent; this.component = component; this.label = label; this.icon = icon;
+            this.chosen = chosen;
         }
     }
 
@@ -102,11 +110,14 @@ final class Slots {
     }
 
     private static Target fromResolve(PackageManager pm, ResolveInfo ri) {
-        ComponentName cn = new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name);
-        return new Target(launchIntent(cn), cn, ri.loadLabel(pm), ri.loadIcon(pm));
+        return fromResolve(pm, ri, false);
     }
 
-    /** Descobre o que o atalho deve abrir; null = nada encontrado. */
+    private static Target fromResolve(PackageManager pm, ResolveInfo ri, boolean chosen) {
+        ComponentName cn = new ComponentName(ri.activityInfo.packageName, ri.activityInfo.name);
+        return new Target(launchIntent(cn), cn, ri.loadLabel(pm), ri.loadIcon(pm), chosen);
+    }
+
     /** Nomes normalizados (sem acento, minúsculos) na mesma ordem de {@code apps}. */
     static String[] labels(PackageManager pm, List<ResolveInfo> apps) {
         String[] out = new String[apps.size()];
@@ -114,6 +125,7 @@ final class Slots {
         return out;
     }
 
+    /** Descobre o que o atalho deve abrir; null = nada encontrado. */
     static Target resolve(Context c, Slot slot, Prefs prefs, List<ResolveInfo> apps, String[] labels) {
         PackageManager pm = c.getPackageManager();
         String own = c.getPackageName();
@@ -123,7 +135,7 @@ final class Slots {
             for (ResolveInfo ri : apps) {
                 if (ri.activityInfo.packageName.equals(chosen.getPackageName())
                         && ri.activityInfo.name.equals(chosen.getClassName())) {
-                    return fromResolve(pm, ri);
+                    return fromResolve(pm, ri, true);
                 }
             }
             // App escolhido foi desinstalado: cai para a busca automática.

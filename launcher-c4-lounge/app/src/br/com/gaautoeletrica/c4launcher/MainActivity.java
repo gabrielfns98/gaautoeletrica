@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
     private final android.widget.ImageView[] tileIcons = new android.widget.ImageView[Slots.ALL.length];
     private final Glyph[] tileGlyphs = new Glyph[Slots.ALL.length];
     private final TextView[] tileSubtitles = new TextView[Slots.ALL.length];
+    private final TextView[] tileTitles = new TextView[Slots.ALL.length];
     private final Slots.Target[] targets = new Slots.Target[Slots.ALL.length];
     private boolean tilesDirty = true;
 
@@ -464,7 +465,10 @@ public class MainActivity extends Activity {
         TextView title = Ui.text(this, slot.title.toUpperCase(PT_BR), sp(17), Ui.bold(), Ui.TEXT);
         Ui.tracking(title, 0.08f);
         title.setGravity(Gravity.CENTER);
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
         tile.addView(title, new LinearLayout.LayoutParams(-1, -2));
+        tileTitles[i] = title;
 
         TextView sub = Ui.text(this, "", sp(13), Ui.medium(), Ui.TEXT_FAINT);
         sub.setGravity(Gravity.CENTER);
@@ -495,15 +499,30 @@ public class MainActivity extends Activity {
             tileIcons[i].setImageDrawable(hasIcon ? targets[i].icon : null);
             tileIcons[i].setVisibility(hasIcon ? View.VISIBLE : View.GONE);
             tileGlyphs[i].setVisibility(hasIcon ? View.GONE : View.VISIBLE);
+            Slots.Slot slot = Slots.ALL[i];
             if (targets[i] == null) {
+                setTileTitle(i, slot.title);
                 tileSubtitles[i].setText("Toque para escolher");
                 tileSubtitles[i].setTextColor(Ui.alpha(accent, 0.8f));
+            } else if (targets[i].chosen) {
+                // App escolhido pelo usuário: o nome do app vira o título do atalho.
+                String name = String.valueOf(targets[i].label);
+                setTileTitle(i, name);
+                tileSubtitles[i].setText("");
+                tileSubtitles[i].setTextColor(Ui.TEXT_FAINT);
             } else {
+                setTileTitle(i, slot.title);
                 tileSubtitles[i].setText(targets[i].label);
                 tileSubtitles[i].setTextColor(Ui.TEXT_FAINT);
             }
         }
         tilesDirty = false;
+    }
+
+    private void setTileTitle(int i, CharSequence text) {
+        String t = String.valueOf(text);
+        tileTitles[i].setText(t.toUpperCase(PT_BR));
+        ((View) tileTitles[i].getParent()).setContentDescription(t);
     }
 
     private void openTile(int i) {
