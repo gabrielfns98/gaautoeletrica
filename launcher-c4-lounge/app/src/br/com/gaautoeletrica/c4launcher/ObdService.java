@@ -5,8 +5,13 @@ import android.app.Service;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothSocket;
+import android.bluetooth.BluetoothClass;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.IBinder;
 
 import java.io.Closeable;
@@ -40,6 +45,41 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     /** O adaptador respondeu nesta tentativa (mesmo com o carro desligado). */
     private volatile boolean adapterAnswered;
 
+    /** Última busca por aparelhos Bluetooth ainda não pareados. */
+    private long lastDiscovery;
+    private static final long DISCOVERY_EVERY_MS = 120000, DISCOVERY_MS = 12000;
+    /** Quantas vezes já pedimos a senha a cada adaptador (1234 primeiro, depois 0000). */
+    private final java.util.Map<String, Integer> pinTries = new java.util.HashMap<>();
+
+    /**
+     * Responde sozinho ao pedido de senha do adaptador OBD2 ao parear
+     * (1234 na primeira vez, 0000 na seguinte). Se a central não deixar,
+     * aparece a janela normal de senha do Android.
+     */
+    private final BroadcastReceiver pairing = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+            if (d == null) return;
+            String name;
+            try { name = d.getName(); } catch (SecurityException e) { return; }
+            if (!Prefs.looksLikeObd(name)) return;
+            int variant = i.getIntExtra(BluetoothDevice.EXTRA_PAIRING_VARIANT, -1);
+            if (variant != BluetoothDevice.PAIRING_VARIANT_PIN) return;
+            Integer n = pinTries.get(d.getAddress());
+            int tries = n == null ? 0 : n;
+            pinTries.put(d.getAddress(), tries + 1);
+            String pin = tries % 2 == 0 ? "1234" : "0000";
+            try {
+                if (d.setPin(pin.getBytes("US-ASCII"))) {
+                    Obd.setStatus("Pareando com " + name + " (senha " + pin + ")…", false);
+                    try { abortBroadcast(); } catch (RuntimeException ignored) {}
+                }
+            } catch (Exception ignored) {
+                // Sem permissão: fica a janela de senha do sistema.
+            }
+        }
+    };
+
     /** Endereços padrão dos adaptadores ELM327 Wi-Fi. */
     private static final String[] WIFI_DEFAULTS = {"192.168.0.10:35000", "192.168.1.10:35000"};
 
@@ -60,6 +100,11 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         startForeground(Compat.NOTIFICATION_ID,
                 Compat.obdNotification(this, "Computador de bordo", "Conectando ao OBD2…"));
         Obd.running = true;
+        try {
+            IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST);
+            f.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY - 1);
+            registerReceiver(pairing, f);
+        } catch (RuntimeException ignored) {}
         worker = new Thread(new Runnable() {
             @Override public void run() { loop(); }
         }, "obd");
@@ -79,6 +124,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         if (e != null) e.stop();
         closeQuietly(conn);
         if (worker != null) worker.interrupt();
+        try { unregisterReceiver(pairing); } catch (RuntimeException ignored) {}
         store.save();
         Obd.running = false;
         Obd.setStatus(prefs.obdConfigured() ? "Desconectado" : "Nenhum adaptador OBD2 encontrado", false);
@@ -150,37 +196,54 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     }
 
     /**
-     * Busca automática: tenta os aparelhos Bluetooth pareados com nome de OBD2
-     * (OBDII, ELM327, V-LINK, Vgate...) e os endereços padrão dos adaptadores
-     * Wi-Fi. O primeiro que responder como ELM327 fica salvo como o adaptador.
+     * Busca automática. Ordem:
+     * <ol>
+     * <li>aparelhos Bluetooth pareados com nome de OBD2 (OBDII, ELM327, V-LINK, Vgate...);</li>
+     * <li>outros pareados sem categoria (muitos ELM327 baratos não dizem o que são);</li>
+     * <li>busca por aparelhos OBD2 ainda não pareados (no máximo a cada 2 min);
+     *     ao conectar, o Android pareia e a senha 1234/0000 é respondida sozinha;</li>
+     * <li>os endereços padrão dos adaptadores Wi-Fi.</li>
+     * </ol>
+     * O primeiro que responder como ELM327 fica salvo como o adaptador.
      */
     private boolean searchAndRun(String exclude, boolean failIfNone) throws IOException {
         Obd.setStatus("Procurando adaptador OBD2…", false);
         notifyText("Procurando adaptador OBD2…");
         java.util.List<BluetoothDevice> bt = new java.util.ArrayList<>();
+        java.util.List<String> pairedNames = new java.util.ArrayList<>();
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a != null && a.isEnabled()) {
             try {
+                java.util.List<BluetoothDevice> other = new java.util.ArrayList<>();
                 for (BluetoothDevice d : a.getBondedDevices()) {
-                    if (Prefs.looksLikeObd(d.getName()) && !d.getAddress().equals(exclude)) bt.add(d);
+                    String nm = d.getName();
+                    pairedNames.add(nm == null ? d.getAddress() : nm);
+                    if (d.getAddress().equals(exclude)) continue;
+                    if (Prefs.looksLikeObd(nm)) bt.add(d);
+                    else if (uncategorized(d)) other.add(d);
                 }
+                bt.addAll(other);
             } catch (SecurityException ignored) {}
         }
         // Começa por um candidato diferente a cada rodada, para um aparelho que
         // só parece OBD não travar a busca nos outros.
         int n = bt.size(), start = n == 0 ? 0 : searchRound++ % n;
         for (int i = 0; i < n && !stopped; i++) {
-            BluetoothDevice d = bt.get((start + i) % n);
-            Obd.setStatus("Tentando " + d.getName() + "…", false);
-            BluetoothSocket s;
-            try {
-                s = connectBluetooth(d.getAddress());
-            } catch (IOException e) {
-                continue;
+            if (tryBluetooth(bt.get((start + i) % n))) return true;
+        }
+        // Nenhum pareado respondeu: procura adaptadores por perto ainda não pareados.
+        boolean noLocation = false;
+        if (a != null && a.isEnabled() && !stopped
+                && System.currentTimeMillis() - lastDiscovery > DISCOVERY_EVERY_MS) {
+            lastDiscovery = System.currentTimeMillis();
+            if (!canDiscover()) {
+                noLocation = true;
+            } else {
+                for (BluetoothDevice d : discover(a, exclude)) {
+                    if (stopped) return true;
+                    if (tryBluetooth(d)) return true;
+                }
             }
-            pendingAuto = new String[]{Prefs.BT, d.getAddress(), d.getName()};
-            runEngine(s.getInputStream(), s.getOutputStream());
-            return true;
         }
         for (String addr : WIFI_DEFAULTS) {
             if (stopped) return true;
@@ -203,9 +266,99 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         if (!failIfNone) return false;
         if (a == null) throw new IOException("Esta central não tem Bluetooth Android padrão. Use um adaptador Wi-Fi");
         if (!a.isEnabled()) throw new IOException("Bluetooth da central desligado");
-        throw new IOException(n == 0
-                ? "Nenhum adaptador OBD2 pareado. Pareie no Bluetooth da central (senha 1234 ou 0000)"
-                : "Adaptador OBD2 não respondeu. Está ligado na tomada OBD?");
+        if (noLocation) {
+            throw new IOException("Permita a Localização para o launcher (Ajustes do Android > Apps > C4 Lounge) "
+                    + "para ele achar o OBD2, ou pareie o OBD2 no Bluetooth da central (senha 1234)");
+        }
+        if (n == 0) {
+            throw new IOException("Nenhum OBD2 achado. Ligue a ignição e pareie o OBD2 no Bluetooth da central "
+                    + "(senha 1234). Pareados: " + (pairedNames.isEmpty() ? "nenhum" : join(pairedNames)));
+        }
+        throw new IOException("Adaptador OBD2 não respondeu. Está na tomada OBD e com a ignição ligada?");
+    }
+
+    private boolean tryBluetooth(BluetoothDevice d) throws IOException {
+        String name;
+        try { name = d.getName(); } catch (SecurityException e) { name = null; }
+        if (name == null) name = d.getAddress();
+        Obd.setStatus("Tentando " + name + "…", false);
+        BluetoothSocket s;
+        try {
+            s = connectBluetooth(d.getAddress());
+        } catch (IOException e) {
+            return false;
+        }
+        pendingAuto = new String[]{Prefs.BT, d.getAddress(), name};
+        runEngine(s.getInputStream(), s.getOutputStream());
+        return true;
+    }
+
+    /** ELM327 baratos costumam se apresentar sem categoria (nem telefone, nem som). */
+    private static boolean uncategorized(BluetoothDevice d) {
+        BluetoothClass c;
+        try { c = d.getBluetoothClass(); } catch (RuntimeException e) { return false; }
+        if (c == null) return true;
+        int major = c.getMajorDeviceClass();
+        return major == BluetoothClass.Device.Major.UNCATEGORIZED || major == BluetoothClass.Device.Major.MISC;
+    }
+
+    /** No Android 6 ou mais novo, a busca Bluetooth só acha aparelhos com a Localização permitida. */
+    private boolean canDiscover() {
+        if (Build.VERSION.SDK_INT < 23) return true;
+        return checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                || checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** Procura aparelhos por perto por até 12 s e devolve os que parecem OBD2. */
+    private java.util.List<BluetoothDevice> discover(BluetoothAdapter a, final String exclude) {
+        final java.util.List<BluetoothDevice> found = new java.util.ArrayList<>();
+        final java.util.concurrent.CountDownLatch done = new java.util.concurrent.CountDownLatch(1);
+        BroadcastReceiver r = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                if (BluetoothAdapter.ACTION_DISCOVERY_FINISHED.equals(i.getAction())) {
+                    done.countDown();
+                    return;
+                }
+                BluetoothDevice d = i.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+                if (d == null || d.getAddress().equals(exclude)) return;
+                String nm = i.getStringExtra(BluetoothDevice.EXTRA_NAME);
+                try { if (nm == null) nm = d.getName(); } catch (SecurityException ignored) {}
+                if (!Prefs.looksLikeObd(nm)) return;
+                synchronized (found) {
+                    for (BluetoothDevice f : found) if (f.getAddress().equals(d.getAddress())) return;
+                    found.add(d);
+                }
+                Obd.setStatus("Achei " + nm + "…", false);
+            }
+        };
+        IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_FOUND);
+        f.addAction(BluetoothAdapter.ACTION_DISCOVERY_FINISHED);
+        try {
+            registerReceiver(r, f);
+        } catch (RuntimeException e) {
+            return found;
+        }
+        try {
+            Obd.setStatus("Procurando OBD2 por perto (Bluetooth)…", false);
+            a.cancelDiscovery();
+            if (a.startDiscovery()) done.await(DISCOVERY_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException ignored) {
+        } finally {
+            try { a.cancelDiscovery(); } catch (RuntimeException ignored) {}
+            try { unregisterReceiver(r); } catch (RuntimeException ignored) {}
+        }
+        synchronized (found) { return new java.util.ArrayList<>(found); }
+    }
+
+    private static String join(java.util.List<String> l) {
+        StringBuilder b = new StringBuilder();
+        for (String x : l) {
+            if (b.length() > 0) b.append(", ");
+            b.append(x);
+        }
+        return b.toString();
     }
 
     private void runEngine(InputStream in, OutputStream out) throws IOException {

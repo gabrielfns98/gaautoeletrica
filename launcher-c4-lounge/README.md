@@ -63,6 +63,9 @@ painel, do lado do motorista.
   endereços padrão dos adaptadores Wi-Fi (192.168.0.10:35000 e 192.168.1.10:35000). O primeiro que
   responder como ELM327 fica salvo. Sem adaptador, tenta de novo a cada até 60 s.
   Se o adaptador salvo não responder 3 vezes seguidas, procura também os outros adaptadores pareados.
+  Se não houver nenhum OBD2 pareado, procura adaptadores por perto (no máximo a cada 2 minutos; precisa da
+  Localização permitida no Android 6 ou mais novo) e pareia sozinho com a senha 1234 ou 0000. Também tenta
+  aparelhos pareados sem categoria, porque muitos ELM327 baratos não dizem o que são.
   O cartão de consumo da tela inicial mostra o motivo quando não conecta (ex.: "Bluetooth da central
   desligado", "o carro não respondeu").
   Para desligar: **AJUSTES** → "Conectar e procurar o adaptador sozinho". **DESCONECTAR** para a busca

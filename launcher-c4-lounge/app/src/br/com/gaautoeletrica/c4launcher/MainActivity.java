@@ -726,7 +726,8 @@ public class MainActivity extends Activity {
         sl.setMargins(0, px(10), 0, 0);
         card.addView(garageSpark, sl);
         obdSub = Ui.text(this, "", sp(14), Ui.medium(), GLASS_TEXT_FAINT);
-        obdSub.setSingleLine(true);
+        // Até 4 linhas: o motivo de não conectar costuma ser uma frase inteira.
+        obdSub.setMaxLines(4);
         obdSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
         ol.setMargins(0, px(6), 0, 0);
