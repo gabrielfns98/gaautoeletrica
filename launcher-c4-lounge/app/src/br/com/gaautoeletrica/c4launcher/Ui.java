@@ -77,6 +77,12 @@ final class Ui {
 
     static void tracking(TextView t, float em) {
         if (android.os.Build.VERSION.SDK_INT >= 21) t.setLetterSpacing(em);
+        // Algumas centrais medem a largura sem o espaçamento entre letras e cortam o fim
+        // ("TENDANCE 2014" aparecia "TENDANC"): reserva a largura medida com o espaçamento.
+        if (em > 0) {
+            float w = t.getPaint().measureText(t.getText().toString());
+            t.setMinWidth((int) Math.ceil(w + t.getTextSize() * em) + t.getPaddingLeft() + t.getPaddingRight());
+        }
     }
 
     static GradientDrawable rect(int fill, int strokeColor, int strokePx, int radiusPx) {
