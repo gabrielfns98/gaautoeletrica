@@ -20,7 +20,7 @@ rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$DIST"
 echo "» Recursos (aapt)"
 aapt package -f -m -J "$OUT/gen" -M "$APP/AndroidManifest.xml" -S "$APP/res" -A "$APP/assets" \
     -I "$ANDROID_JAR" -F "$OUT/unsigned.apk" --min-sdk-version 19 --target-sdk-version 29 \
-    -0 ttf
+    -0 ttf -0 mp4
 
 echo "» Java (javac)"
 find "$APP/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"

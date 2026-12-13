@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
 
         buildUi();
         if (prefs.obdConfigured() && prefs.autoConnect() && !Obd.running) ObdService.start(this);
+        SplashActivity.maybeShowAfterBoot(this, prefs);
     }
 
     @Override
@@ -419,9 +420,42 @@ public class MainActivity extends Activity {
             }
         });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1.4f);
-        cl.setMargins(px(7), 0, 0, 0);
+        cl.setMargins(px(7), 0, px(7), 0);
         dock.addView(color, cl);
+
+        View opening = dockButton(Glyph.VIDEO, "ABERTURA", false);
+        opening.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showOpeningDialog(); }
+        });
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(0, -1, 1.4f);
+        ol.setMargins(px(7), 0, 0, 0);
+        dock.addView(opening, ol);
         return col;
+    }
+
+    /** Ajustes da abertura com a animação da Citroën. */
+    private void showOpeningDialog() {
+        final boolean on = prefs.bootSplash();
+        String[] items = {
+                "Ver a animação agora",
+                on ? "Desligar a abertura ao ligar a central" : "Ligar a abertura ao ligar a central"
+        };
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(on ? "Abertura Citroën: ligada" : "Abertura Citroën: desligada")
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        if (which == 0) {
+                            SplashActivity.show(MainActivity.this);
+                        } else {
+                            prefs.setBootSplash(!on);
+                            Toast.makeText(MainActivity.this,
+                                    on ? "Abertura desligada" : "Abertura ligada: toca quando a central ligar",
+                                    Toast.LENGTH_SHORT).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
     }
 
     private View dockButton(int glyph, String label, boolean accentGlyph) {

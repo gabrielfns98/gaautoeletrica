@@ -31,6 +31,17 @@ final class Prefs {
 
     int accent() { return Ui.ACCENTS[accentIndex()]; }
 
+    // ------------------------------------------------------------ abertura
+
+    /** Toca a animação da Citroën quando a central liga. */
+    boolean bootSplash() { return p.getBoolean("boot_splash", true); }
+
+    void setBootSplash(boolean on) { p.edit().putBoolean("boot_splash", on).apply(); }
+
+    int lastSplashBoot() { return p.getInt("splash_boot", -1); }
+
+    void setLastSplashBoot(int boot) { p.edit().putInt("splash_boot", boot).apply(); }
+
     boolean askedLocation() { return p.getBoolean("asked_location", false); }
 
     void setAskedLocation() { p.edit().putBoolean("asked_location", true).apply(); }

@@ -27,10 +27,15 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   YouTube, Câmera de ré e Ajustes. Atalho sem app mostra um ícone desenhado na cor de destaque.
   - Cada atalho acha o app sozinho: primeiro pelos pacotes conhecidos, depois pelo nome do app
     (ex.: qualquer app da central chamado "Rádio", "FM", "Bluetooth", "AVIN", "Câmera"…).
-  - **Toque longo** num atalho para escolher outro app. No seletor, "PADRÃO" volta à escolha automática.
+  - **Toque longo** num atalho para escolher outro app. O bloco passa a mostrar o nome do app escolhido.
+    No seletor, "PADRÃO" volta à escolha automática.
 - **Todos os apps**: lista em ordem alfabética. Toque longo num app abre as informações dele (para desinstalar, por exemplo).
 - **Cor de destaque** trocável com um toque (Azul, Branco, Âmbar, Vermelho, Verde), para combinar com a
   iluminação do painel do carro.
+- **Abertura Citroën**: quando a central liga, o launcher toca a animação da Citroën em tela cheia
+  (cerca de 6 s) antes de mostrar a tela inicial. Toque na tela para pular. O botão **ABERTURA**, no
+  rodapé, deixa ver a animação na hora e ligar ou desligar a abertura. Ela não substitui a animação do
+  sistema ("Powered by Android"), que continua aparecendo antes. Para trocar essa, veja abaixo.
 - Funciona do **Android 4.4 ao Android 14**. Sem internet, sem anúncios, sem coleta de dados.
 
 ## Computador de bordo (OBD2)
