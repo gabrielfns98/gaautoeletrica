@@ -11,6 +11,7 @@ import android.content.Intent;
 public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context c, Intent i) {
+        NightLight.apply(c); // central ligou de noite: já escurece
         Prefs prefs = new Prefs(c);
         if (!prefs.autoConnect()) return;
         if (Obd.running) {

@@ -149,6 +149,22 @@ motor e bateria, mais carga do motor, pressão do coletor, temperatura de admiss
 entre as leituras, por isso aproximado; cancela se aliviar). Guarda o melhor tempo. Com o painel aberto, a carga do
 motor é lida a cada ciclo e a bateria com mais frequência, e a tela não apaga.
 
+**Avisos falados** (AJUSTES do computador de bordo, ligado por padrão): a central fala os alertas ("Atenção: motor
+esquentando: 110 graus…"), o aviso de velocidade, o lembrete de manutenção e o fim da viagem ("Fim da viagem: 23,4
+quilômetros, média de 11,2 quilômetros por litro, custo de 13 reais e 15 centavos. Nota de direção 78."). Usa a voz
+do Android em português do Brasil e abaixa a música enquanto fala. Se a central não tiver voz em português, os ajustes
+mostram onde instalar (Ajustes > Idioma > Saída de texto para voz).
+
+**Aviso de velocidade** (AJUSTES): escolha 60 a 130 km/h. Pela velocidade do OBD2, com 3 km/h de folga: depois de 2 s
+acima, bipe (e voz, se ligada), repetido a cada minuto enquanto continuar acima; a velocidade fica vermelha na tela
+inicial. Só desarma abaixo do limite − 3 km/h.
+
+**Brilho à noite** (tela inicial → Visual): 10, 20, 35 ou 50%. Quando o sol se põe (calculado pela última posição do
+GPS; sem GPS, Brasília), baixa o brilho da central; quando nasce, devolve o brilho do dia. Só mexe nas viradas, então
+um ajuste manual no meio da noite vale até amanhecer. Precisa da permissão "Modificar configurações do sistema"
+(o launcher abre a tela). Ao escolher, mostra por 4 s como fica. Algumas centrais controlam a luz da tela pelo fio
+da lanterna e podem ignorar o brilho do Android.
+
 **Primeiro uso:** pareie o adaptador nos ajustes de Bluetooth da central (senha `1234` ou `0000`) e volte
 para a tela inicial: o launcher acha e conecta sozinho. Se ele tiver um nome diferente, toque no cartão de
 consumo → **CONECTAR** → escolha o adaptador. Em **AJUSTES**, confira o combustível, o motor (o Tendance
@@ -271,6 +287,9 @@ app/src/.../TripStore        viagem, tanque, histórico, meses e km total salvos
 app/src/.../GaugeActivity    painel esportivo (GaugeView: relógios desenhados em código)
 app/src/.../Eco, Sprint      nota de direção e cronômetro 0–100 (Java puro, testados)
 app/src/.../Months, Maint    relatório do mês e lembretes de manutenção (Java puro, testados)
+app/src/.../Voice, Speech    avisos falados (voz do Android; Speech converte o texto, testado)
+app/src/.../SpeedWarn, Sun   aviso de velocidade e nascer/pôr do sol (Java puro, testados)
+app/src/.../NightLight       brilho à noite
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos
 app/src/.../Slots            regras de cada atalho (pacotes conhecidos e palavras-chave)
 app/src/.../Glyph            ícones desenhados em código

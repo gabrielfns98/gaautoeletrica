@@ -163,6 +163,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         prefs = new Prefs(this);
         store = TripStore.get(this);
         if (Obd.sprint.bestMs < 0) Obd.sprint.bestMs = prefs.best0to100();
+        if (prefs.voice()) Voice.get(this); // a voz demora a carregar: já deixa pronta
         startForeground(Compat.NOTIFICATION_ID,
                 Compat.obdNotification(this, "Computador de bordo", "Conectando ao OBD2…"));
         Obd.running = true;
@@ -621,6 +622,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 + c.get(java.util.Calendar.DAY_OF_MONTH);
         if (rem == null || prefs.maintNotifiedDay() == today) return;
         prefs.setMaintNotifiedDay(today);
+        Voice.say(this, "Manutenção: " + rem);
         try {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(Compat.MAINT_ID,
                     Compat.infoNotification(this, "Manutenção", rem, "maint"));
@@ -636,6 +638,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         store.summaryKm = t.km;
         String text = TripText.summary(t, prefs);
         Obd.setSummary("Resumo da viagem", text);
+        Voice.say(this, TripText.spoken(t, prefs));
         store.save();
         try {
             ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(Compat.SUMMARY_ID,
@@ -680,6 +683,17 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         if (fresh != null && (fresh.startsWith("Motor esq") || fresh.startsWith("Bateria") || fresh.startsWith("Tensão"))) {
             showAlert(fresh);
         }
+        if (fresh != null) Voice.say(this, "Atenção: " + fresh);
+        // Aviso de velocidade: bipe e, com a voz ligada, fala o limite.
+        Obd.speedWarn.limit = prefs.speedLimit();
+        if (Obd.speedWarn.update(r.speed, r.time)) {
+            beep();
+            Voice.say(this, "Velocidade acima de " + Obd.speedWarn.limit);
+        }
+        if (r.time - lastNightCheck > 60000) { // brilho à noite também com outro app na frente
+            lastNightCheck = r.time;
+            NightLight.apply(this);
+        }
         else if (Obd.alert == null) cancelAlert();
         Obd.update(r);
         if (r.time - lastSave > 15000) {
@@ -697,6 +711,15 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     public void onDtc(Dtc.Result r) { Obd.setDtc(r); }
 
     private boolean alertShown;
+    private long lastNightCheck;
+    private android.media.ToneGenerator tone;
+
+    private void beep() {
+        try {
+            if (tone == null) tone = new android.media.ToneGenerator(android.media.AudioManager.STREAM_MUSIC, 90);
+            tone.startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 500);
+        } catch (RuntimeException ignored) {}
+    }
 
     private void showAlert(String text) {
         try {

@@ -28,6 +28,8 @@ final class Obd {
     static volatile long connectedAt;
     /** Cronômetro 0–100 km/h, alimentado pelo serviço a cada leitura. */
     static final Sprint sprint = new Sprint();
+    /** Aviso de velocidade (o serviço alimenta; a tela inicial pinta a velocidade quando passa). */
+    static final SpeedWarn speedWarn = new SpeedWarn();
 
     /** Resumo da última viagem (motor desligado); summarySeq muda a cada resumo novo. */
     static volatile String summaryTitle, summary;

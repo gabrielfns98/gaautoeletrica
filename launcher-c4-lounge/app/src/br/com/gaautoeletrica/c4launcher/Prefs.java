@@ -195,4 +195,42 @@ final class Prefs {
     long best0to100() { return p.getLong("best_0_100", -1); }
 
     void setBest0to100(long ms) { p.edit().putLong("best_0_100", ms).apply(); }
+
+    // ------------------------------------------------------------ voz, velocidade e brilho
+
+    /** Avisos falados (alertas, velocidade, resumo da viagem, manutenção). */
+    boolean voice() { return p.getBoolean("voice", true); }
+
+    void setVoice(boolean v) { p.edit().putBoolean("voice", v).apply(); }
+
+    /** Limite do aviso de velocidade em km/h; 0 = desligado. */
+    int speedLimit() { return p.getInt("speed_limit", 0); }
+
+    void setSpeedLimit(int v) { p.edit().putInt("speed_limit", v).apply(); }
+
+    /** Brilho à noite em %; 0 = desligado. */
+    int nightLevel() { return p.getInt("night_level", 0); }
+
+    void setNightLevel(int v) { p.edit().putInt("night_level", v).apply(); }
+
+    boolean nightActive() { return p.getBoolean("night_active", false); }
+
+    void setNightActive(boolean v) { p.edit().putBoolean("night_active", v).apply(); }
+
+    /** Brilho e modo (manual/automático) de antes de escurecer, para devolver de manhã. */
+    int[] dayBrightness() { return new int[]{p.getInt("day_bright", -1), p.getInt("day_bright_mode", -1)}; }
+
+    void setDayBrightness(int level, int mode) {
+        p.edit().putInt("day_bright", level).putInt("day_bright_mode", mode).apply();
+    }
+
+    /** Última posição do GPS (para o horário do pôr do sol); Brasília se nunca teve. */
+    double[] lastLocation() {
+        float lat = p.getFloat("last_lat", 999f), lon = p.getFloat("last_lon", 999f);
+        return lat > 90 ? new double[]{Sun.DEFAULT_LAT, Sun.DEFAULT_LON} : new double[]{lat, lon};
+    }
+
+    void setLastLocation(double lat, double lon) {
+        p.edit().putFloat("last_lat", (float) lat).putFloat("last_lon", (float) lon).apply();
+    }
 }

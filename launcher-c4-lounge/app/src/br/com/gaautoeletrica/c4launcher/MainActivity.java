@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
         time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(timeReceiver, time);
         updateClock();
+        NightLight.apply(this);
         if (tilesDirty) refreshTiles();
         startSpeed();
         Obd.addListener(obdRefresher);
@@ -121,6 +122,7 @@ public class MainActivity extends Activity {
     }
 
     private boolean resumed;
+    private long locSavedAt;
 
     @Override
     protected void onDestroy() {
@@ -542,6 +544,7 @@ public class MainActivity extends Activity {
                 "Ver a abertura agora",
                 "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
                 "Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar",
+                "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
@@ -572,11 +575,49 @@ public class MainActivity extends Activity {
                                 rebuild();
                                 showVisualDialog();
                                 break;
+                            case 5:
+                                nextNightLevel();
+                                break;
                         }
                     }
                 })
                 .setNegativeButton("Fechar", null)
                 .show();
+    }
+
+    /** Troca o nível do brilho à noite e mostra por 4 s como fica. */
+    private void nextNightLevel() {
+        int[] lv = NightLight.LEVELS;
+        int cur = prefs.nightLevel(), next = 0;
+        for (int i = 0; i < lv.length; i++) if (lv[i] == cur) next = lv[(i + 1) % lv.length];
+        prefs.setNightLevel(next);
+        if (next > 0 && !NightLight.canWrite(this)) {
+            Toast.makeText(this, "Permita \"Modificar configurações do sistema\" para o C4 Lounge e volte aqui",
+                    Toast.LENGTH_LONG).show();
+            try {
+                startActivity(new Intent("android.settings.action.MANAGE_WRITE_SETTINGS",
+                        android.net.Uri.parse("package:" + getPackageName())));
+            } catch (ActivityNotFoundException ignored) {}
+            return;
+        }
+        NightLight.levelChanged(this);
+        if (next > 0) {
+            // Prévia só nesta tela (a central volta ao brilho normal em 4 s).
+            final android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.screenBrightness = next / 100f;
+            getWindow().setAttributes(lp);
+            handler.postDelayed(new Runnable() {
+                @Override public void run() {
+                    lp.screenBrightness = -1f;
+                    getWindow().setAttributes(lp);
+                }
+            }, 4000);
+            Toast.makeText(this, "Brilho à noite " + next + "%" + (NightLight.isNightNow(this) ? " (já está valendo)"
+                    : ": muda sozinho quando o sol se puser"), Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, "Brilho à noite desligado", Toast.LENGTH_SHORT).show();
+        }
+        showVisualDialog();
     }
 
     // ---------------------------------------------------------------- visual Garagem
@@ -1107,7 +1148,10 @@ public class MainActivity extends Activity {
     };
 
     private final BroadcastReceiver timeReceiver = new BroadcastReceiver() {
-        @Override public void onReceive(Context c, Intent i) { updateClock(); }
+        @Override public void onReceive(Context c, Intent i) {
+            updateClock();
+            NightLight.apply(MainActivity.this);
+        }
     };
 
     private final BroadcastReceiver packageReceiver = new BroadcastReceiver() {
@@ -1179,6 +1223,7 @@ public class MainActivity extends Activity {
         boolean obd = Obd.connected && r != null && !Double.isNaN(r.speed);
         if (obd) {
             speed.setText(String.valueOf((int) r.speed));
+            speed.setTextColor(Obd.speedWarn.over() ? 0xFFFF5A4F : Ui.TEXT);
             if (SystemClock.elapsedRealtime() - rangeAt > 15000) {
                 rangeAt = SystemClock.elapsedRealtime();
                 rangeKm = FuelInfo.get(prefs, TripStore.get(this), r).rangeKm;
@@ -1187,6 +1232,7 @@ public class MainActivity extends Activity {
             speedUnit.setTextColor(accent);
         } else {
             speed.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
+            speed.setTextColor(Ui.TEXT);
             gpsStatus.setText("GPS · " + gpsStatusText);
             speedUnit.setTextColor(listening && lastSpeedKmh >= 0 ? accent : Ui.TEXT_FAINT);
         }
@@ -1218,6 +1264,10 @@ public class MainActivity extends Activity {
             float ms = l.hasSpeed() ? l.getSpeed() : 0f;
             int kmh = Math.round(ms * 3.6f);
             lastSpeedKmh = kmh < 2 ? 0 : kmh; // ignora a oscilação parado
+            if (locSavedAt == 0 || SystemClock.elapsedRealtime() - locSavedAt > 3600000) {
+                locSavedAt = SystemClock.elapsedRealtime(); // para o horário do pôr do sol (brilho à noite)
+                prefs.setLastLocation(l.getLatitude(), l.getLongitude());
+            }
             updateSpeedText();
             setGpsStatus("Sinal OK");
         }

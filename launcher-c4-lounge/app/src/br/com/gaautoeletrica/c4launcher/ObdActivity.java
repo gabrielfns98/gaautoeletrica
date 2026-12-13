@@ -765,6 +765,8 @@ public class ObdActivity extends Activity {
                 "Calibração:  gasolina " + Math.round(prefs.calibration(Fuel.GASOLINE) * 100) + "%  ·  etanol "
                         + Math.round(prefs.calibration(Fuel.ETHANOL) * 100) + "%",
                 "Conectar e procurar o adaptador sozinho:  " + (prefs.autoConnect() ? "Sim" : "Não"),
+                "Avisos falados:  " + (prefs.voice() ? "Sim" + Voice.get(this).statusText() : "Não"),
+                "Aviso de velocidade:  " + (prefs.speedLimit() > 0 ? "acima de " + prefs.speedLimit() + " km/h" : "desligado"),
         };
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Ajustes do computador de bordo")
@@ -785,10 +787,42 @@ public class ObdActivity extends Activity {
                                 }
                                 showSettings();
                                 break;
+                            case 7:
+                                prefs.setVoice(!prefs.voice());
+                                if (prefs.voice()) Voice.say(ObdActivity.this, "Avisos falados ligados.");
+                                showSettings();
+                                break;
+                            case 8: chooseSpeedLimit(); break;
                         }
                     }
                 })
                 .setNegativeButton("FECHAR", null)
+                .show();
+    }
+
+    private void chooseSpeedLimit() {
+        final int[] limits = {0, 60, 80, 90, 100, 110, 120, 130};
+        String[] names = new String[limits.length];
+        int cur = 0;
+        for (int i = 0; i < limits.length; i++) {
+            names[i] = limits[i] == 0 ? "Desligado" : "Acima de " + limits[i] + " km/h";
+            if (limits[i] == prefs.speedLimit()) cur = i;
+        }
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Aviso de velocidade")
+                .setSingleChoiceItems(names, cur, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.setSpeedLimit(limits[which]);
+                        Obd.speedWarn.limit = limits[which];
+                        d.dismiss();
+                        if (limits[which] > 0) {
+                            Toast.makeText(ObdActivity.this, "Bipe (e voz, se ligada) quando passar de " + limits[which]
+                                    + " km/h pelo OBD2. A velocidade fica vermelha na tela inicial.", Toast.LENGTH_LONG).show();
+                        }
+                        showSettings();
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
                 .show();
     }
 

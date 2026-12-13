@@ -22,4 +22,16 @@ final class TripText {
         }
         return b.toString();
     }
+
+    /** Versão curta para falar quando o motor desliga. */
+    static String spoken(Accum t, Prefs prefs) {
+        Eco.Score sc = Eco.score(t);
+        StringBuilder b = new StringBuilder("Fim da viagem: ");
+        b.append(Ui.num(t.km, 1)).append(" km");
+        double avg = t.kmPerLiter();
+        if (!Double.isNaN(avg)) b.append(", média de ").append(Ui.num(avg, 1)).append(" km/L");
+        b.append(", custo de ").append(Ui.money(t.liters * prefs.price(t.fuelType))).append('.');
+        if (sc != null) b.append(" Nota de direção ").append(sc.value).append('.');
+        return b.toString();
+    }
 }

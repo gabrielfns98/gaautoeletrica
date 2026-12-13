@@ -308,6 +308,48 @@ public class ObdEngineTest {
         Maint.Item[] back = Maint.parse(Maint.serialize(mi));
         check(back[0].lastKm == 80000 && back[0].lastAt == jan && back[7].lastAt == brake.lastAt, "salva e lê a manutenção");
 
+        // 12) Aviso de velocidade
+        SpeedWarn sw = new SpeedWarn();
+        sw.limit = 110;
+        boolean w1 = sw.update(115, 0), w2 = sw.update(115, 1000), w3 = sw.update(116, 2100);
+        check(!w1 && !w2 && w3 && sw.over(), "avisa depois de 2 s acima de 110 (+3 de folga)");
+        check(!sw.update(118, 30000) && sw.update(118, 62200), "repete a cada minuto se continuar acima");
+        sw.update(109, 63000);
+        check(sw.over(), "continua acima até baixar de 107 (histerese)");
+        sw.update(105, 64000);
+        check(!sw.over(), "desarma abaixo de 107");
+        SpeedWarn sw2 = new SpeedWarn(); sw2.limit = 110;
+        sw2.update(114, 0); sw2.update(111, 1500);
+        check(!sw2.update(114, 2500), "passou rapidinho do limite: não avisa");
+        sw2.limit = 0;
+        check(!sw2.update(200, 9000) && !sw2.over(), "desligado não avisa");
+
+        // 13) Pôr do sol (São Paulo, 21/12): nascer ~05:15 e pôr ~18:57 (horário de Brasília)
+        double riseH = Sun.utcHour(true, 355, -23.55, -46.63) - 3, setH = Sun.utcHour(false, 355, -23.55, -46.63) - 3;
+        check(Math.abs(riseH - 5.25) < 0.17 && Math.abs(setH - 18.95) < 0.17,
+                String.format("nascer %.2f h, pôr %.2f h (esperado ~5,25 e ~18,95)", riseH, setH));
+        java.util.Calendar u = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"));
+        u.clear(); u.set(2026, 11, 21, 23, 0); // 20:00 em Brasília
+        boolean n1 = Sun.isNight(u.getTimeInMillis(), -23.55, -46.63);
+        u.set(2026, 11, 21, 15, 0); // 12:00
+        boolean n2 = Sun.isNight(u.getTimeInMillis(), -23.55, -46.63);
+        u.set(2026, 11, 22, 3, 0); // 00:00
+        boolean n3 = Sun.isNight(u.getTimeInMillis(), -23.55, -46.63);
+        check(n1 && !n2 && n3, "noite às 20h e meia-noite, dia ao meio-dia");
+
+        // 14) Frases faladas
+        String s1 = Speech.normalize("Motor esquentando: 110 °C. Pare em local seguro e desligue o motor");
+        check(s1.equals("Motor esquentando: 110 graus. Pare em local seguro e desligue o motor"), "fala: " + s1);
+        String s2 = Speech.normalize("Bateria/alternador: 12,3 V com o motor ligado (normal 13,5–14,7 V)");
+        check(s2.equals("Bateria ou alternador: 12,3 volts com o motor ligado (normal 13,5 a 14,7 volts)"), "fala: " + s2);
+        String s3 = Speech.normalize("Luz de injeção acesa (2 códigos). Toque em FALHAS para ver");
+        check(s3.equals("Luz de injeção acesa (2 códigos)"), "fala: " + s3);
+        String s4 = Speech.normalize("Fim da viagem: 23,4 km, média de 11,2 km/L, custo de R$ 13,15. Nota de direção 78.");
+        check(s4.equals("Fim da viagem: 23,4 quilômetros, média de 11,2 quilômetros por litro, custo de 13 reais e 15 centavos. Nota de direção 78."),
+                "fala: " + s4);
+        String s5 = Speech.normalize("Reserva: ≈ 60 km de autonomia. Compensa abastecer com etanol");
+        check(s5.equals("Reserva: cerca de 60 quilômetros de autonomia. Compensa abastecer com etanol"), "fala: " + s5);
+
         System.out.println(fails == 0 ? "TUDO OK" : fails + " FALHA(S)");
         System.exit(fails == 0 ? 0 : 1);
     }
