@@ -59,6 +59,9 @@ painel, do lado do motorista.
   Bluetooth pareados com nome de OBD2 (OBDII, ELM327, V-LINK, Vgate, iCar, Konnwei, Veepeak…) e nos
   endereços padrão dos adaptadores Wi-Fi (192.168.0.10:35000 e 192.168.1.10:35000). O primeiro que
   responder como ELM327 fica salvo. Sem adaptador, tenta de novo a cada até 60 s.
+  Se o adaptador salvo não responder 3 vezes seguidas, procura também os outros adaptadores pareados.
+  O cartão de consumo da tela inicial mostra o motivo quando não conecta (ex.: "Bluetooth da central
+  desligado", "o carro não respondeu").
   Para desligar: **AJUSTES** → "Conectar e procurar o adaptador sozinho". **DESCONECTAR** para a busca
   até você tocar em **CONECTAR** de novo.
 

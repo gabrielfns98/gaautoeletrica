@@ -374,12 +374,20 @@ public class MainActivity extends Activity {
         } else {
             obdValue.setText(Ui.num(avg, 1));
             obdUnit.setText("km/L");
-            obdSub.setText(!prefs.obdConfigured()
-                    ? (Obd.running ? "Procurando adaptador OBD2" : "Toque para ligar o OBD2")
-                    : Obd.running ? "OBD2 aguardando o carro" : "Média da última viagem");
+            obdSub.setText(!Obd.running
+                    ? (prefs.obdConfigured() ? "Média da última viagem" : "Toque para ligar o OBD2")
+                    : "OBD2: " + shortStatus(Obd.status));
         }
         if (garageSpark != null) garageSpark.setValues(Obd.sparkline());
         updateSpeedText();
+    }
+
+    /** Motivo de não estar conectado, sem o "tentando de novo em X s". */
+    private static String shortStatus(String st) {
+        if (st == null) return "aguardando";
+        int cut = st.indexOf(" · tentando");
+        String t = cut > 0 ? st.substring(0, cut) : st;
+        return t.isEmpty() ? "aguardando" : Character.toLowerCase(t.charAt(0)) + t.substring(1);
     }
 
     private View mediaButton(int glyph, final int keyCode, String description) {
