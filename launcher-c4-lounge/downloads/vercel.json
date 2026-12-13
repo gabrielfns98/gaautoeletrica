@@ -1,0 +1,9 @@
+{
+  "headers": [
+    { "source": "/(.*)\\.apk", "headers": [
+      { "key": "Content-Type", "value": "application/vnd.android.package-archive" },
+      { "key": "Content-Disposition", "value": "attachment" } ] },
+    { "source": "/(.*)\\.(zip|bmp)", "headers": [
+      { "key": "Content-Disposition", "value": "attachment" } ] }
+  ]
+}
