@@ -583,9 +583,11 @@ public class ObdActivity extends Activity {
         fl.setMargins(0, px(14), 0, px(4));
         box.addView(fuel, fl);
 
-        final EditText liters = numberField("Litros abastecidos (opcional, para calibrar)", "");
+        box.addView(fieldLabel("Litros abastecidos (opcional, para calibrar)"));
+        final EditText liters = numberField("Ex.: 42,30", "");
         box.addView(liters);
-        final EditText price = numberField("Preço por litro (R$)", Ui.num(prefs.price(prefs.fuelType()), 2));
+        box.addView(fieldLabel("Preço por litro (R$)"));
+        final EditText price = numberField("Ex.: 6,29", Ui.num(prefs.price(prefs.fuelType()), 2));
         box.addView(price);
         fuel.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
             @Override public void onCheckedChanged(RadioGroup g, int id) {
@@ -622,6 +624,16 @@ public class ObdActivity extends Activity {
                 })
                 .setNegativeButton("CANCELAR", null)
                 .show();
+    }
+
+    /** Rótulo fixo acima do campo (a dica do campo some quando há texto). */
+    private TextView fieldLabel(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(Ui.TEXT_DIM);
+        t.setTextSize(13);
+        t.setPadding(0, px(12), 0, 0);
+        return t;
     }
 
     private EditText numberField(String hint, String value) {

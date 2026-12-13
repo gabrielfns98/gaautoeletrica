@@ -6,6 +6,9 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 ![Prévia da tela inicial](preview.png)
 ![Prévia do computador de bordo](preview-obd.png)
 
+> Todas as telas (lista de apps, escolha de app, histórico, janelas de ajustes, abastecimento e adaptador)
+> estão na pasta [`telas/`](telas/).
+>
 > As imagens acima são prévias do layout em HTML, feitas com as mesmas medidas, cores e fonte do app.
 > Não são capturas do app rodando. Na tela inicial, Google Maps, Waze, Spotify e YouTube aparecem com os
 > ícones oficiais. Rádio, Telefone e Ajustes são apps da própria central e o ícone muda de modelo para
