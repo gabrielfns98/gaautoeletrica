@@ -4,7 +4,9 @@ Uso: python3 render_farois.py render.jpg mascara.png luzes.json saida_dir java_o
 
 - render.jpg: o render do carro em fundo preto (qualquer tamanho).
 - mascara.png: máscara do carro (canal alfa), do mesmo tamanho (rembg).
-- luzes.json: [{"x":..,"y":..,"rx":..,"ry":..,"glow":..,"forca":..}] em pixels do render.
+- luzes.json: {"luzes": [{"x":..,"y":..,"rx":..,"ry":..,"glow":..,"forca":..}],
+               "rodas": [{"x":..,"y":..,"rx":..,"ry":..}]} em pixels do render.
+  As rodas viram preto brilhante (como as do carro de verdade), mantendo os reflexos.
 Gera saida_dir/garage_render_on.jpg e garage_render_off.jpg (1280×720, alinhadas)
 e o RenderSpec.java com a área do carro e o centro de cada luz na grade 1280×720.
 """
@@ -29,7 +31,18 @@ def main(src, maskp, lightsp, outdir, javap):
     sw, sh = im.size
     a = np.asarray(im).astype(np.float32) / 255
     m = np.asarray(Image.open(maskp).convert("RGBA").getchannel("A")).astype(np.float32) / 255
-    lights = json.load(open(lightsp))
+    spec = json.load(open(lightsp))
+    lights = spec["luzes"] if isinstance(spec, dict) else spec
+    wheels = spec.get("rodas", []) if isinstance(spec, dict) else []
+
+    # --- rodas pretas: dentro do aro, o prateado vira preto brilhante.
+    lum0 = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
+    yy0, xx0 = np.mgrid[0:sh, 0:sw].astype(np.float32)
+    for R in wheels:
+        d = np.sqrt(((xx0 - R["x"]) / R["rx"]) ** 2 + ((yy0 - R["y"]) / R["ry"]) ** 2)
+        wgt = (1 - smooth(0.85, 1.05, d))[..., None]
+        black = (0.035 + 0.42 * lum0 ** 2.4)[..., None] * np.array([1.0, 1.02, 1.06], np.float32)
+        a = a * (1 - wgt) + np.minimum(a, black) * wgt
 
     # --- versão apagada: dentro de cada luz, as partes claras viram vidro escuro.
     lum = a @ np.array([0.2126, 0.7152, 0.0722], np.float32)
