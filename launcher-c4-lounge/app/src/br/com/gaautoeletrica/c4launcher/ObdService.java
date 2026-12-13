@@ -47,7 +47,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
 
     /** Última busca por aparelhos Bluetooth ainda não pareados. */
     private long lastDiscovery;
-    private static final long DISCOVERY_EVERY_MS = 120000, DISCOVERY_MS = 12000;
+    private static final long DISCOVERY_EVERY_MS = 120000, DISCOVERY_MS = 12000, BLE_SCAN_MS = 8000;
     /** Quantas vezes já pedimos a senha a cada adaptador (1234 primeiro, depois 0000). */
     private final java.util.Map<String, Integer> pinTries = new java.util.HashMap<>();
 
@@ -248,6 +248,13 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             if (searchAndRun(prefs.obdAddress(), false)) return;
         }
         String name = prefs.obdName() == null ? prefs.obdAddress() : prefs.obdName();
+        // Salvo um celular (ex.: o iPhone escolhido sem querer): esquece e procura o OBD2 de verdade.
+        if (!Prefs.WIFI.equals(prefs.obdKind()) && savedIsPhone()) {
+            prefs.clearObd();
+            Obd.setStatus(name + " é um celular, não o OBD2. Procurando o adaptador…", false);
+            searchAndRun(null, true);
+            return;
+        }
         Obd.setStatus("Conectando a " + name + "…", false);
         InputStream in;
         OutputStream out;
@@ -259,12 +266,33 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             s.setTcpNoDelay(true);
             in = s.getInputStream();
             out = s.getOutputStream();
+        } else if (Prefs.BLE.equals(prefs.obdKind())) {
+            BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+            if (a == null) throw new IOException("Esta central não tem Bluetooth Android padrão. Use um adaptador Wi-Fi");
+            if (!a.isEnabled()) throw new IOException("Bluetooth da central desligado");
+            if (Build.VERSION.SDK_INT < 18) throw new IOException("Esta central não tem Bluetooth 4.0 (BLE)");
+            BleLink l = new BleLink();
+            conn = l;
+            l.connect(this, a.getRemoteDevice(prefs.obdAddress()));
+            in = l.input();
+            out = l.output();
         } else {
             BluetoothSocket s = connectBluetooth(prefs.obdAddress());
             in = s.getInputStream();
             out = s.getOutputStream();
         }
         runEngine(in, out);
+    }
+
+    private boolean savedIsPhone() {
+        if (Prefs.looksLikePhone(prefs.obdName())) return true;
+        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+        if (a == null || prefs.obdAddress() == null) return false;
+        try {
+            return notObd(a.getRemoteDevice(prefs.obdAddress()));
+        } catch (RuntimeException e) {
+            return false;
+        }
     }
 
     /**
@@ -289,8 +317,9 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 java.util.List<BluetoothDevice> other = new java.util.ArrayList<>();
                 for (BluetoothDevice d : a.getBondedDevices()) {
                     String nm = d.getName();
-                    pairedNames.add(nm == null ? d.getAddress() : nm);
-                    if (d.getAddress().equals(exclude)) continue;
+                    boolean phone = notObd(d);
+                    pairedNames.add((nm == null ? d.getAddress() : nm) + (phone ? " (celular/som, ignorado)" : ""));
+                    if (phone || d.getAddress().equals(exclude)) continue;
                     if (Prefs.looksLikeObd(nm)) bt.add(d);
                     else if (uncategorized(d)) other.add(d);
                 }
@@ -314,6 +343,15 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 for (BluetoothDevice d : discover(a, exclude)) {
                     if (stopped) return true;
                     if (tryBluetooth(d)) return true;
+                }
+                // Adaptadores Bluetooth 4.0 (BLE), os "compatíveis com iPhone": não pareiam nem
+                // aparecem na busca normal.
+                if (Build.VERSION.SDK_INT >= 18 && !stopped) {
+                    Obd.setStatus("Procurando OBD2 Bluetooth 4.0 (BLE)…", false);
+                    for (BluetoothDevice d : BleLink.scan(a, BLE_SCAN_MS, exclude)) {
+                        if (stopped) return true;
+                        if (tryBle(d)) return true;
+                    }
                 }
             }
         }
@@ -343,8 +381,8 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                     + "para ele achar o OBD2, ou pareie o OBD2 no Bluetooth da central (senha 1234)");
         }
         if (n == 0) {
-            throw new IOException("Nenhum OBD2 achado. Ligue a ignição e pareie o OBD2 no Bluetooth da central "
-                    + "(senha 1234). Pareados: " + (pairedNames.isEmpty() ? "nenhum" : join(pairedNames)));
+            throw new IOException("O OBD2 não está pareado. Ligue a ignição e pareie o OBD2 (OBDII/ELM327) no "
+                    + "Bluetooth da central, senha 1234. Pareados: " + (pairedNames.isEmpty() ? "nenhum" : join(pairedNames)));
         }
         throw new IOException("Adaptador OBD2 não respondeu. Está na tomada OBD e com a ignição ligada?");
     }
@@ -365,13 +403,50 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         return true;
     }
 
+    private boolean tryBle(BluetoothDevice d) throws IOException {
+        String name;
+        try { name = d.getName(); } catch (SecurityException e) { name = null; }
+        if (name == null) name = d.getAddress();
+        Obd.setStatus("Tentando " + name + " (BLE)…", false);
+        BleLink l = new BleLink();
+        conn = l;
+        try {
+            l.connect(this, d);
+        } catch (IOException e) {
+            closeQuietly(l);
+            conn = null;
+            return false;
+        }
+        pendingAuto = new String[]{Prefs.BLE, d.getAddress(), name};
+        runEngine(l.input(), l.output());
+        return true;
+    }
+
     /** ELM327 baratos costumam se apresentar sem categoria (nem telefone, nem som). */
     private static boolean uncategorized(BluetoothDevice d) {
+        if (notObd(d)) return false;
         BluetoothClass c;
         try { c = d.getBluetoothClass(); } catch (RuntimeException e) { return false; }
         if (c == null) return true;
         int major = c.getMajorDeviceClass();
         return major == BluetoothClass.Device.Major.UNCATEGORIZED || major == BluetoothClass.Device.Major.MISC;
+    }
+
+    /**
+     * Celular, computador, som ou relógio: nunca é o OBD2. Olha a categoria e
+     * também o nome, porque algumas centrais não informam a categoria (e o
+     * iPhone acabava tratado como um adaptador sem categoria).
+     */
+    static boolean notObd(BluetoothDevice d) {
+        String nm;
+        try { nm = d.getName(); } catch (RuntimeException e) { nm = null; }
+        if (Prefs.looksLikePhone(nm)) return true;
+        BluetoothClass c;
+        try { c = d.getBluetoothClass(); } catch (RuntimeException e) { return false; }
+        if (c == null) return false;
+        int major = c.getMajorDeviceClass();
+        return major == BluetoothClass.Device.Major.PHONE || major == BluetoothClass.Device.Major.COMPUTER
+                || major == BluetoothClass.Device.Major.AUDIO_VIDEO || major == BluetoothClass.Device.Major.WEARABLE;
     }
 
     /** No Android 6 ou mais novo, a busca Bluetooth só acha aparelhos com a Localização permitida. */

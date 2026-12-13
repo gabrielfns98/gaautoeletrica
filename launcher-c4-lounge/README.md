@@ -73,6 +73,12 @@ painel, do lado do motorista.
   Se não houver nenhum OBD2 pareado, procura adaptadores por perto (no máximo a cada 2 minutos; precisa da
   Localização permitida no Android 6 ou mais novo) e pareia sozinho com a senha 1234 ou 0000. Também tenta
   aparelhos pareados sem categoria, porque muitos ELM327 baratos não dizem o que são.
+  **Celulares, fones, relógios e computadores são ignorados** (pela categoria e pelo nome: iPhone, Galaxy,
+  Redmi…), porque algumas centrais não informam a categoria e o iPhone acabava tentado como OBD2. Se um
+  celular estiver salvo como adaptador, ele é esquecido e a busca recomeça.
+  Também procura **adaptadores Bluetooth 4.0 (BLE)**, os vendidos como "compatíveis com iPhone"
+  (Vgate iCar Pro BLE, Vlink BLE, IOS-Vlink…): eles não pareiam, falam por GATT (serviços FFF0/FFE0/18F0).
+  Em **CONECTAR**, "Procurar sozinho" esquece o adaptador salvo e procura de novo.
   A leitura do adaptador usa read() bloqueante numa thread própria (em algumas centrais `available()`
   sempre devolve 0 no Bluetooth). Se a busca automática de protocolo (ATSP0) falhar, testa CAN 11/500
   (o do C4 Lounge), os outros CAN e os antigos, e lembra o que funcionou.

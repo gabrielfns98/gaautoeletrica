@@ -782,9 +782,14 @@ public class ObdActivity extends Activity {
             try {
                 Set<BluetoothDevice> bonded = bt.getBondedDevices();
                 List<BluetoothDevice> obdFirst = new ArrayList<>(), others = new ArrayList<>();
+                int phones = 0;
                 for (BluetoothDevice d : bonded) {
-                    if (Prefs.looksLikeObd(d.getName())) obdFirst.add(d);
+                    if (ObdService.notObd(d)) phones++; // celular/som nunca é o OBD2
+                    else if (Prefs.looksLikeObd(d.getName())) obdFirst.add(d);
                     else others.add(d);
+                }
+                if (phones > 0 && obdFirst.isEmpty() && others.isEmpty()) {
+                    btNote = "Só há celular/som pareado, nenhum OBD2.";
                 }
                 obdFirst.addAll(others);
                 for (BluetoothDevice d : obdFirst) {
@@ -792,11 +797,13 @@ public class ObdActivity extends Activity {
                     labels.add("Bluetooth:  " + name);
                     options.add(new String[]{Prefs.BT, d.getAddress(), name});
                 }
-                if (obdFirst.isEmpty()) btNote = "Nenhum aparelho Bluetooth pareado.";
+                if (obdFirst.isEmpty() && btNote == null) btNote = "Nenhum aparelho Bluetooth pareado.";
             } catch (SecurityException e) {
                 btNote = "Sem permissão para ver os aparelhos Bluetooth.";
             }
         }
+        labels.add(0, "Procurar sozinho (inclui Bluetooth 4.0 / BLE)");
+        options.add(0, new String[]{"auto", null, null});
         labels.add("Wi-Fi:  adaptador ELM327 Wi-Fi…");
         options.add(new String[]{Prefs.WIFI, null, null});
         if (bt != null) {
@@ -809,7 +816,14 @@ public class ObdActivity extends Activity {
                 .setItems(labels.toArray(new String[0]), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         String[] o = options.get(which);
-                        if ("pair".equals(o[0])) {
+                        if ("auto".equals(o[0])) {
+                            prefs.clearObd();
+                            prefs.setAutoConnect(true);
+                            Obd.userStopped = false;
+                            ObdService.restart(ObdActivity.this);
+                            Toast.makeText(ObdActivity.this, "Procurando o adaptador OBD2…", Toast.LENGTH_SHORT).show();
+                            handler.postDelayed(refresher, 300);
+                        } else if ("pair".equals(o[0])) {
                             try {
                                 startActivity(new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
                             } catch (ActivityNotFoundException ignored) {}

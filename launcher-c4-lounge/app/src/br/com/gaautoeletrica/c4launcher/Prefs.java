@@ -83,7 +83,7 @@ final class Prefs {
 
     // ------------------------------------------------------------ OBD2
 
-    static final String BT = "bt", WIFI = "wifi";
+    static final String BT = "bt", WIFI = "wifi", BLE = "ble";
     static final String[] ENGINES = {"2.0 16V Flex (1997 cm³)", "1.6 THP (1598 cm³)"};
     private static final double[] ENGINE_L = {1.997, 1.598};
 
@@ -99,12 +99,27 @@ final class Prefs {
         p.edit().putString("obd_kind", kind).putString("obd_addr", address).putString("obd_name", name).apply();
     }
 
+    void clearObd() {
+        p.edit().remove("obd_kind").remove("obd_addr").remove("obd_name").apply();
+    }
+
     /** Nomes comuns de adaptadores OBD2 Bluetooth. */
     static boolean looksLikeObd(String name) {
-        if (name == null) return false;
+        if (name == null || looksLikePhone(name)) return false;
         String n = name.toUpperCase(java.util.Locale.ROOT);
         String[] keys = {"OBD", "ELM", "327", "V-LINK", "VLINK", "VGATE", "ICAR", "KONNWEI", "VIECAR",
-                "VEEPEAK", "CARISTA", "KW90", "KW9"};
+                "VEEPEAK", "CARISTA", "KW90", "KW9", "LELINK", "BAFX", "SCAN", "CHX", "IOS-V"};
+        for (String k : keys) if (n.contains(k)) return true;
+        return false;
+    }
+
+    /** Celulares, fones e relógios: nunca são o adaptador OBD2. */
+    static boolean looksLikePhone(String name) {
+        if (name == null) return false;
+        String n = name.toUpperCase(java.util.Locale.ROOT);
+        String[] keys = {"IPHONE", "IPAD", "APPLE WATCH", "AIRPODS", "GALAXY", "SAMSUNG", "SM-", "REDMI",
+                "XIAOMI", "POCO", "MOTO", "MOTOROLA", "PIXEL", "HUAWEI", "HONOR", "NOKIA", "ASUS", "ZENFONE",
+                "REALME", "OPPO", "VIVO", "ONEPLUS", "LG-", "BUDS", "JBL", "WATCH", "MACBOOK"};
         for (String k : keys) if (n.contains(k)) return true;
         return false;
     }
