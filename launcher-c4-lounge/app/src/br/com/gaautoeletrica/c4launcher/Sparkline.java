@@ -17,6 +17,8 @@ final class Sparkline extends View {
     private final Path p = new Path(), a = new Path();
     private final int accent;
     private float[] values = new float[0];
+    /** Sem grade nem números: só a linha (cartão do visual Garagem). */
+    private boolean compact;
 
     Sparkline(Context c, int accent) {
         super(c);
@@ -30,6 +32,11 @@ final class Sparkline extends View {
         label.setColor(Ui.TEXT_FAINT);
         label.setTextSize(Ui.dp(c, 11));
         label.setTypeface(Ui.medium());
+    }
+
+    Sparkline compact() {
+        compact = true;
+        return this;
     }
 
     void setValues(float[] v) {
@@ -49,15 +56,17 @@ final class Sparkline extends View {
         float max = 20;
         for (float v : values) if (!Float.isNaN(v) && v > max) max = v;
         max = Math.min(40, (float) Math.ceil(max / 5f) * 5);
-        float labelW = label.measureText("40") + Ui.dp(getContext(), 6);
+        float labelW = compact ? 0 : label.measureText("40") + Ui.dp(getContext(), 6);
         float plotW = w - labelW;
 
-        for (int g = 5; g <= max; g += 5) {
-            float y = h - g / max * h;
-            c.drawLine(labelW, y, w, y, grid);
-            c.drawText(String.valueOf(g), 0, y + label.getTextSize() / 3, label);
+        if (!compact) {
+            for (int g = 5; g <= max; g += 5) {
+                float y = h - g / max * h;
+                c.drawLine(labelW, y, w, y, grid);
+                c.drawText(String.valueOf(g), 0, y + label.getTextSize() / 3, label);
+            }
+            c.drawLine(labelW, h - 1, w, h - 1, grid);
         }
-        c.drawLine(labelW, h - 1, w, h - 1, grid);
 
         int n = Obd.SPARK;
         float step = plotW / (n - 1);

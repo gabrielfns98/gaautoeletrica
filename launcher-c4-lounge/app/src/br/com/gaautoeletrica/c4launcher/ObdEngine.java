@@ -17,6 +17,8 @@ final class ObdEngine {
 
     interface Listener {
         void onStatus(String text);
+        /** O adaptador respondeu ao ATI (mesmo com o carro desligado). */
+        void onAdapter(String version);
         void onConnected(String info);
         void onReading(Reading r);
     }
@@ -71,6 +73,7 @@ final class ObdEngine {
         elm.cmd("ATH0", 2000);
         elm.cmd("ATAT1", 2000);
         String version = firstLine(elm.cmd("ATI", 2000));
+        listener.onAdapter(version);
         elm.cmd("ATSP0", 2000);
 
         listener.onStatus("Procurando o protocolo do carro…");

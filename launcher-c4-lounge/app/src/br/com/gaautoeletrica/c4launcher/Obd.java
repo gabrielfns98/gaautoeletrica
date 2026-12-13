@@ -10,6 +10,10 @@ final class Obd {
     private Obd() {}
 
     static volatile boolean running, connected;
+
+    /** O usuário tocou em DESCONECTAR: não reconecta sozinho até ele conectar de novo. */
+
+    static volatile boolean userStopped;
     static volatile String status = "Desconectado";
     static volatile String info = "";
     static volatile ObdEngine.Reading last;

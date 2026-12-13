@@ -32,8 +32,11 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Todos os apps**: lista em ordem alfabética. Toque longo num app abre as informações dele (para desinstalar, por exemplo).
 - **Cor de destaque** trocável com um toque (Azul, Branco, Âmbar, Vermelho, Verde), para combinar com a
   iluminação do painel do carro.
+- **Dois visuais** (botão **VISUAL** no rodapé): **Garagem**, o padrão, com a foto do carro recortada no
+  centro, relógio, música, velocidade e consumo em cartões em volta e os 8 atalhos numa barra embaixo; e
+  **Clássico**, com os blocos grandes. A foto fica em `app/res/drawable-nodpi/garage_car.png`.
 - **Abertura Citroën**: quando a central liga, o launcher toca a animação da Citroën em tela cheia
-  (cerca de 6 s) antes de mostrar a tela inicial. Toque na tela para pular. O botão **ABERTURA**, no
+  (cerca de 6 s) antes de mostrar a tela inicial. Toque na tela para pular. O botão **VISUAL**, no
   rodapé, deixa ver a animação na hora e ligar ou desligar a abertura. Ela não substitui a animação do
   sistema ("Powered by Android"), que continua aparecendo antes. Para trocar essa, veja abaixo.
 - Funciona do **Android 4.4 ao Android 14**. Sem internet, sem anúncios, sem coleta de dados.
@@ -52,10 +55,17 @@ painel, do lado do motorista.
   e % de etanol (se a central do motor informar).
 - Continua registrando com outro app na frente (Waze, Spotify…): fica um aviso fixo na barra de notificação.
 - Conecta sozinho quando a central liga. Se o carro ainda estiver desligado, tenta de novo a cada até 30 s.
+- **Acha o adaptador sozinho**: enquanto nenhum adaptador foi escolhido, procura entre os aparelhos
+  Bluetooth pareados com nome de OBD2 (OBDII, ELM327, V-LINK, Vgate, iCar, Konnwei, Veepeak…) e nos
+  endereços padrão dos adaptadores Wi-Fi (192.168.0.10:35000 e 192.168.1.10:35000). O primeiro que
+  responder como ELM327 fica salvo. Sem adaptador, tenta de novo a cada até 60 s.
+  Para desligar: **AJUSTES** → "Conectar e procurar o adaptador sozinho". **DESCONECTAR** para a busca
+  até você tocar em **CONECTAR** de novo.
 
-**Primeiro uso:** pareie o adaptador nos ajustes de Bluetooth da central (senha `1234` ou `0000`). Depois
-toque no cartão de consumo → **CONECTAR** → escolha o adaptador. Em **AJUSTES**, confira o combustível,
-o motor (o Tendance 2014 é o 2.0 16V Flex) e os preços.
+**Primeiro uso:** pareie o adaptador nos ajustes de Bluetooth da central (senha `1234` ou `0000`) e volte
+para a tela inicial: o launcher acha e conecta sozinho. Se ele tiver um nome diferente, toque no cartão de
+consumo → **CONECTAR** → escolha o adaptador. Em **AJUSTES**, confira o combustível, o motor (o Tendance
+2014 é o 2.0 16V Flex) e os preços.
 
 **Como o consumo é calculado:** o 2.0 Flex não tem sensor de fluxo de ar (MAF). Então o app estima o ar
 admitido pela pressão do coletor (MAP), rotação e temperatura de admissão. Com isso e a proporção

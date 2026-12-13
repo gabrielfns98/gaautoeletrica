@@ -53,6 +53,13 @@ public class MainActivity extends Activity {
     private final Slots.Target[] targets = new Slots.Target[Slots.ALL.length];
     private boolean tilesDirty = true;
 
+    // Visual "Garagem"
+    private boolean garage;
+    private Sparkline garageSpark;
+    private android.widget.ImageView musicIcon;
+    private View musicGlyphBox;
+    private TextView musicName;
+
     private LocationManager locationManager;
     private long lastFixAt;
     private boolean listening;
@@ -76,7 +83,7 @@ public class MainActivity extends Activity {
         registerReceiver(packageReceiver, pkg);
 
         buildUi();
-        if (prefs.obdConfigured() && prefs.autoConnect() && !Obd.running) ObdService.start(this);
+        startObdIfNeeded();
         SplashActivity.maybeShowAfterBoot(this, prefs);
     }
 
@@ -92,7 +99,13 @@ public class MainActivity extends Activity {
         if (tilesDirty) refreshTiles();
         startSpeed();
         Obd.addListener(obdRefresher);
+        startObdIfNeeded(); // ex.: o adaptador acabou de ser pareado nos ajustes
         updateObdCard();
+    }
+
+    /** Conecta sozinho ao adaptador salvo ou, se ainda não há um, procura um. */
+    private void startObdIfNeeded() {
+        if (prefs.autoConnect() && !Obd.running && !Obd.userStopped) ObdService.start(this);
     }
 
     @Override
@@ -159,6 +172,21 @@ public class MainActivity extends Activity {
         float wDp = getResources().getDisplayMetrics().widthPixels
                 / getResources().getDisplayMetrics().density;
         k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
+
+        garage = prefs.theme() == Prefs.THEME_GARAGE;
+        garageSpark = null;
+        musicIcon = null;
+        musicGlyphBox = null;
+        musicName = null;
+        java.util.Arrays.fill(tileIcons, null);
+        java.util.Arrays.fill(tileGlyphs, null);
+        java.util.Arrays.fill(tileTitles, null);
+        java.util.Arrays.fill(tileSubtitles, null);
+        if (garage) {
+            setContentView(buildGarage());
+            tilesDirty = true;
+            return;
+        }
 
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundDrawable(new Backdrop(accent));
@@ -346,9 +374,11 @@ public class MainActivity extends Activity {
         } else {
             obdValue.setText(Ui.num(avg, 1));
             obdUnit.setText("km/L");
-            obdSub.setText(!prefs.obdConfigured() ? "Toque para ligar o OBD2"
+            obdSub.setText(!prefs.obdConfigured()
+                    ? (Obd.running ? "Procurando adaptador OBD2" : "Toque para ligar o OBD2")
                     : Obd.running ? "OBD2 aguardando o carro" : "Média da última viagem");
         }
+        if (garageSpark != null) garageSpark.setValues(Obd.sparkline());
         updateSpeedText();
     }
 
@@ -412,20 +442,16 @@ public class MainActivity extends Activity {
         color.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 prefs.setAccentIndex((prefs.accentIndex() + 1) % Ui.ACCENTS.length);
-                buildUi();
-                refreshTiles();
-                updateClock();
-                setGpsStatus(gpsStatusText);
-                updateObdCard();
+                rebuild();
             }
         });
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -1, 1.4f);
         cl.setMargins(px(7), 0, px(7), 0);
         dock.addView(color, cl);
 
-        View opening = dockButton(Glyph.VIDEO, "ABERTURA", false);
+        View opening = dockButton(Glyph.VIDEO, "VISUAL", false);
         opening.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { showOpeningDialog(); }
+            @Override public void onClick(View v) { showVisualDialog(); }
         });
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(0, -1, 1.4f);
         ol.setMargins(px(7), 0, 0, 0);
@@ -433,29 +459,367 @@ public class MainActivity extends Activity {
         return col;
     }
 
-    /** Ajustes da abertura com a animação da Citroën. */
-    private void showOpeningDialog() {
+    /** Refaz a tela inteira (troca de visual ou de cor). */
+    private void rebuild() {
+        buildUi();
+        refreshTiles();
+        updateClock();
+        setGpsStatus(gpsStatusText);
+        updateObdCard();
+        hideSystemBars();
+    }
+
+    /** Visual da tela inicial, cor de destaque e abertura com a animação da Citroën. */
+    private void showVisualDialog() {
         final boolean on = prefs.bootSplash();
+        final int theme = prefs.theme();
+        String other = Prefs.THEME_NAMES[theme == Prefs.THEME_GARAGE ? Prefs.THEME_CLASSIC : Prefs.THEME_GARAGE];
         String[] items = {
-                "Ver a animação agora",
-                on ? "Desligar a abertura ao ligar a central" : "Ligar a abertura ao ligar a central"
+                "Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other,
+                "Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar",
+                "Ver a abertura agora",
+                "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle(on ? "Abertura Citroën: ligada" : "Abertura Citroën: desligada")
+                .setTitle("Visual")
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
-                        if (which == 0) {
-                            SplashActivity.show(MainActivity.this);
-                        } else {
-                            prefs.setBootSplash(!on);
-                            Toast.makeText(MainActivity.this,
-                                    on ? "Abertura desligada" : "Abertura ligada: toca quando a central ligar",
-                                    Toast.LENGTH_SHORT).show();
+                        switch (which) {
+                            case 0:
+                                prefs.setTheme(theme == Prefs.THEME_GARAGE ? Prefs.THEME_CLASSIC : Prefs.THEME_GARAGE);
+                                rebuild();
+                                break;
+                            case 1:
+                                prefs.setAccentIndex((prefs.accentIndex() + 1) % Ui.ACCENTS.length);
+                                rebuild();
+                                showVisualDialog();
+                                break;
+                            case 2:
+                                SplashActivity.show(MainActivity.this);
+                                break;
+                            case 3:
+                                prefs.setBootSplash(!on);
+                                Toast.makeText(MainActivity.this,
+                                        on ? "Abertura desligada" : "Abertura ligada: toca quando a central ligar",
+                                        Toast.LENGTH_SHORT).show();
+                                break;
                         }
                     }
                 })
                 .setNegativeButton("Fechar", null)
                 .show();
+    }
+
+    // ---------------------------------------------------------------- visual Garagem
+
+    private static final int GLASS_TEXT_DIM = 0xB8F4F7FA, GLASS_TEXT_FAINT = 0x80F4F7FA;
+
+    /** Painel de vidro escuro (sem desfoque, que o Android antigo não tem). */
+    private android.graphics.drawable.Drawable glass(boolean clickable) {
+        int r = px(16);
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        if (clickable) s.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(0xC21C2630, accent, px(2), r));
+        s.addState(new int[]{}, Ui.rect(0xA60A0E13, 0x22FFFFFF, Math.max(1, px(1)), r));
+        return s;
+    }
+
+    private FrameLayout.LayoutParams at(int w, int h, int gravity, float l, float t, float r, float b) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
+        lp.setMargins(px(l), px(t), px(r), px(b));
+        return lp;
+    }
+
+    private View buildGarage() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF06090C);
+        root.addView(new GarageBackdrop(this, accent), new FrameLayout.LayoutParams(-1, -1));
+
+        // Relógio
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.addView(brandRow());
+        clock = Ui.text(this, "00:00", sp(92), Ui.light(), Ui.TEXT);
+        Ui.tracking(clock, -0.02f);
+        clock.setShadowLayer(px(12), 0, px(3), 0x99000000);
+        clock.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openClockApp(); }
+        });
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+        cl.setMargins(0, px(10), 0, 0);
+        top.addView(clock, cl);
+        date = Ui.text(this, "", sp(19), Ui.medium(), GLASS_TEXT_DIM);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.setMargins(px(3), px(2), 0, 0);
+        top.addView(date, dl);
+        root.addView(top, at(-2, -2, Gravity.TOP | Gravity.LEFT, 40, 28, 0, 0));
+
+        root.addView(buildPlayer(), at(px(396), -2, Gravity.TOP | Gravity.RIGHT, 0, 28, 36, 0));
+        root.addView(buildGarageSpeed(), at(px(218), -2, Gravity.TOP | Gravity.LEFT, 36, 318, 0, 0));
+        root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));
+        root.addView(buildGarageDock(), at(-1, px(96), Gravity.BOTTOM, 36, 0, 36, 22));
+        return root;
+    }
+
+    private View brandRow() {
+        LinearLayout brand = new LinearLayout(this);
+        brand.setOrientation(LinearLayout.HORIZONTAL);
+        brand.setGravity(Gravity.CENTER_VERTICAL);
+        TextView model = Ui.text(this, "C4 LOUNGE", sp(16), Ui.bold(), Ui.TEXT);
+        Ui.tracking(model, 0.22f);
+        brand.addView(model);
+        View bar = new View(this);
+        bar.setBackgroundColor(accent);
+        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(px(2), px(15));
+        bl.setMargins(px(12), 0, px(12), 0);
+        brand.addView(bar, bl);
+        TextView version = Ui.text(this, "TENDANCE 2014", sp(13), Ui.light(), GLASS_TEXT_DIM);
+        Ui.tracking(version, 0.18f);
+        brand.addView(version);
+        return brand;
+    }
+
+    private TextView glassLabel(String text) {
+        TextView t = Ui.text(this, text, sp(12), Ui.bold(), GLASS_TEXT_DIM);
+        Ui.tracking(t, 0.16f);
+        return t;
+    }
+
+    /** Cartão da música: app de música do atalho e os botões anterior / tocar / próxima. */
+    private View buildPlayer() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setBackgroundDrawable(glass(false));
+        card.setPadding(px(14), px(12), px(12), px(12));
+
+        final int music = slotIndex("music");
+        FrameLayout iconBox = new FrameLayout(this);
+        iconBox.setClickable(true);
+        iconBox.setContentDescription("Abrir o app de música");
+        iconBox.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { if (music >= 0) openTile(music); }
+        });
+        iconBox.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                if (music >= 0) pickApp(Slots.ALL[music]);
+                return true;
+            }
+        });
+        musicIcon = new android.widget.ImageView(this);
+        musicIcon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        iconBox.addView(musicIcon, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout gb = new FrameLayout(this);
+        gb.setBackgroundDrawable(Ui.rect(0x24FFFFFF, 0, 0, px(14)));
+        gb.addView(new Glyph(this, Glyph.MUSIC, accent), new FrameLayout.LayoutParams(px(30), px(30), Gravity.CENTER));
+        iconBox.addView(gb, new FrameLayout.LayoutParams(-1, -1));
+        musicGlyphBox = gb;
+        card.addView(iconBox, new LinearLayout.LayoutParams(px(52), px(52)));
+
+        LinearLayout mid = new LinearLayout(this);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.addView(glassLabel("MÚSICA"));
+        musicName = Ui.text(this, "", sp(18), Ui.medium(), Ui.TEXT);
+        musicName.setSingleLine(true);
+        musicName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-1, -2);
+        nl.setMargins(0, px(3), 0, 0);
+        mid.addView(musicName, nl);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(0, -2, 1f);
+        ml.setMargins(px(14), 0, px(8), 0);
+        card.addView(mid, ml);
+
+        card.addView(roundMediaButton(Glyph.PREV, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Faixa anterior", false));
+        card.addView(roundMediaButton(Glyph.PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Tocar ou pausar", true));
+        card.addView(roundMediaButton(Glyph.NEXT, KeyEvent.KEYCODE_MEDIA_NEXT, "Próxima faixa", false));
+        return card;
+    }
+
+    private View roundMediaButton(int glyph, final int keyCode, String description, boolean filled) {
+        FrameLayout b = new FrameLayout(this);
+        int r = px(12);
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(Ui.alpha(accent, 0.45f), 0, 0, r));
+        s.addState(new int[]{}, Ui.rect(filled ? 0x24FFFFFF : 0x00000000, 0, 0, r));
+        b.setBackgroundDrawable(s);
+        b.setClickable(true);
+        b.setContentDescription(description);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { sendMediaKey(keyCode); }
+        });
+        b.addView(new Glyph(this, glyph, Ui.TEXT), new FrameLayout.LayoutParams(px(22), px(22), Gravity.CENTER));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(px(48), px(48));
+        lp.setMargins(px(3), 0, 0, 0);
+        b.setLayoutParams(lp);
+        return b;
+    }
+
+    private View bigNumber(TextView value, TextView unit) {
+        LinearLayout num = new LinearLayout(this);
+        num.setOrientation(LinearLayout.HORIZONTAL);
+        num.setGravity(Gravity.BOTTOM);
+        num.addView(value);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
+        ul.setMargins(px(9), 0, 0, px(9));
+        num.addView(unit, ul);
+        return num;
+    }
+
+    private View buildGarageSpeed() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundDrawable(glass(true));
+        card.setPadding(px(22), px(16), px(20), px(16));
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Obd.connected || hasLocationPermission()) openObd();
+                else onSpeedPermissionTap();
+            }
+        });
+        card.addView(glassLabel("VELOCIDADE"));
+        speed = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
+        speedUnit = Ui.text(this, "km/h", sp(18), Ui.medium(), accent);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
+        nl.setMargins(0, px(2), 0, 0);
+        card.addView(bigNumber(speed, speedUnit), nl);
+        gpsStatus = Ui.text(this, "", sp(14), Ui.medium(), GLASS_TEXT_FAINT);
+        gpsStatus.setSingleLine(true);
+        gpsStatus.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2);
+        gl.setMargins(0, px(6), 0, 0);
+        card.addView(gpsStatus, gl);
+        return card;
+    }
+
+    private View buildGarageConsumption() {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundDrawable(glass(true));
+        card.setPadding(px(22), px(16), px(20), px(16));
+        card.setClickable(true);
+        card.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openObd(); }
+        });
+        card.addView(glassLabel("CONSUMO"));
+        obdValue = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
+        obdUnit = Ui.text(this, "km/L", sp(18), Ui.medium(), accent);
+        LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
+        nl.setMargins(0, px(2), 0, 0);
+        card.addView(bigNumber(obdValue, obdUnit), nl);
+        garageSpark = new Sparkline(this, accent).compact();
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, px(34));
+        sl.setMargins(0, px(10), 0, 0);
+        card.addView(garageSpark, sl);
+        obdSub = Ui.text(this, "", sp(14), Ui.medium(), GLASS_TEXT_FAINT);
+        obdSub.setSingleLine(true);
+        obdSub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
+        ol.setMargins(0, px(6), 0, 0);
+        card.addView(obdSub, ol);
+        return card;
+    }
+
+    /** Barra de baixo: os 8 atalhos com o ícone do app, mais Apps e Visual. */
+    private View buildGarageDock() {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setBackgroundDrawable(glass(false));
+        dock.setPadding(px(10), 0, px(10), 0);
+
+        for (int i = 0; i < Slots.ALL.length; i++) {
+            dock.addView(dockApp(i), new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        View sep = new View(this);
+        sep.setBackgroundColor(0x24FFFFFF);
+        LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(Math.max(1, px(1)), px(60));
+        spl.setMargins(px(6), 0, px(6), 0);
+        dock.addView(sep, spl);
+
+        View apps = dockAction(Glyph.APPS, "Apps");
+        apps.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, AppsActivity.class));
+            }
+        });
+        dock.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
+        View visual = dockAction(Glyph.PALETTE, "Visual");
+        visual.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showVisualDialog(); }
+        });
+        dock.addView(visual, new LinearLayout.LayoutParams(0, -1, 1f));
+        return dock;
+    }
+
+    private android.graphics.drawable.Drawable dockPressed() {
+        android.graphics.drawable.StateListDrawable s = new android.graphics.drawable.StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(0x1FFFFFFF, 0, 0, px(14)));
+        s.addState(new int[]{}, Ui.rect(0x00000000, 0, 0, px(14)));
+        return s;
+    }
+
+    private View dockApp(final int i) {
+        final Slots.Slot slot = Slots.ALL[i];
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setBackgroundDrawable(dockPressed());
+        item.setClickable(true);
+        item.setLongClickable(true);
+        item.setContentDescription(slot.title);
+
+        FrameLayout box = new FrameLayout(this);
+        android.widget.ImageView icon = new android.widget.ImageView(this);
+        icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        box.addView(icon, new FrameLayout.LayoutParams(-1, -1));
+        FrameLayout gb = new FrameLayout(this);
+        gb.setBackgroundDrawable(Ui.rect(0x24FFFFFF, 0, 0, px(15)));
+        Glyph glyph = new Glyph(this, slot.glyph, accent);
+        gb.addView(glyph, new FrameLayout.LayoutParams(px(32), px(32), Gravity.CENTER));
+        box.addView(gb, new FrameLayout.LayoutParams(-1, -1));
+        tileIcons[i] = icon;
+        tileGlyphs[i] = glyph;
+        item.addView(box, new LinearLayout.LayoutParams(px(54), px(54)));
+
+        TextView label = Ui.text(this, slot.title, sp(13), Ui.medium(), GLASS_TEXT_DIM);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
+        ll.setMargins(px(2), px(7), px(2), 0);
+        item.addView(label, ll);
+        tileTitles[i] = label;
+
+        item.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openTile(i); }
+        });
+        item.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { pickApp(slot); return true; }
+        });
+        return item;
+    }
+
+    private View dockAction(int glyph, String text) {
+        LinearLayout item = new LinearLayout(this);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setBackgroundDrawable(dockPressed());
+        item.setClickable(true);
+        item.setContentDescription(text);
+        FrameLayout gb = new FrameLayout(this);
+        gb.setBackgroundDrawable(Ui.rect(0x1FFFFFFF, 0, 0, px(15)));
+        gb.addView(new Glyph(this, glyph, accent), new FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER));
+        item.addView(gb, new LinearLayout.LayoutParams(px(54), px(54)));
+        TextView label = Ui.text(this, text, sp(13), Ui.medium(), GLASS_TEXT_DIM);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+        ll.setMargins(0, px(7), 0, 0);
+        item.addView(label, ll);
+        return item;
+    }
+
+    private static int slotIndex(String key) {
+        for (int i = 0; i < Slots.ALL.length; i++) if (Slots.ALL[i].key.equals(key)) return i;
+        return -1;
     }
 
     private View dockButton(int glyph, String label, boolean accentGlyph) {
@@ -528,6 +892,18 @@ public class MainActivity extends Activity {
         String[] labels = Slots.labels(getPackageManager(), apps);
         for (int i = 0; i < Slots.ALL.length; i++) {
             targets[i] = Slots.resolve(this, Slots.ALL[i], prefs, apps, labels);
+            if (garage) {
+                if (tileTitles[i] == null) continue;
+                boolean hasIcon = targets[i] != null && targets[i].icon != null;
+                tileIcons[i].setImageDrawable(hasIcon ? targets[i].icon : null);
+                tileIcons[i].setVisibility(hasIcon ? View.VISIBLE : View.GONE);
+                ((View) tileGlyphs[i].getParent()).setVisibility(hasIcon ? View.GONE : View.VISIBLE);
+                String name = targets[i] == null ? Slots.ALL[i].title : String.valueOf(targets[i].label);
+                tileTitles[i].setText(name);
+                tileTitles[i].setTextColor(targets[i] == null ? Ui.alpha(accent, 0.9f) : GLASS_TEXT_DIM);
+                ((View) tileTitles[i].getParent()).setContentDescription(name);
+                continue;
+            }
             if (tileSubtitles[i] == null) continue;
             boolean hasIcon = targets[i] != null && targets[i].icon != null;
             tileIcons[i].setImageDrawable(hasIcon ? targets[i].icon : null);
@@ -550,7 +926,19 @@ public class MainActivity extends Activity {
                 tileSubtitles[i].setTextColor(Ui.TEXT_FAINT);
             }
         }
+        updateMusicCard();
         tilesDirty = false;
+    }
+
+    private void updateMusicCard() {
+        if (musicName == null) return;
+        int m = slotIndex("music");
+        Slots.Target t = m < 0 ? null : targets[m];
+        boolean hasIcon = t != null && t.icon != null;
+        musicIcon.setImageDrawable(hasIcon ? t.icon : null);
+        musicIcon.setVisibility(hasIcon ? View.VISIBLE : View.GONE);
+        musicGlyphBox.setVisibility(hasIcon ? View.GONE : View.VISIBLE);
+        musicName.setText(t == null ? "Toque longo para escolher" : String.valueOf(t.label));
     }
 
     private void setTileTitle(int i, CharSequence text) {

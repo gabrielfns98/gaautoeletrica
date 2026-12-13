@@ -85,7 +85,7 @@ public class ObdActivity extends Activity {
         }
         Obd.addListener(refresher);
         handler.post(ticker);
-        if (!prefs.obdConfigured()) {
+        if (!prefs.obdConfigured() && !prefs.autoConnect()) {
             handler.postDelayed(new Runnable() {
                 @Override public void run() { if (!isFinishing() && !prefs.obdConfigured()) chooseAdapter(); }
             }, 400);
@@ -169,9 +169,15 @@ public class ObdActivity extends Activity {
         connectLabel = (TextView) ((ViewGroup) connect).getChildAt(1);
         connect.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (!prefs.obdConfigured()) chooseAdapter();
-                else if (Obd.running) ObdService.stop(ObdActivity.this);
-                else ObdService.start(ObdActivity.this);
+                if (Obd.running) {
+                    Obd.userStopped = true;
+                    ObdService.stop(ObdActivity.this);
+                } else if (!prefs.obdConfigured() && !prefs.autoConnect()) {
+                    chooseAdapter();
+                } else {
+                    Obd.userStopped = false;
+                    ObdService.start(ObdActivity.this);
+                }
                 handler.postDelayed(refresher, 300);
             }
         });
@@ -421,12 +427,13 @@ public class ObdActivity extends Activity {
         boolean running = Obd.running;
         statusDot.setBackgroundDrawable(Ui.rect(connected ? 0xFF3EE0B0 : running ? 0xFFFFB13B : Ui.TEXT_FAINT,
                 0, 0, px(5)));
-        String status = !prefs.obdConfigured() ? "Nenhum adaptador escolhido · toque em CONECTAR"
+        String status = !prefs.obdConfigured()
+                ? (running ? Obd.status : "Nenhum adaptador escolhido · toque em CONECTAR")
                 : connected ? "Conectado · " + Obd.info
                 : running ? Obd.status
                 : "Desconectado";
         statusText.setText(status);
-        connectLabel.setText(!prefs.obdConfigured() ? "CONECTAR" : running ? "DESCONECTAR" : "CONECTAR");
+        connectLabel.setText(running ? "DESCONECTAR" : "CONECTAR");
 
         if (dashboard.getVisibility() == View.VISIBLE) refreshDashboard(connected);
         else refreshHistory();
@@ -662,14 +669,15 @@ public class ObdActivity extends Activity {
 
     private void showSettings() {
         final String[] items = {
-                "Adaptador OBD2:  " + (prefs.obdConfigured() ? prefs.obdName() : "não escolhido"),
+                "Adaptador OBD2:  " + (prefs.obdConfigured() ? prefs.obdName()
+                        : prefs.autoConnect() ? "procurando sozinho" : "não escolhido"),
                 "Combustível no tanque:  " + Fuel.NAMES[prefs.fuelType()],
                 "Motor:  " + Prefs.ENGINES[prefs.engine()],
                 "Preço da gasolina:  " + Ui.money(prefs.price(Fuel.GASOLINE)),
                 "Preço do etanol:  " + Ui.money(prefs.price(Fuel.ETHANOL)),
                 "Calibração:  gasolina " + Math.round(prefs.calibration(Fuel.GASOLINE) * 100) + "%  ·  etanol "
                         + Math.round(prefs.calibration(Fuel.ETHANOL) * 100) + "%",
-                "Conectar sozinho ao ligar a central:  " + (prefs.autoConnect() ? "Sim" : "Não"),
+                "Conectar e procurar o adaptador sozinho:  " + (prefs.autoConnect() ? "Sim" : "Não"),
         };
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Ajustes do computador de bordo")
@@ -684,6 +692,10 @@ public class ObdActivity extends Activity {
                             case 5: confirmResetCalibration(); break;
                             case 6:
                                 prefs.setAutoConnect(!prefs.autoConnect());
+                                if (prefs.autoConnect() && !Obd.running) {
+                                    Obd.userStopped = false;
+                                    ObdService.start(ObdActivity.this);
+                                }
                                 showSettings();
                                 break;
                         }
@@ -771,9 +783,7 @@ public class ObdActivity extends Activity {
                 Set<BluetoothDevice> bonded = bt.getBondedDevices();
                 List<BluetoothDevice> obdFirst = new ArrayList<>(), others = new ArrayList<>();
                 for (BluetoothDevice d : bonded) {
-                    String n = d.getName() == null ? "" : d.getName().toUpperCase(Locale.ROOT);
-                    if (n.contains("OBD") || n.contains("ELM") || n.contains("V-LINK") || n.contains("VLINK")
-                            || n.contains("VGATE") || n.contains("ICAR") || n.contains("KONNWEI")) obdFirst.add(d);
+                    if (Prefs.looksLikeObd(d.getName())) obdFirst.add(d);
                     else others.add(d);
                 }
                 obdFirst.addAll(others);
@@ -848,6 +858,7 @@ public class ObdActivity extends Activity {
 
     private void useAdapter(String kind, String address, String name) {
         prefs.setObd(kind, address, name);
+        Obd.userStopped = false;
         ObdService.restart(this);
         Toast.makeText(this, "Conectando a " + name + "…", Toast.LENGTH_SHORT).show();
         handler.postDelayed(refresher, 300);

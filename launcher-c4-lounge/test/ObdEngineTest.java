@@ -37,6 +37,7 @@ public class ObdEngineTest {
             public double calibration(int t) { return 1.0; }
         }, new ObdEngine.Listener() {
             public void onStatus(String t) { System.out.println("status: " + t); }
+            public void onAdapter(String v) { System.out.println("adaptador: " + v); }
             public void onConnected(String i) { info[0] = i; System.out.println("conectado: " + i); }
             public void onReading(ObdEngine.Reading r) {
                 if (last[0] != 0) trip.add((r.time - last[0]) / 1000.0, r.speed, r.litersPerHour, r.time);

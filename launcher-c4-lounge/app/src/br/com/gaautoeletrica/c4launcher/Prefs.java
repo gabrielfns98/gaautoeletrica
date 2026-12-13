@@ -31,6 +31,18 @@ final class Prefs {
 
     int accent() { return Ui.ACCENTS[accentIndex()]; }
 
+    // ------------------------------------------------------------ visual
+
+    static final int THEME_CLASSIC = 0, THEME_GARAGE = 1;
+    static final String[] THEME_NAMES = {"Clássico", "Garagem"};
+
+    int theme() {
+        int t = p.getInt("theme", THEME_GARAGE);
+        return t == THEME_GARAGE ? THEME_GARAGE : THEME_CLASSIC;
+    }
+
+    void setTheme(int t) { p.edit().putInt("theme", t).apply(); }
+
     // ------------------------------------------------------------ abertura
 
     /** Toca a animação da Citroën quando a central liga. */
@@ -62,6 +74,16 @@ final class Prefs {
 
     void setObd(String kind, String address, String name) {
         p.edit().putString("obd_kind", kind).putString("obd_addr", address).putString("obd_name", name).apply();
+    }
+
+    /** Nomes comuns de adaptadores OBD2 Bluetooth. */
+    static boolean looksLikeObd(String name) {
+        if (name == null) return false;
+        String n = name.toUpperCase(java.util.Locale.ROOT);
+        String[] keys = {"OBD", "ELM", "327", "V-LINK", "VLINK", "VGATE", "ICAR", "KONNWEI", "VIECAR",
+                "VEEPEAK", "CARISTA", "KW90", "KW9"};
+        for (String k : keys) if (n.contains(k)) return true;
+        return false;
     }
 
     boolean obdConfigured() { return obdKind() != null && obdAddress() != null; }

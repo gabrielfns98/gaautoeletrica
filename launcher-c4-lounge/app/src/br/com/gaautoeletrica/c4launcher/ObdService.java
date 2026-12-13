@@ -32,6 +32,12 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private volatile Closeable conn;
     private volatile ObdEngine engine;
     private long lastReadingAt, lastSave, lastNotify;
+    /** Adaptador achado na busca automática; vira o escolhido quando responder. */
+    private volatile String[] pendingAuto;
+    private int searchRound;
+
+    /** Endereços padrão dos adaptadores ELM327 Wi-Fi. */
+    private static final String[] WIFI_DEFAULTS = {"192.168.0.10:35000", "192.168.1.10:35000"};
 
     static void start(Context c) { c.startService(new Intent(c, ObdService.class)); }
 
@@ -71,7 +77,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         if (worker != null) worker.interrupt();
         store.save();
         Obd.running = false;
-        Obd.setStatus(prefs.obdConfigured() ? "Desconectado" : "Escolha o adaptador OBD2 em Ajustes", false);
+        Obd.setStatus(prefs.obdConfigured() ? "Desconectado" : "Nenhum adaptador OBD2 encontrado", false);
         super.onDestroy();
     }
 
@@ -97,15 +103,19 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             } catch (InterruptedException ie) {
                 break;
             }
-            backoff = Math.min(backoff * 2, 30000);
+            backoff = Math.min(backoff * 2, prefs.obdConfigured() ? 30000 : 60000);
         }
     }
 
     private void connectAndRun() throws IOException {
         if (!prefs.obdConfigured()) {
-            Obd.setStatus("Escolha o adaptador OBD2 em Ajustes", false);
-            stopSelf();
-            stopped = true;
+            if (!prefs.autoConnect()) {
+                Obd.setStatus("Escolha o adaptador OBD2 em Ajustes", false);
+                stopSelf();
+                stopped = true;
+                return;
+            }
+            searchAndRun();
             return;
         }
         String name = prefs.obdName() == null ? prefs.obdAddress() : prefs.obdName();
@@ -125,11 +135,72 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             in = s.getInputStream();
             out = s.getOutputStream();
         }
+        runEngine(in, out);
+    }
+
+    /**
+     * Busca automática: tenta os aparelhos Bluetooth pareados com nome de OBD2
+     * (OBDII, ELM327, V-LINK, Vgate...) e os endereços padrão dos adaptadores
+     * Wi-Fi. O primeiro que responder como ELM327 fica salvo como o adaptador.
+     */
+    private void searchAndRun() throws IOException {
+        Obd.setStatus("Procurando adaptador OBD2…", false);
+        notifyText("Procurando adaptador OBD2…");
+        java.util.List<BluetoothDevice> bt = new java.util.ArrayList<>();
+        BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
+        if (a != null && a.isEnabled()) {
+            try {
+                for (BluetoothDevice d : a.getBondedDevices()) if (Prefs.looksLikeObd(d.getName())) bt.add(d);
+            } catch (SecurityException ignored) {}
+        }
+        // Começa por um candidato diferente a cada rodada, para um aparelho que
+        // só parece OBD não travar a busca nos outros.
+        int n = bt.size(), start = n == 0 ? 0 : searchRound++ % n;
+        for (int i = 0; i < n && !stopped; i++) {
+            BluetoothDevice d = bt.get((start + i) % n);
+            Obd.setStatus("Tentando " + d.getName() + "…", false);
+            BluetoothSocket s;
+            try {
+                s = connectBluetooth(d.getAddress());
+            } catch (IOException e) {
+                continue;
+            }
+            pendingAuto = new String[]{Prefs.BT, d.getAddress(), d.getName()};
+            runEngine(s.getInputStream(), s.getOutputStream());
+            return;
+        }
+        for (String addr : WIFI_DEFAULTS) {
+            if (stopped) return;
+            String[] hp = addr.split(":");
+            Socket s = new Socket();
+            conn = s;
+            try {
+                s.connect(new InetSocketAddress(hp[0], Integer.parseInt(hp[1])), 1500);
+            } catch (IOException e) {
+                closeQuietly(s);
+                conn = null;
+                continue;
+            }
+            s.setTcpNoDelay(true);
+            pendingAuto = new String[]{Prefs.WIFI, addr, "Wi-Fi " + addr};
+            runEngine(s.getInputStream(), s.getOutputStream());
+            return;
+        }
+        throw new IOException(n == 0
+                ? "Nenhum adaptador OBD2 pareado. Pareie no Bluetooth da central (senha 1234 ou 0000)"
+                : "Adaptador OBD2 não respondeu. Está ligado na tomada OBD?");
+    }
+
+    private void runEngine(InputStream in, OutputStream out) throws IOException {
         lastReadingAt = 0;
         ObdEngine e = new ObdEngine(new Elm(in, out), this, this);
         engine = e;
         if (stopped) return;
-        e.run();
+        try {
+            e.run();
+        } finally {
+            pendingAuto = null;
+        }
     }
 
     private BluetoothSocket connectBluetooth(String mac) throws IOException {
@@ -175,6 +246,18 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
 
     @Override
     public void onStatus(String text) { Obd.setStatus(text, false); }
+
+    @Override
+    public void onAdapter(String version) {
+        String[] p = pendingAuto;
+        if (p == null || version == null) return;
+        String v = version.toUpperCase(java.util.Locale.ROOT);
+        if (v.contains("ELM") || v.contains("OBD") || v.contains("STN") || v.contains("V1.") || v.contains("V2.")) {
+            prefs.setObd(p[0], p[1], p[2]);
+            pendingAuto = null;
+            notifyText("Adaptador OBD2 encontrado: " + p[2]);
+        }
+    }
 
     @Override
     public void onConnected(String info) {
