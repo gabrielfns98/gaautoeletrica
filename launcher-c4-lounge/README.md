@@ -7,8 +7,9 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 ![Prévia do computador de bordo](preview-obd.png)
 
 > As imagens acima são prévias do layout em HTML, feitas com as mesmas medidas, cores e fonte do app.
-> Não são capturas do app rodando. Na tela inicial, os ícones coloridos são genéricos: no app aparecem
-> os ícones dos apps instalados.
+> Não são capturas do app rodando. Na tela inicial, Google Maps, Waze, Spotify e YouTube aparecem com os
+> ícones oficiais. Rádio, Telefone e Ajustes são apps da própria central e o ícone muda de modelo para
+> modelo, por isso estão genéricos na prévia. No app, cada atalho mostra o ícone do app instalado.
 
 ## O que tem
 
