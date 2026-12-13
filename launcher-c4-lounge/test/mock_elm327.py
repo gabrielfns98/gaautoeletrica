@@ -4,6 +4,8 @@ Também serve para testar o app de verdade: rode no PC e configure o adaptador W
 import socket, sys, time, threading
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 35000
+# --sem-auto: a busca automática (ATSP0) falha e só o protocolo 6 (CAN 11/500) responde.
+NOAUTO = "--sem-auto" in sys.argv
 T0 = None
 
 def state():
@@ -16,8 +18,10 @@ def state():
         return dict(v=80, rpm=1800, map=22, load=10, fs=4)
     return dict(v=0, rpm=800, map=35, load=25, fs=2)   # marcha lenta
 
-def answer(cmd):
+def answer(cmd, proto="0"):
     c = cmd.upper().replace(" ", "")
+    if NOAUTO and not c.startswith("AT") and proto != "6":
+        return "SEARCHING...\rUNABLE TO CONNECT" if proto == "0" else "NO DATA"
     if c == "ATZ": return "\r\rELM327 v1.5"
     if c == "ATI": return "ELM327 v1.5"
     if c == "ATDP": return "AUTO, ISO 15765-4 (CAN 11/500)"
@@ -46,7 +50,7 @@ def answer(cmd):
 
 def client(conn):
     global T0
-    echo, buf = True, b""
+    echo, buf, proto = True, b"", "0"
     while True:
         d = conn.recv(256)
         if not d: return
@@ -55,11 +59,13 @@ def client(conn):
             line, buf = buf.split(b"\r", 1)
             cmd = line.decode().strip()
             if not cmd: continue
-            if cmd.upper().replace(" ", "") == "ATE0": echo = False
+            cu = cmd.upper().replace(" ", "")
+            if cu == "ATE0": echo = False
+            if cu.startswith("ATSP"): proto = cu[4:] or "0"
             if cmd.upper() == "0100" and T0 is None: T0 = time.time()
             if T0 is None: T0 = time.time()
             time.sleep(0.02)  # latência típica de adaptador
-            out = (cmd + "\r" if echo else "") + answer(cmd) + "\r\r>"
+            out = (cmd + "\r" if echo else "") + answer(cmd, proto) + "\r\r>"
             conn.sendall(out.encode())
 
 srv = socket.socket(); srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)

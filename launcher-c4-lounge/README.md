@@ -66,6 +66,9 @@ painel, do lado do motorista.
   Se não houver nenhum OBD2 pareado, procura adaptadores por perto (no máximo a cada 2 minutos; precisa da
   Localização permitida no Android 6 ou mais novo) e pareia sozinho com a senha 1234 ou 0000. Também tenta
   aparelhos pareados sem categoria, porque muitos ELM327 baratos não dizem o que são.
+  A leitura do adaptador usa read() bloqueante numa thread própria (em algumas centrais `available()`
+  sempre devolve 0 no Bluetooth). Se a busca automática de protocolo (ATSP0) falhar, testa CAN 11/500
+  (o do C4 Lounge), os outros CAN e os antigos, e lembra o que funcionou.
   O cartão de consumo da tela inicial mostra o motivo quando não conecta (ex.: "Bluetooth da central
   desligado", "o carro não respondeu").
   Para desligar: **AJUSTES** → "Conectar e procurar o adaptador sozinho". **DESCONECTAR** para a busca

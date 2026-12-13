@@ -23,7 +23,12 @@ public class ObdEngineTest {
 
         // 2) Protocolo contra o simulador
         Socket s = new Socket("127.0.0.1", Integer.parseInt(a[0]));
-        Elm elm = new Elm(s.getInputStream(), s.getOutputStream());
+        // Como em algumas centrais: available() sempre 0 no Bluetooth.
+        final java.io.InputStream raw = s.getInputStream();
+        java.io.InputStream noAvail = new java.io.FilterInputStream(raw) {
+            @Override public int available() { return 0; }
+        };
+        Elm elm = new Elm(noAvail, s.getOutputStream());
         final Accum trip = new Accum(System.currentTimeMillis(), Fuel.GASOLINE);
         final String[] info = {null};
         final double[] cruiseKmL = {0}, decelLph = {-1};
@@ -69,6 +74,33 @@ public class ObdEngineTest {
         System.out.printf("viagem: %.3f km, %.4f L, %.0f s, média %.1f km/L%n", trip.km, trip.liters, trip.seconds, trip.kmPerLiter());
         double expectedKm = (30.0 * 4 / 2 * 0 + (0.5 * 60 * 4) + 100 * 4 + 80 * 2) / 3600.0; // ~0.193 km
         check(Math.abs(trip.km - expectedKm) < 0.06, String.format("distância integrada %.3f km (esperado ~%.3f)", trip.km, expectedKm));
+
+        // 3) Carro em que a busca automática de protocolo falha: tem que achar o CAN 11/500.
+        if (a.length > 1) {
+            ObdEngine.forgetProtocol();
+            Socket s2 = new Socket("127.0.0.1", Integer.parseInt(a[1]));
+            Elm elm2 = new Elm(s2.getInputStream(), s2.getOutputStream());
+            final String[] info2 = {null};
+            final ObdEngine e2 = new ObdEngine(elm2, new ObdEngine.Params() {
+                public int fuelType() { return Fuel.GASOLINE; }
+                public double displacementL() { return 1.997; }
+                public double calibration(int t) { return 1.0; }
+            }, new ObdEngine.Listener() {
+                public void onStatus(String t) { System.out.println("status: " + t); }
+                public void onAdapter(String v) {}
+                public void onConnected(String i) { info2[0] = i; }
+                public void onReading(ObdEngine.Reading r) {}
+            });
+            Thread t2 = new Thread(new Runnable() { public void run() {
+                try { e2.run(); } catch (Exception e) { System.out.println("fim: " + e.getMessage()); }
+            }});
+            t2.start();
+            for (int i = 0; i < 100 && info2[0] == null; i++) Thread.sleep(100);
+            e2.stop();
+            t2.join(5000);
+            s2.close();
+            check(info2[0] != null, "achou o protocolo 6 quando o automático falha: " + info2[0]);
+        }
         System.out.println(fails == 0 ? "TUDO OK" : fails + " FALHA(S)");
         System.exit(fails == 0 ? 0 : 1);
     }

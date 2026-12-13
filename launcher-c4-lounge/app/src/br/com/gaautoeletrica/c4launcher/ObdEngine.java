@@ -52,6 +52,31 @@ final class ObdEngine {
     private final boolean[] supported = new boolean[0x61];
     private volatile boolean stop;
     private int timeouts;
+    /** Protocolo que funcionou da última vez (o processo todo); -1 = nenhum ainda. */
+    private static volatile int lastGoodProtocol = -1;
+    /** Se a tentativa anterior testou todos os protocolos, esta só tenta o automático. */
+    private static volatile boolean fastFail;
+
+    /**
+     * Ordem dos protocolos: o que funcionou antes, o automático (0) e, se ele
+     * falhar, CAN 11/500 (6, o do C4 Lounge), os outros CAN e os antigos.
+     */
+    /** Esquece o protocolo aprendido (para testes com outro "carro"). */
+    static void forgetProtocol() {
+        lastGoodProtocol = -1;
+        fastFail = false;
+    }
+
+    private static int[] protocolOrder() {
+        int[] base = {0, 6, 7, 8, 9, 3, 4, 5, 1, 2};
+        int g = lastGoodProtocol;
+        if (g <= 0) return base;
+        int[] o = new int[base.length];
+        o[0] = g;
+        int k = 1;
+        for (int p : base) if (p != g) o[k++] = p;
+        return o;
+    }
 
     ObdEngine(Elm elm, Params params, Listener listener) {
         this.elm = elm;
@@ -66,25 +91,63 @@ final class ObdEngine {
     /** Roda até {@link #stop()} ou até a conexão cair (lança IOException). */
     void run() throws IOException {
         listener.onStatus("Iniciando adaptador…");
-        elm.cmd("ATZ", 5000);
-        elm.cmd("ATE0", 2000);
-        elm.cmd("ATL0", 2000);
-        elm.cmd("ATS0", 2000);
-        elm.cmd("ATH0", 2000);
-        elm.cmd("ATAT1", 2000);
-        String version = firstLine(elm.cmd("ATI", 2000));
+        elm.wake();
+        String z;
+        try {
+            z = elm.cmd("ATZ", 6000);
+        } catch (Elm.Timeout t) {
+            elm.wake();
+            z = elm.cmd("ATZ", 8000); // segunda chance; se falhar de novo, desiste
+        }
+        // Configuração: um adaptador que não entende algum comando responde "?" e segue.
+        for (String c : new String[]{"ATE0", "ATL0", "ATS0", "ATH0", "ATAT1"}) {
+            try { elm.cmd(c, 2500); } catch (Elm.Timeout ignored) {}
+        }
+        String version;
+        try {
+            version = firstLine(elm.cmd("ATI", 2500));
+        } catch (Elm.Timeout t) {
+            version = firstLine(z);
+        }
         listener.onAdapter(version);
-        elm.cmd("ATSP0", 2000);
 
         listener.onStatus("Procurando o protocolo do carro…");
-        String r = elm.cmd("0100", 20000);
-        int[] b = Elm.parse(r, 0x00);
-        if (b == null || b.length < 4) {
-            String err = Elm.error(r);
-            throw new IOException("UNABLETOCONNECT".equals(err) || err == null
-                    ? "O carro não respondeu. A ignição está ligada?"
-                    : "Erro do adaptador: " + err);
+        int[] b = null;
+        String lastErr = null;
+        boolean anyAnswer = false, first = true;
+        for (int proto : protocolOrder()) {
+            if (stop) return;
+            try {
+                elm.cmd("ATSP" + Integer.toHexString(proto).toUpperCase(Locale.ROOT), 2500);
+                if (proto != 0) listener.onStatus("Testando protocolo " + proto + "…");
+                String r = elm.cmd("0100", proto == 0 ? 20000 : 8000);
+                anyAnswer = true;
+                b = Elm.parse(r, 0x00);
+                if (b != null && b.length >= 4) {
+                    lastGoodProtocol = proto;
+                    break;
+                }
+                String err = Elm.error(r);
+                lastErr = err;
+                // Ignição desligada: nenhum protocolo vai responder. Se algum já funcionou
+                // (ou a tentativa anterior já testou todos), não adianta testar o resto.
+                boolean silentCar = "UNABLETOCONNECT".equals(err) || "NODATA".equals(err) || "CANERROR".equals(err);
+                if (first && silentCar && (lastGoodProtocol >= 0 || fastFail)) break;
+            } catch (Elm.Timeout t) {
+                lastErr = "TIMEOUT";
+            }
+            first = false;
+            b = null;
         }
+        if (b == null || b.length < 4) {
+            // Alterna: numa tentativa testa todos os protocolos, na seguinte só o primeiro.
+            fastFail = !fastFail;
+            throw new IOException(!anyAnswer ? "O adaptador conectou mas não responde ao carro"
+                    : "UNABLETOCONNECT".equals(lastErr) || "NODATA".equals(lastErr) || lastErr == null
+                    ? "O carro não respondeu. A ignição está ligada?"
+                    : "Erro do adaptador: " + lastErr);
+        }
+        fastFail = false;
         bitmap(0x00, b);
         if (supports(0x20)) bitmap(0x20, Elm.parse(elm.cmd("0120", 3000), 0x20));
         if (supports(0x40)) bitmap(0x40, Elm.parse(elm.cmd("0140", 3000), 0x40));

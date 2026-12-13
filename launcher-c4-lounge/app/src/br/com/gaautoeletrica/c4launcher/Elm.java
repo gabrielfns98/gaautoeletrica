@@ -15,35 +15,81 @@ final class Elm {
     private static final Charset ASCII = Charset.forName("US-ASCII");
     private final InputStream in;
     private final OutputStream out;
+    /** Bytes recebidos e ainda não consumidos. Protegido por {@code buf}. */
+    private final StringBuilder buf = new StringBuilder();
+    private volatile boolean closed;
+    private volatile String closeReason;
 
+    /**
+     * Lê o adaptador numa thread própria com read() bloqueante. Não usa
+     * available(): em algumas centrais ele sempre devolve 0 no Bluetooth e a
+     * resposta nunca "chegava".
+     */
     Elm(InputStream in, OutputStream out) {
         this.in = in;
         this.out = out;
+        Thread t = new Thread(new Runnable() {
+            @Override public void run() { pump(); }
+        }, "elm-read");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    private void pump() {
+        byte[] b = new byte[256];
+        try {
+            while (true) {
+                int n = in.read(b);
+                if (n < 0) break;
+                synchronized (buf) {
+                    for (int i = 0; i < n; i++) if (b[i] != 0) buf.append((char) (b[i] & 0xFF));
+                    buf.notifyAll();
+                }
+            }
+            closeReason = "Conexão fechada";
+        } catch (IOException e) {
+            closeReason = "Conexão caiu";
+        } finally {
+            closed = true;
+            synchronized (buf) { buf.notifyAll(); }
+        }
     }
 
     /** Envia um comando e devolve a resposta até o prompt '>'. */
     String cmd(String c, long timeoutMs) throws IOException {
-        while (in.available() > 0) if (in.read() < 0) throw new IOException("Conexão fechada");
+        synchronized (buf) {
+            buf.setLength(0); // sobras de respostas antigas
+        }
+        if (closed) throw new IOException(closeReason == null ? "Conexão fechada" : closeReason);
         out.write((c + "\r").getBytes(ASCII));
         out.flush();
-        StringBuilder sb = new StringBuilder();
         long end = System.currentTimeMillis() + timeoutMs;
-        while (true) {
-            if (in.available() > 0) {
-                int b = in.read();
-                if (b < 0) throw new IOException("Conexão fechada");
-                if (b == '>') break;
-                if (b != 0) sb.append((char) b);
-            } else {
-                if (System.currentTimeMillis() > end) throw new Timeout(c);
+        synchronized (buf) {
+            while (true) {
+                int p = buf.indexOf(">");
+                if (p >= 0) {
+                    String r = buf.substring(0, p);
+                    buf.delete(0, p + 1);
+                    return r;
+                }
+                if (closed) throw new IOException(closeReason == null ? "Conexão fechada" : closeReason);
+                long left = end - System.currentTimeMillis();
+                if (left <= 0) throw new Timeout(c);
                 try {
-                    Thread.sleep(3);
+                    buf.wait(Math.min(left, 200));
                 } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
                     throw new IOException("Interrompido");
                 }
             }
         }
-        return sb.toString();
+    }
+
+    /** Manda só um Enter e espera o prompt (acorda adaptadores sonolentos). */
+    void wake() {
+        try {
+            cmd("", 1500);
+        } catch (IOException ignored) {}
     }
 
     /** Linhas úteis da resposta, sem espaços nem mensagens de status. */
