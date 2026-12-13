@@ -74,9 +74,11 @@ A pasta [`boot/`](boot/) tem duas telas de inicialização no visual do launcher
 - **Mostrador** (`preview.mp4` / `preview.gif` / `quadros.png`): o mostrador acende, o ponteiro varre até
   o fim e volta (como o painel do C4 Lounge faz ao ligar) e o nome aparece.
 - **Citroën** (arquivos com `-citroen`): a logo da Citroën surge prateada, um reflexo de luz passa pelos
-  chevrons e "C4 LOUNGE" aparece embaixo. Usa a logo atual da marca (a do oval, de 2022). Para usar
-  outra versão, como a de 2009 do emblema do carro, troque `boot/assets/citroen-logo.png` por uma imagem
-  branca com fundo transparente e rode `python3 boot/make_boot.py --estilo citroen`.
+  chevrons e "C4 LOUNGE" aparece embaixo. Usa a logo dos chevrons com o nome CITROËN
+  (`boot/assets/citroen-logo-original.jpg`, convertida para `citroen-logo.png`). A logo nova da marca
+  (com o oval, de 2022) ficou guardada em `citroen-logo-2022.png`: para usá-la, copie por cima de
+  `citroen-logo.png`. Qualquer imagem branca com fundo transparente serve. Depois rode
+  `python3 boot/make_boot.py --estilo citroen`.
   A logo é marca registrada da Citroën: use só na central do próprio carro.
 
 | Arquivo | Para quê |

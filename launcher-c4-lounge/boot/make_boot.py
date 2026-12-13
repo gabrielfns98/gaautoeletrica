@@ -186,7 +186,7 @@ LOGO_PATH = os.path.join(HERE, "assets", "citroen-logo.png")
 def load_logo():
     src = Image.open(LOGO_PATH).convert("RGBA")
     src = src.crop(src.getbbox())
-    h = int(300 * k * SS)
+    h = int(320 * k * SS)
     w = int(src.width * h / src.height)
     return src.resize((w, h), Image.LANCZOS)
 
