@@ -60,7 +60,11 @@ painel, do lado do motorista.
 - **Sensores**: rotação, temperatura do motor, tensão da bateria, carga do motor, temperatura de admissão
   e % de etanol (se a central do motor informar).
 - Continua registrando com outro app na frente (Waze, Spotify…): fica um aviso fixo na barra de notificação.
-- Conecta sozinho quando a central liga. Se o carro ainda estiver desligado, tenta de novo a cada até 30 s.
+- **Conecta sozinho toda vez que a central liga**, mesmo que outro app abra na frente da tela inicial:
+  o serviço do OBD2 começa no boot (`BOOT_COMPLETED` e o `QUICKBOOT_POWERON` das centrais com "ligar
+  rápido") e depois de atualizar o launcher. Centrais que só dormem quando o carro desliga (não reiniciam)
+  acordam a busca na hora quando a tela liga, quando o Bluetooth volta e quando a tela inicial aparece,
+  sem esperar a pausa entre tentativas. Se o carro ainda estiver desligado, tenta de novo a cada até 15 s.
 - **Acha o adaptador sozinho**: enquanto nenhum adaptador foi escolhido, procura entre os aparelhos
   Bluetooth pareados com nome de OBD2 (OBDII, ELM327, V-LINK, Vgate, iCar, Konnwei, Veepeak…) e nos
   endereços padrão dos adaptadores Wi-Fi (192.168.0.10:35000 e 192.168.1.10:35000). O primeiro que

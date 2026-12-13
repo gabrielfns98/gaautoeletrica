@@ -85,6 +85,50 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
 
     static void start(Context c) { c.startService(new Intent(c, ObdService.class)); }
 
+    /**
+     * Liga o serviço de fora da tela (central ligou, app atualizado). No Android 8+
+     * precisa ser startForegroundService (chamado por reflexão: compilamos com a API 23).
+     */
+    static void startFromBackground(Context c) {
+        Intent i = new Intent(c, ObdService.class);
+        try {
+            if (Build.VERSION.SDK_INT >= 26) {
+                Context.class.getMethod("startForegroundService", Intent.class).invoke(c, i);
+            } else {
+                c.startService(i);
+            }
+        } catch (Exception e) {
+            try { c.startService(i); } catch (RuntimeException ignored) {}
+        }
+    }
+
+    private static volatile ObdService instance;
+    private final Object wake = new Object();
+    private boolean kicked;
+
+    /**
+     * Tenta conectar agora, sem esperar o fim da pausa entre tentativas
+     * (central acordou, Bluetooth voltou, tela inicial apareceu).
+     */
+    static void kick() {
+        ObdService s = instance;
+        if (s == null) return;
+        synchronized (s.wake) {
+            s.kicked = true;
+            s.wake.notifyAll();
+        }
+    }
+
+    /** Central acordou (tela ligou) ou o Bluetooth acabou de ligar: tenta já. */
+    private final BroadcastReceiver wakeUp = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) {
+            String a = i.getAction();
+            if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)
+                    && i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return;
+            kick();
+        }
+    };
+
     static void stop(Context c) { c.stopService(new Intent(c, ObdService.class)); }
 
     static void restart(Context c) {
@@ -100,6 +144,13 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         startForeground(Compat.NOTIFICATION_ID,
                 Compat.obdNotification(this, "Computador de bordo", "Conectando ao OBD2…"));
         Obd.running = true;
+        instance = this;
+        try {
+            IntentFilter w = new IntentFilter(Intent.ACTION_SCREEN_ON);
+            w.addAction(Intent.ACTION_USER_PRESENT);
+            w.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+            registerReceiver(wakeUp, w);
+        } catch (RuntimeException ignored) {}
         try {
             IntentFilter f = new IntentFilter(BluetoothDevice.ACTION_PAIRING_REQUEST);
             f.setPriority(IntentFilter.SYSTEM_HIGH_PRIORITY - 1);
@@ -125,6 +176,8 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         closeQuietly(conn);
         if (worker != null) worker.interrupt();
         try { unregisterReceiver(pairing); } catch (RuntimeException ignored) {}
+        try { unregisterReceiver(wakeUp); } catch (RuntimeException ignored) {}
+        if (instance == this) instance = null;
         store.save();
         Obd.running = false;
         Obd.setStatus(prefs.obdConfigured() ? "Desconectado" : "Nenhum adaptador OBD2 encontrado", false);
@@ -150,13 +203,32 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 engine = null;
                 store.save();
             }
+            boolean woke;
             try {
-                Thread.sleep(backoff);
+                woke = pause(backoff);
             } catch (InterruptedException ie) {
                 break;
             }
-            backoff = Math.min(backoff * 2, prefs.obdConfigured() ? 30000 : 60000);
+            // Acordou por aviso (central ligou, Bluetooth voltou): recomeça do intervalo curto.
+            backoff = woke ? 3000 : Math.min(backoff * 2, prefs.obdConfigured() ? 15000 : 60000);
         }
+    }
+
+    /** Espera até ms milissegundos ou até um {@link #kick()}; devolve true se foi chamado. */
+    private boolean pause(long ms) throws InterruptedException {
+        long end = System.currentTimeMillis() + ms;
+        synchronized (wake) {
+            while (!kicked && !stopped) {
+                long left = end - System.currentTimeMillis();
+                if (left <= 0) break;
+                wake.wait(left);
+            }
+            boolean k = kicked;
+            kicked = false;
+            if (!k) return false;
+        }
+        Thread.sleep(1500); // o Bluetooth recém-ligado ainda precisa de um instante
+        return true;
     }
 
     private void connectAndRun() throws IOException {

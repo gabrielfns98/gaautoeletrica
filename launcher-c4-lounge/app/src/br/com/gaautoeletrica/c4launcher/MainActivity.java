@@ -105,7 +105,9 @@ public class MainActivity extends Activity {
 
     /** Conecta sozinho ao adaptador salvo ou, se ainda não há um, procura um. */
     private void startObdIfNeeded() {
-        if (prefs.autoConnect() && !Obd.running && !Obd.userStopped) ObdService.start(this);
+        if (!prefs.autoConnect() || Obd.userStopped) return;
+        if (!Obd.running) ObdService.start(this);
+        else if (!Obd.connected) ObdService.kick(); // já está tentando: tenta agora, sem esperar
     }
 
     @Override
