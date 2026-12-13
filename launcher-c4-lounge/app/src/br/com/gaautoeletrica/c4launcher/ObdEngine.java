@@ -52,6 +52,8 @@ final class ObdEngine {
     private final boolean[] supported = new boolean[0x61];
     private volatile boolean stop;
     private int timeouts;
+    /** Última resposta crua ao 010C (rotação), para mostrar no diagnóstico. */
+    private String lastRpmRaw;
     /** Protocolo que funcionou da última vez (o processo todo); -1 = nenhum ainda. */
     private static volatile int lastGoodProtocol = -1;
     /** Se a tentativa anterior testou todos os protocolos, esta só tenta o automático. */
@@ -113,6 +115,7 @@ final class ObdEngine {
 
         listener.onStatus("Procurando o protocolo do carro…");
         int[] b = null;
+        String r0100 = null;
         String lastErr = null;
         boolean anyAnswer = false, first = true;
         for (int proto : protocolOrder()) {
@@ -124,6 +127,7 @@ final class ObdEngine {
                 anyAnswer = true;
                 b = Elm.parse(r, 0x00);
                 if (b != null && b.length >= 4) {
+                    r0100 = r;
                     lastGoodProtocol = proto;
                     break;
                 }
@@ -148,9 +152,18 @@ final class ObdEngine {
                     : "Erro do adaptador: " + lastErr);
         }
         fastFail = false;
-        bitmap(0x00, b);
-        if (supports(0x20)) bitmap(0x20, Elm.parse(elm.cmd("0120", 3000), 0x20));
-        if (supports(0x40)) bitmap(0x40, Elm.parse(elm.cmd("0140", 3000), 0x40));
+        // Junta o que cada central diz que suporta: no C4 Lounge automático o câmbio também
+        // responde ao 0100 e, se respondesse primeiro, parecia que o carro não tem rotação.
+        bitmaps(0x00, r0100);
+        if (supports(0x20)) bitmaps(0x20, elm.cmd("0120", 3000));
+        if (supports(0x40)) bitmaps(0x40, elm.cmd("0140", 3000));
+        // Rotação e velocidade são obrigatórias no OBD2: pergunta sempre, mesmo se o bitmap não disser.
+        supported[0x0C] = true;
+        supported[0x0D] = true;
+        if (!supported[0x10] && !supported[0x0B]) {
+            supported[0x0B] = true; // sem MAF nem MAP anunciados: tenta o MAP (o 2.0 Flex usa)
+            supported[0x0F] = true;
+        }
         String proto = firstLine(elm.cmd("ATDP", 2000)).replace("AUTO,", "").trim();
         listener.onConnected((version.isEmpty() ? "ELM327" : version) + (proto.isEmpty() ? "" : " · " + proto));
 
@@ -190,7 +203,22 @@ final class ObdEngine {
 
             // Ignição desligada: o carro para de responder, mas o adaptador continua ligado.
             if (Double.isNaN(cur.speed) && Double.isNaN(cur.rpm)) {
-                if (++silent >= 8) throw new IOException("O carro parou de responder (ignição desligada?)");
+                if (++silent >= 8) {
+                    silent = 0;
+                    // O carro ainda responde ao 0100? Então está ligado e só não informa esses dados.
+                    String alive;
+                    try {
+                        alive = elm.cmd("0100", 4000);
+                    } catch (Elm.Timeout t) {
+                        alive = "";
+                    }
+                    String detail = lastRpmRaw == null ? "" : " · 010C: " + oneLine(lastRpmRaw);
+                    if (Elm.parse(alive, 0x00) == null) {
+                        throw new IOException("O carro parou de responder (ignição desligada?)" + detail);
+                    }
+                    listener.onStatus("Conectado, mas o carro não informa rotação/velocidade" + detail);
+                    sleep(1000);
+                }
             } else {
                 silent = 0;
             }
@@ -225,6 +253,20 @@ final class ObdEngine {
 
     // ------------------------------------------------------------ PIDs
 
+    private void bitmaps(int base, String resp) {
+        if (resp == null) return;
+        for (int[] b : Elm.parseAll(resp, base)) bitmap(base, b);
+    }
+
+    private static String oneLine(String r) {
+        String t = r.replaceAll("[\\r\\n>]+", " ").trim();
+        return t.isEmpty() ? "(vazio)" : t.length() > 40 ? t.substring(0, 40) : t;
+    }
+
+    private static void sleep(long ms) {
+        try { Thread.sleep(ms); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
     private void bitmap(int base, int[] b) {
         if (b == null) return;
         for (int i = 0; i < 32 && i / 8 < b.length; i++) {
@@ -239,6 +281,7 @@ final class ObdEngine {
         if (!supports(pid)) return null;
         try {
             String r = elm.cmd(String.format(Locale.ROOT, "01%02X", pid), 2500);
+            if (pid == 0x0C) lastRpmRaw = r;
             timeouts = 0;
             return Elm.parse(r, pid);
         } catch (Elm.Timeout t) {

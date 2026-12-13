@@ -556,7 +556,8 @@ public class MainActivity extends Activity {
         LinearLayout top = new LinearLayout(this);
         top.setOrientation(LinearLayout.VERTICAL);
         top.addView(brandRow());
-        clock = Ui.text(this, "00:00", sp(92), Ui.light(), Ui.TEXT);
+        // Com o carro em render, a coluna de cartões vem logo abaixo: relógio um pouco menor.
+        clock = Ui.text(this, "00:00", sp(backdrop.isRender() ? 78 : 92), Ui.light(), Ui.TEXT);
         Ui.tracking(clock, -0.02f);
         clock.setShadowLayer(px(12), 0, px(3), 0x99000000);
         clock.setOnClickListener(new View.OnClickListener() {
@@ -569,7 +570,7 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
         dl.setMargins(px(3), px(2), 0, 0);
         top.addView(date, dl);
-        root.addView(top, at(-2, -2, Gravity.TOP | Gravity.LEFT, 40, 28, 0, 0));
+        if (!backdrop.isRender()) root.addView(top, at(-2, -2, Gravity.TOP | Gravity.LEFT, 40, 28, 0, 0));
 
         root.addView(buildPlayer(), at(px(396), -2, Gravity.TOP | Gravity.RIGHT, 0, 28, 36, 0));
         if (backdrop.isRender()) {
@@ -583,10 +584,19 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams cl2 = new LinearLayout.LayoutParams(-1, -2);
             cl2.setMargins(0, px(12), 0, 0);
             col.addView(co, cl2);
-            speed.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp(54));
-            obdValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, sp(54));
+            speed.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sp(54));
+            obdValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sp(54));
             obdSub.setMaxLines(3);
-            root.addView(col, at(px(290), -2, Gravity.TOP | Gravity.LEFT, 36, 196, 0, 0));
+            // A coluna fica no mesmo bloco do relógio, logo abaixo da data: nunca passa por cima
+            // dela, mesmo com a fonte do sistema maior (antes era uma posição fixa).
+            top.setPadding(px(4), 0, 0, 0);
+            LinearLayout stack = new LinearLayout(this);
+            stack.setOrientation(LinearLayout.VERTICAL);
+            stack.addView(top, new LinearLayout.LayoutParams(-2, -2));
+            LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(px(290), -2);
+            colp.setMargins(0, px(14), 0, 0);
+            stack.addView(col, colp);
+            root.addView(stack, at(-2, -2, Gravity.TOP | Gravity.LEFT, 36, 28, 0, 0));
         } else {
             root.addView(buildGarageSpeed(), at(px(218), -2, Gravity.TOP | Gravity.LEFT, 36, 318, 0, 0));
             root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));

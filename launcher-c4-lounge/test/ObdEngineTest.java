@@ -101,6 +101,34 @@ public class ObdEngineTest {
             s2.close();
             check(info2[0] != null, "achou o protocolo 6 quando o automático falha: " + info2[0]);
         }
+        // 4) Câmbio automático responde ao 0100 antes do motor (C4 Lounge AT6): tem que ler rotação.
+        if (a.length > 2) {
+            ObdEngine.forgetProtocol();
+            Socket s3 = new Socket("127.0.0.1", Integer.parseInt(a[2]));
+            Elm elm3 = new Elm(s3.getInputStream(), s3.getOutputStream());
+            final int[] rpmOk = {0};
+            final String[] end3 = {null};
+            final ObdEngine e3 = new ObdEngine(elm3, new ObdEngine.Params() {
+                public int fuelType() { return Fuel.GASOLINE; }
+                public double displacementL() { return 1.997; }
+                public double calibration(int t) { return 1.0; }
+            }, new ObdEngine.Listener() {
+                public void onStatus(String t) { System.out.println("status: " + t); }
+                public void onAdapter(String v) {}
+                public void onConnected(String i) {}
+                public void onReading(ObdEngine.Reading r) { if (r.rpm > 300 && r.litersPerHour > 0) rpmOk[0]++; }
+            });
+            Thread t3 = new Thread(new Runnable() { public void run() {
+                try { e3.run(); } catch (Exception e) { end3[0] = e.getMessage(); }
+            }});
+            t3.start();
+            for (int i = 0; i < 60 && rpmOk[0] < 5 && end3[0] == null; i++) Thread.sleep(100);
+            e3.stop();
+            t3.join(5000);
+            s3.close();
+            check(rpmOk[0] >= 5 && end3[0] == null, "com duas centrais respondendo, lê rotação e consumo do motor"
+                    + (end3[0] == null ? "" : " (parou: " + end3[0] + ")"));
+        }
         System.out.println(fails == 0 ? "TUDO OK" : fails + " FALHA(S)");
         System.exit(fails == 0 ? 0 : 1);
     }

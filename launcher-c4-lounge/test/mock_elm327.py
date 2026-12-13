@@ -6,6 +6,8 @@ import socket, sys, time, threading
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 35000
 # --sem-auto: a busca automática (ATSP0) falha e só o protocolo 6 (CAN 11/500) responde.
 NOAUTO = "--sem-auto" in sys.argv
+# --duas-centrais: o câmbio automático (TCU) responde ao 0100 antes do motor, como no C4 Lounge AT6.
+MULTI = "--duas-centrais" in sys.argv
 T0 = None
 
 def state():
@@ -45,6 +47,9 @@ def answer(cmd, proto="0"):
         "012F": "NO DATA",
         "0152": "41 52 45",            # 27% etanol
     }
+    if MULTI:
+        tcu = {"0100": "41 00 80 08 00 01", "0120": "41 20 00 00 00 00"}
+        if c in tcu: return ("SEARCHING...\r" if c == "0100" else "") + tcu[c] + "\r" + pids[c]
     if c == "0100": return "SEARCHING...\r" + pids[c]
     return pids.get(c, "NO DATA")
 

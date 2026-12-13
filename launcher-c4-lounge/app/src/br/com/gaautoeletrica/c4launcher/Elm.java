@@ -127,6 +127,30 @@ final class Elm {
         return null;
     }
 
+    /**
+     * Todas as respostas modo 01 para o PID, uma por central que respondeu
+     * (motor, câmbio automático...). Lista vazia se nenhuma.
+     */
+    static java.util.List<int[]> parseAll(String resp, int pid) {
+        java.util.List<int[]> all = new java.util.ArrayList<>();
+        String target = String.format(Locale.ROOT, "41%02X", pid);
+        for (String l : lines(resp)) {
+            int i = l.startsWith(target) ? 0 : l.indexOf(target);
+            if (i < 0) continue;
+            String hex = l.substring(i + 4);
+            int n = hex.length() / 2;
+            if (n == 0) continue;
+            int[] b = new int[n];
+            try {
+                for (int k = 0; k < n; k++) b[k] = Integer.parseInt(hex.substring(2 * k, 2 * k + 2), 16);
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            all.add(b);
+        }
+        return all;
+    }
+
     /** Mensagem de erro do ELM (NO DATA, UNABLE TO CONNECT...) ou null. */
     static String error(String resp) {
         String r = resp.toUpperCase(Locale.ROOT).replaceAll("\\s", "");

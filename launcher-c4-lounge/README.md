@@ -82,6 +82,11 @@ painel, do lado do motorista.
   A leitura do adaptador usa read() bloqueante numa thread própria (em algumas centrais `available()`
   sempre devolve 0 no Bluetooth). Se a busca automática de protocolo (ATSP0) falhar, testa CAN 11/500
   (o do C4 Lounge), os outros CAN e os antigos, e lembra o que funcionou.
+  No C4 Lounge automático, **o câmbio (AT6) também responde** à lista de dados suportados (0100). O
+  launcher junta as respostas de todas as centrais e sempre pergunta rotação e velocidade; antes, se o
+  câmbio respondesse primeiro, parecia que o carro não tinha esses dados ("o carro parou de responder").
+  Se o carro responder mas não mandar rotação/velocidade, a conexão fica aberta e o cartão mostra a
+  resposta crua do 010C para diagnóstico.
   O cartão de consumo da tela inicial mostra o motivo quando não conecta (ex.: "Bluetooth da central
   desligado", "o carro não respondeu").
   Para desligar: **AJUSTES** → "Conectar e procurar o adaptador sozinho". **DESCONECTAR** para a busca

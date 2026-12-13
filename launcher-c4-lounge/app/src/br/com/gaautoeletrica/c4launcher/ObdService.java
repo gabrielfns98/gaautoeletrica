@@ -562,7 +562,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     // ------------------------------------------------------------ ObdEngine.Listener
 
     @Override
-    public void onStatus(String text) { Obd.setStatus(text, false); }
+    public void onStatus(String text) { Obd.setStatus(text, text.startsWith("Conectado")); }
 
     @Override
     public void onAdapter(String version) {
@@ -594,7 +594,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         if (r.engineRunning() || r.speed > 0) {
             store.add(dt, Double.isNaN(r.speed) ? 0 : r.speed, r.litersPerHour, r.time);
         }
-        if (!Obd.connected) Obd.setStatus("Conectado", true);
+        if (!Obd.connected || (!Double.isNaN(r.rpm) && !"Conectado".equals(Obd.status))) Obd.setStatus("Conectado", true);
         Obd.update(r);
         if (r.time - lastSave > 15000) {
             lastSave = r.time;

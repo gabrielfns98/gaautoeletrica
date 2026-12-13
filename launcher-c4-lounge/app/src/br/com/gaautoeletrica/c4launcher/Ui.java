@@ -64,7 +64,9 @@ final class Ui {
     static TextView text(Context c, String s, float sp, Typeface tf, int color) {
         TextView t = new TextView(c);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        // DIP em vez de SP: a tela é desenhada para 1280x720 e não pode crescer com o
+        // "tamanho da fonte" do Android (na central ele estava maior e o texto se sobrepunha).
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, sp);
         t.setTypeface(tf);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
