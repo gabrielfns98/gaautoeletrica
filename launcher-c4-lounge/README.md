@@ -69,15 +69,21 @@ próximo do real.
 
 ## Tela de inicialização (boot)
 
-A pasta [`boot/`](boot/) tem uma tela de inicialização no visual do launcher: o mostrador acende, o
-ponteiro varre até o fim e volta (como o painel do C4 Lounge faz ao ligar) e o nome aparece.
-Veja como fica em `boot/preview.mp4`.
+A pasta [`boot/`](boot/) tem duas telas de inicialização no visual do launcher:
+
+- **Mostrador** (`preview.mp4` / `preview.gif` / `quadros.png`): o mostrador acende, o ponteiro varre até
+  o fim e volta (como o painel do C4 Lounge faz ao ligar) e o nome aparece.
+- **Citroën** (arquivos com `-citroen`): a logo da Citroën surge prateada, um reflexo de luz passa pelos
+  chevrons e "C4 LOUNGE" aparece embaixo. Usa a logo atual da marca (a do oval, de 2022). Para usar
+  outra versão, como a de 2009 do emblema do carro, troque `boot/assets/citroen-logo.png` por uma imagem
+  branca com fundo transparente e rode `python3 boot/make_boot.py --estilo citroen`.
+  A logo é marca registrada da Citroën: use só na central do próprio carro.
 
 | Arquivo | Para quê |
 |---|---|
-| `logo-1280x720.png` / `.jpg` / `.bmp` | Logo parado, para centrais que deixam trocar o logo de inicialização |
-| `bootanimation.zip` | Animação de boot do Android (precisa de root) |
-| `preview.mp4` | Só para ver como fica |
+| `logo-1280x720[-citroen].png` / `.jpg` / `.bmp` | Logo parado, para centrais que deixam trocar o logo de inicialização |
+| `bootanimation[-citroen].zip` | Animação de boot do Android (precisa de root). Ao instalar, o nome no aparelho tem que ser `bootanimation.zip` |
+| `preview[-citroen].mp4` / `.gif`, `quadros[-citroen].png` | Só para ver como fica |
 
 **Existem duas telas na inicialização**, e cada central troca de um jeito:
 
@@ -99,7 +105,7 @@ Veja como fica em `boot/preview.mp4`.
    ls /system/media /product/media /oem/media 2>/dev/null   # descubra onde fica a bootanimation.zip
    mount -o rw,remount /system                               # (ou a partição onde ela estiver)
    cp /system/media/bootanimation.zip /sdcard/bootanimation-original.zip
-   cp /sdcard/bootanimation.zip /system/media/bootanimation.zip
+   cp /sdcard/bootanimation.zip /system/media/bootanimation.zip   # versão Citroën: renomeie antes para bootanimation.zip
    chmod 644 /system/media/bootanimation.zip
    reboot
    ```
