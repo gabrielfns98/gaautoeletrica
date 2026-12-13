@@ -6,10 +6,15 @@ import android.graphics.BitmapFactory;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.animation.ValueAnimator;
 import android.graphics.Path;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 
 /**
@@ -20,6 +25,9 @@ import android.view.View;
  * <li>{@link Prefs#CAR_CUTOUT}: estúdio escuro com uma luz atrás do carro, brilho
  *     no chão, sombra embaixo das rodas e a foto recortada no centro.</li>
  * <li>{@link Prefs#CAR_NONE}: só o estúdio.</li>
+ * <li>{@link Prefs#CAR_RENDER}: o carro em render 3D. Tocar no carro acende ou
+ *     apaga os faróis (troca entre duas imagens alinhadas, mais um brilho
+ *     somado em cima de cada luz, com uma piscada de xenônio ao acender).</li>
  * </ul>
  * O estúdio é desenhado numa grade de 1280×720 escalada para a tela.
  */
@@ -42,10 +50,37 @@ final class GarageBackdrop extends View {
     private final int mode;
     private Bitmap car, photo;
 
-    GarageBackdrop(Context c, int accent, int mode) {
+    // ---- render 3D com faróis
+    /** Carro no render, na grade de 1280×720 (área de toque). */
+    static final float[] RENDER_CAR = {RenderSpec.CAR_L, RenderSpec.CAR_T, RenderSpec.CAR_R, RenderSpec.CAR_B};
+    private Bitmap renderOff, renderOn;
+    private final Paint onPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
+    private final Prefs prefs;
+    private boolean lightsOn;
+    /** 0 = apagado, 1 = aceso; passa de 1 na piscada de quem acende. */
+    private float level;
+    private ValueAnimator anim;
+    private boolean pressedOnCar;
+
+    GarageBackdrop(Context c, int accent, int mode, Prefs prefs) {
         super(c);
         this.accent = accent;
+        this.prefs = prefs;
         int m = mode;
+        if (m == Prefs.CAR_RENDER) {
+            renderOff = decode(c, R.drawable.garage_render_off);
+            renderOn = decode(c, R.drawable.garage_render_on);
+            if (renderOff == null || renderOn == null) {
+                renderOff = renderOn = null;
+                m = Prefs.CAR_SCENE;
+            } else {
+                lightsOn = prefs.headlights();
+                level = lightsOn ? 1f : 0f;
+                glowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+                setContentDescription("Carro: toque para acender ou apagar os faróis");
+            }
+        }
         if (m == Prefs.CAR_SCENE) {
             photo = decode(c, R.drawable.garage_photo);
             if (photo == null) m = Prefs.CAR_CUTOUT;
@@ -55,7 +90,7 @@ final class GarageBackdrop extends View {
         }
         this.mode = m;
         // BlurMaskFilter só funciona sem aceleração por hardware.
-        if (m != Prefs.CAR_SCENE) setLayerType(LAYER_TYPE_SOFTWARE, null);
+        if (m != Prefs.CAR_SCENE && m != Prefs.CAR_RENDER) setLayerType(LAYER_TYPE_SOFTWARE, null);
         shadowSoft.setColor(0xBF000000);
         shadowHard.setColor(0xF2000000);
 
@@ -91,9 +126,102 @@ final class GarageBackdrop extends View {
 
     private static float scale(int w, int h) { return Math.min(w / DW, h / DH); }
 
+    /** Escala de "preencher a tela" usada pelas fotos de 1280×720. */
+    private float coverScale() { return Math.max(getWidth() / DW, getHeight() / DH); }
+
+    // ------------------------------------------------------------ faróis
+
+    @Override
+    public boolean onTouchEvent(MotionEvent e) {
+        if (renderOff == null) return super.onTouchEvent(e);
+        float s = coverScale();
+        float x = (e.getX() - (getWidth() - DW * s) / 2f) / s;
+        float y = (e.getY() - (getHeight() - DH * s) / 2f) / s;
+        boolean onCar = x >= RENDER_CAR[0] && x <= RENDER_CAR[2] && y >= RENDER_CAR[1] && y <= RENDER_CAR[3];
+        switch (e.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                pressedOnCar = onCar;
+                return onCar;
+            case MotionEvent.ACTION_UP:
+                if (pressedOnCar && onCar) {
+                    performClick();
+                    toggleLights();
+                }
+                pressedOnCar = false;
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                pressedOnCar = false;
+                return true;
+            default:
+                return pressedOnCar;
+        }
+    }
+
+    @Override
+    public boolean performClick() { return super.performClick(); }
+
+    private void toggleLights() {
+        lightsOn = !lightsOn;
+        prefs.setHeadlights(lightsOn);
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (anim != null) anim.cancel();
+        if (lightsOn) {
+            // Acende como xenônio: estala, apaga um instante, volta forte e assenta.
+            anim = ValueAnimator.ofFloat(level, 1f, 0.15f, 1.35f, 1f);
+            anim.setDuration(520);
+        } else {
+            anim = ValueAnimator.ofFloat(level, 0f);
+            anim.setDuration(260);
+        }
+        anim.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            @Override public void onAnimationUpdate(ValueAnimator a) {
+                level = (Float) a.getAnimatedValue();
+                invalidate();
+            }
+        });
+        anim.start();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (anim != null) anim.cancel();
+        super.onDetachedFromWindow();
+    }
+
+    private void drawRender(Canvas c, int w, int h) {
+        float s = coverScale();
+        photoRect.set((w - DW * s) / 2f, (h - DH * s) / 2f, (w + DW * s) / 2f, (h + DH * s) / 2f);
+        float lv = Math.max(0f, level);
+        float img = Math.min(1f, lv);
+        if (img < 1f) c.drawBitmap(renderOff, null, photoRect, photoPaint);
+        if (img > 0f) {
+            onPaint.setAlpha(Math.round(img * 255));
+            c.drawBitmap(renderOn, null, photoRect, onPaint);
+        }
+        if (lv <= 0f) return;
+        // Brilho somado em cima de cada luz; na piscada passa de 100%.
+        c.save();
+        c.translate(photoRect.left, photoRect.top);
+        c.scale(s, s);
+        float[] L = RenderSpec.LIGHTS;
+        for (int i = 0; i + 3 < L.length; i += 4) {
+            float x = L[i], y = L[i + 1], r = L[i + 2], strength = L[i + 3];
+            int a = Math.min(255, Math.round(255 * strength * Math.min(lv, 1.4f) * 0.55f));
+            glowPaint.setShader(new RadialGradient(x, y, r,
+                    new int[]{(a << 24) | 0xEAF4FF, ((a / 3) << 24) | 0xBFDCFF, 0x00BFDCFF},
+                    new float[]{0f, 0.35f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(x, y, r, glowPaint);
+        }
+        c.restore();
+    }
+
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
+        if (mode == Prefs.CAR_RENDER && renderOff != null) {
+            drawRender(c, w, h);
+            return;
+        }
         if (mode == Prefs.CAR_SCENE && photo != null) {
             // Preenche a tela inteira, centralizado, cortando o que sobrar.
             float ps = Math.max(w / (float) photo.getWidth(), h / (float) photo.getHeight());

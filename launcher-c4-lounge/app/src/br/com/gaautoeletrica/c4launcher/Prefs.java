@@ -44,15 +44,27 @@ final class Prefs {
     void setTheme(int t) { p.edit().putInt("theme", t).apply(); }
 
     /** Foto do carro no visual Garagem: a foto inteira com o fundo escurecido, o recorte ou nenhuma. */
-    static final int CAR_SCENE = 0, CAR_CUTOUT = 1, CAR_NONE = 2;
-    static final String[] CAR_NAMES = {"foto inteira", "recortada", "sem foto"};
+    static final int CAR_SCENE = 0, CAR_CUTOUT = 1, CAR_NONE = 2, CAR_RENDER = 3;
+    static final String[] CAR_NAMES = {"foto inteira", "recortada", "sem foto", "render 3D"};
+    /** Ordem do botão "trocar". */
+    private static final int[] CAR_CYCLE = {CAR_RENDER, CAR_SCENE, CAR_CUTOUT, CAR_NONE};
 
     int carPhoto() {
-        int c = p.getInt("car_photo", CAR_SCENE);
-        return c >= 0 && c < CAR_NAMES.length ? c : CAR_SCENE;
+        int c = p.getInt("car_photo", CAR_RENDER);
+        return c >= 0 && c < CAR_NAMES.length ? c : CAR_RENDER;
     }
 
     void setCarPhoto(int c) { p.edit().putInt("car_photo", c).apply(); }
+
+    static int nextCarPhoto(int c) {
+        for (int i = 0; i < CAR_CYCLE.length; i++) if (CAR_CYCLE[i] == c) return CAR_CYCLE[(i + 1) % CAR_CYCLE.length];
+        return CAR_RENDER;
+    }
+
+    /** Faróis do carro em render 3D: acesos ou apagados (toque no carro troca). */
+    boolean headlights() { return p.getBoolean("headlights", true); }
+
+    void setHeadlights(boolean on) { p.edit().putBoolean("headlights", on).apply(); }
 
     // ------------------------------------------------------------ abertura
 

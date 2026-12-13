@@ -513,7 +513,7 @@ public class MainActivity extends Activity {
                                         Toast.LENGTH_SHORT).show();
                                 break;
                             case 4:
-                                prefs.setCarPhoto((prefs.carPhoto() + 1) % Prefs.CAR_NAMES.length);
+                                prefs.setCarPhoto(Prefs.nextCarPhoto(prefs.carPhoto()));
                                 if (prefs.theme() != Prefs.THEME_GARAGE) prefs.setTheme(Prefs.THEME_GARAGE);
                                 rebuild();
                                 showVisualDialog();
@@ -547,7 +547,7 @@ public class MainActivity extends Activity {
     private View buildGarage() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF06090C);
-        root.addView(new GarageBackdrop(this, accent, prefs.carPhoto()), new FrameLayout.LayoutParams(-1, -1));
+        root.addView(new GarageBackdrop(this, accent, prefs.carPhoto(), prefs), new FrameLayout.LayoutParams(-1, -1));
 
         // Relógio
         LinearLayout top = new LinearLayout(this);
