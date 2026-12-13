@@ -366,13 +366,20 @@ public class MainActivity extends Activity {
                 obdValue.setText("∞");
                 obdUnit.setText("km/L");
             } else if (Double.isNaN(inst)) {
-                obdValue.setText(Ui.num(Obd.lph, 1));
-                obdUnit.setText("L/h");
+                // Parado não existe km/L instantâneo (não anda): mostra a média da viagem em km/L
+                // e o gasto parado (L/h) embaixo.
+                obdValue.setText(avg > 0 && avg < 99 ? Ui.num(avg, 1) : "--");
+                obdUnit.setText("km/L");
             } else {
                 obdValue.setText(Ui.num(Math.min(inst, 99), 1));
                 obdUnit.setText("km/L");
             }
-            obdSub.setText("Média " + Ui.num(avg, 1) + " · " + Ui.num(store.trip.km, 1) + " km");
+            if (Double.isNaN(inst) && (r == null || !r.fuelCut)) {
+                obdSub.setText("Média da viagem · parado " + Ui.num(Obd.lph, 1) + " L/h · "
+                        + Ui.num(store.trip.km, 1) + " km");
+            } else {
+                obdSub.setText("Média " + Ui.num(avg, 1) + " · " + Ui.num(store.trip.km, 1) + " km");
+            }
         } else {
             obdValue.setText(Ui.num(avg, 1));
             obdUnit.setText("km/L");
@@ -581,22 +588,29 @@ public class MainActivity extends Activity {
             View spd = buildGarageSpeed();
             col.addView(spd, new LinearLayout.LayoutParams(-1, -2));
             View co = buildGarageConsumption();
-            LinearLayout.LayoutParams cl2 = new LinearLayout.LayoutParams(-1, -2);
+            // O cartão de consumo ocupa só o espaço que sobra até a barra de apps (o gráfico
+            // estica ou encolhe): não passa mais por baixo da barra.
+            LinearLayout.LayoutParams cl2 = new LinearLayout.LayoutParams(-1, 0, 1f);
             cl2.setMargins(0, px(12), 0, 0);
             col.addView(co, cl2);
             speed.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sp(54));
             obdValue.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sp(54));
-            obdSub.setMaxLines(3);
+            obdSub.setMaxLines(2);
+            android.view.ViewGroup cc = (android.view.ViewGroup) co;
+            cc.removeView(garageSpark);
+            cc.addView(garageSpark, new LinearLayout.LayoutParams(-1, 0, 1f));
+            ((LinearLayout.LayoutParams) garageSpark.getLayoutParams()).setMargins(0, px(8), 0, 0);
             // A coluna fica no mesmo bloco do relógio, logo abaixo da data: nunca passa por cima
             // dela, mesmo com a fonte do sistema maior (antes era uma posição fixa).
             top.setPadding(px(4), 0, 0, 0);
             LinearLayout stack = new LinearLayout(this);
             stack.setOrientation(LinearLayout.VERTICAL);
             stack.addView(top, new LinearLayout.LayoutParams(-2, -2));
-            LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(px(290), -2);
+            LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(px(290), 0, 1f);
             colp.setMargins(0, px(14), 0, 0);
             stack.addView(col, colp);
-            root.addView(stack, at(-2, -2, Gravity.TOP | Gravity.LEFT, 36, 28, 0, 0));
+            // Vai do topo até logo acima da barra de apps (96 de altura + 22 de margem + 14 de folga).
+            root.addView(stack, at(-2, -1, Gravity.TOP | Gravity.LEFT, 36, 28, 0, 22 + 96 + 14));
         } else {
             root.addView(buildGarageSpeed(), at(px(218), -2, Gravity.TOP | Gravity.LEFT, 36, 318, 0, 0));
             root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));
