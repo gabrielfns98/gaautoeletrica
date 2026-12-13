@@ -32,9 +32,12 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Todos os apps**: lista em ordem alfabética. Toque longo num app abre as informações dele (para desinstalar, por exemplo).
 - **Cor de destaque** trocável com um toque (Azul, Branco, Âmbar, Vermelho, Verde), para combinar com a
   iluminação do painel do carro.
-- **Dois visuais** (botão **VISUAL** no rodapé): **Garagem**, o padrão, com a foto do carro recortada no
-  centro, relógio, música, velocidade e consumo em cartões em volta e os 8 atalhos numa barra embaixo; e
-  **Clássico**, com os blocos grandes. A foto fica em `app/res/drawable-nodpi/garage_car.png`.
+- **Dois visuais** (botão **VISUAL** no rodapé): **Garagem**, o padrão, com a foto do carro no fundo,
+  relógio, música, velocidade e consumo em cartões em volta e os 8 atalhos numa barra embaixo; e
+  **Clássico**, com os blocos grandes. No Garagem, **VISUAL** → "Foto do carro" troca entre a
+  **foto inteira** (padrão: a foto de verdade, com o fundo escurecido e desfocado em volta do carro),
+  a **recortada** (carro num estúdio escuro) e **sem foto**. As fotos ficam em
+  `app/res/drawable-nodpi/garage_photo.jpg` (1280×720) e `garage_car.png`.
 - **Abertura Citroën**: quando a central liga, o launcher toca a animação da Citroën em tela cheia
   (cerca de 6 s) antes de mostrar a tela inicial. Toque na tela para pular. O botão **VISUAL**, no
   rodapé, deixa ver a animação na hora e ligar ou desligar a abertura. Ela não substitui a animação do

@@ -43,6 +43,17 @@ final class Prefs {
 
     void setTheme(int t) { p.edit().putInt("theme", t).apply(); }
 
+    /** Foto do carro no visual Garagem: a foto inteira com o fundo escurecido, o recorte ou nenhuma. */
+    static final int CAR_SCENE = 0, CAR_CUTOUT = 1, CAR_NONE = 2;
+    static final String[] CAR_NAMES = {"foto inteira", "recortada", "sem foto"};
+
+    int carPhoto() {
+        int c = p.getInt("car_photo", CAR_SCENE);
+        return c >= 0 && c < CAR_NAMES.length ? c : CAR_SCENE;
+    }
+
+    void setCarPhoto(int c) { p.edit().putInt("car_photo", c).apply(); }
+
     // ------------------------------------------------------------ abertura
 
     /** Toca a animação da Citroën quando a central liga. */

@@ -487,6 +487,7 @@ public class MainActivity extends Activity {
                 "Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar",
                 "Ver a abertura agora",
                 "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
+                "Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
@@ -510,6 +511,12 @@ public class MainActivity extends Activity {
                                 Toast.makeText(MainActivity.this,
                                         on ? "Abertura desligada" : "Abertura ligada: toca quando a central ligar",
                                         Toast.LENGTH_SHORT).show();
+                                break;
+                            case 4:
+                                prefs.setCarPhoto((prefs.carPhoto() + 1) % Prefs.CAR_NAMES.length);
+                                if (prefs.theme() != Prefs.THEME_GARAGE) prefs.setTheme(Prefs.THEME_GARAGE);
+                                rebuild();
+                                showVisualDialog();
                                 break;
                         }
                     }
@@ -540,7 +547,7 @@ public class MainActivity extends Activity {
     private View buildGarage() {
         FrameLayout root = new FrameLayout(this);
         root.setBackgroundColor(0xFF06090C);
-        root.addView(new GarageBackdrop(this, accent), new FrameLayout.LayoutParams(-1, -1));
+        root.addView(new GarageBackdrop(this, accent, prefs.carPhoto()), new FrameLayout.LayoutParams(-1, -1));
 
         // Relógio
         LinearLayout top = new LinearLayout(this);

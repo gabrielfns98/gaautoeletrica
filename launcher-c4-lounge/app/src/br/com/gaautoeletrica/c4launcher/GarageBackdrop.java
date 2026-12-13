@@ -13,9 +13,15 @@ import android.graphics.Shader;
 import android.view.View;
 
 /**
- * Fundo do visual "Garagem": estúdio escuro com uma luz atrás do carro, brilho
- * no chão, sombra embaixo das rodas e a foto recortada do carro no centro.
- * Desenhado numa grade de 1280×720 escalada para a tela.
+ * Fundo do visual "Garagem".
+ * <ul>
+ * <li>{@link Prefs#CAR_SCENE}: a foto inteira do carro, com o fundo já escurecido
+ *     e desfocado no arquivo; preenche a tela cortando as sobras.</li>
+ * <li>{@link Prefs#CAR_CUTOUT}: estúdio escuro com uma luz atrás do carro, brilho
+ *     no chão, sombra embaixo das rodas e a foto recortada no centro.</li>
+ * <li>{@link Prefs#CAR_NONE}: só o estúdio.</li>
+ * </ul>
+ * O estúdio é desenhado numa grade de 1280×720 escalada para a tela.
  */
 final class GarageBackdrop extends View {
     private static final float DW = 1280f, DH = 720f;
@@ -31,20 +37,25 @@ final class GarageBackdrop extends View {
     private final Paint carPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
     private final Path soft = new Path(), hard = new Path();
     private final RectF carRect = new RectF();
-    private Bitmap car;
+    private final Paint photoPaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private final RectF photoRect = new RectF();
+    private final int mode;
+    private Bitmap car, photo;
 
-    GarageBackdrop(Context c, int accent) {
+    GarageBackdrop(Context c, int accent, int mode) {
         super(c);
         this.accent = accent;
-        // BlurMaskFilter só funciona sem aceleração por hardware.
-        setLayerType(LAYER_TYPE_SOFTWARE, null);
-        try {
-            BitmapFactory.Options o = new BitmapFactory.Options();
-            o.inScaled = false;
-            car = BitmapFactory.decodeResource(c.getResources(), R.drawable.garage_car, o);
-        } catch (OutOfMemoryError | RuntimeException e) {
-            car = null;
+        int m = mode;
+        if (m == Prefs.CAR_SCENE) {
+            photo = decode(c, R.drawable.garage_photo);
+            if (photo == null) m = Prefs.CAR_CUTOUT;
         }
+        if (m == Prefs.CAR_CUTOUT) {
+            car = decode(c, R.drawable.garage_car);
+        }
+        this.mode = m;
+        // BlurMaskFilter só funciona sem aceleração por hardware.
+        if (m != Prefs.CAR_SCENE) setLayerType(LAYER_TYPE_SOFTWARE, null);
         shadowSoft.setColor(0xBF000000);
         shadowHard.setColor(0xF2000000);
 
@@ -68,11 +79,29 @@ final class GarageBackdrop extends View {
                 0x1F78AAD2, 0x0078AAD2, Shader.TileMode.CLAMP));
     }
 
+    private static Bitmap decode(Context c, int res) {
+        try {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inScaled = false;
+            return BitmapFactory.decodeResource(c.getResources(), res, o);
+        } catch (OutOfMemoryError | RuntimeException e) {
+            return null;
+        }
+    }
+
     private static float scale(int w, int h) { return Math.min(w / DW, h / DH); }
 
     @Override
     protected void onDraw(Canvas c) {
         int w = getWidth(), h = getHeight();
+        if (mode == Prefs.CAR_SCENE && photo != null) {
+            // Preenche a tela inteira, centralizado, cortando o que sobrar.
+            float ps = Math.max(w / (float) photo.getWidth(), h / (float) photo.getHeight());
+            float pw = photo.getWidth() * ps, ph = photo.getHeight() * ps;
+            photoRect.set((w - pw) / 2f, (h - ph) / 2f, (w + pw) / 2f, (h + ph) / 2f);
+            c.drawBitmap(photo, null, photoRect, photoPaint);
+            return;
+        }
         c.drawRect(0, 0, w, h, bg);
 
         float s = scale(w, h);
@@ -90,10 +119,9 @@ final class GarageBackdrop extends View {
         c.drawCircle(640, 570, 550, floor);
         c.restore();
 
-        c.drawPath(soft, shadowSoft);
-        c.drawPath(hard, shadowHard);
-
         if (car != null) {
+            c.drawPath(soft, shadowSoft);
+            c.drawPath(hard, shadowHard);
             float ch = CAR_W * car.getHeight() / car.getWidth();
             carRect.set(CAR_LEFT, CAR_TOP, CAR_LEFT + CAR_W, CAR_TOP + ch);
             c.drawBitmap(car, null, carRect, carPaint);
