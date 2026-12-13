@@ -45,7 +45,7 @@ public class ObdActivity extends Activity {
     private float k = 1f;
     private final Handler handler = new Handler();
 
-    private TextView statusText, connectLabel, viewToggleLabel, faultLabel;
+    private TextView statusText, connectLabel, moreLabel, faultLabel;
     private View statusDot;
     private TextView instValue, instUnit, instNote;
     private Sparkline spark;
@@ -55,6 +55,8 @@ public class ObdActivity extends Activity {
     private View dashboard, historyView;
     private TextView historySummary, historyEmpty;
     private HistoryAdapter historyAdapter;
+    private long maintAt;
+    private int maintDue;
 
     private int px(float dp) { return Ui.dp(this, dp * k); }
 
@@ -75,6 +77,13 @@ public class ObdActivity extends Activity {
         float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
         k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
         buildUi();
+        handleOpen(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        handleOpen(i);
     }
 
     @Override
@@ -184,18 +193,18 @@ public class ObdActivity extends Activity {
         });
         head.addView(connect, buttonLp());
 
-        View toggle = headButton(Glyph.LIST, "HISTÓRICO");
-        viewToggleLabel = (TextView) ((ViewGroup) toggle).getChildAt(1);
-        toggle.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                boolean showHistory = historyView.getVisibility() != View.VISIBLE;
-                historyView.setVisibility(showHistory ? View.VISIBLE : View.GONE);
-                dashboard.setVisibility(showHistory ? View.GONE : View.VISIBLE);
-                viewToggleLabel.setText(showHistory ? "PAINEL" : "HISTÓRICO");
-                refresh();
-            }
+        View sport = headButton(Glyph.GAUGE, "ESPORTIVO");
+        sport.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(ObdActivity.this, GaugeActivity.class)); }
         });
-        head.addView(toggle, buttonLp());
+        head.addView(sport, buttonLp());
+
+        View more = headButton(Glyph.MORE, "MAIS");
+        moreLabel = (TextView) ((ViewGroup) more).getChildAt(1);
+        more.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showMore(); }
+        });
+        head.addView(more, buttonLp());
 
         View faults = headButton(Glyph.ENGINE, "FALHAS");
         faultLabel = (TextView) ((ViewGroup) faults).getChildAt(1);
@@ -210,7 +219,7 @@ public class ObdActivity extends Activity {
         });
         head.addView(settings, buttonLp());
 
-        View close = headButton(Glyph.CLOSE, "FECHAR");
+        View close = headButton(Glyph.CLOSE, null);
         close.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { finish(); }
         });
@@ -234,6 +243,10 @@ public class ObdActivity extends Activity {
         b.setBackgroundDrawable(Ui.panel(this, accent, false));
         b.setClickable(true);
         b.addView(new Glyph(this, glyph, accent), new LinearLayout.LayoutParams(px(24), px(24)));
+        if (label == null) { // só o ícone
+            b.setPadding(px(20), 0, px(20), 0);
+            return b;
+        }
         TextView t = Ui.text(this, label, sp(15), Ui.bold(), Ui.TEXT);
         Ui.tracking(t, 0.12f);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
@@ -294,7 +307,16 @@ public class ObdActivity extends Activity {
             @Override public void onClick(View v) { confirmResetTrip(); }
         }));
         tripAvg = bigAverage(trip);
-        tripRows = rows(trip, new String[]{"Distância", "Combustível", "Tempo", "Velocidade média", "Custo", "Custo por km"});
+        tripRows = rows(trip, new String[]{"Distância", "Combustível", "Tempo", "Velocidade média", "Custo", "Custo por km",
+                "Nota de direção"});
+        View scoreRow = (View) tripRows[6].getParent();
+        scoreRow.setClickable(true);
+        scoreRow.setBackgroundDrawable(Ui.panel(this, accent, false));
+        scoreRow.setPadding(px(8), 0, px(8), 0);
+        scoreRow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showScore(); }
+        });
+        tripRows[6].setTextColor(accent);
         row.addView(trip, cardLp(1f, 7, 7));
 
         // Tanque
@@ -400,7 +422,9 @@ public class ObdActivity extends Activity {
 
         LinearLayout summary = card(true);
         summary.setPadding(px(24), px(16), px(24), px(16));
-        summary.addView(label("ÚLTIMOS 30 DIAS"));
+        summary.addView(cardHeader("ÚLTIMOS 30 DIAS", "VOLTAR", new View.OnClickListener() {
+            @Override public void onClick(View v) { toggleHistory(); }
+        }));
         historySummary = Ui.text(this, "", sp(22), Ui.medium(), Ui.TEXT);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.setMargins(0, px(8), 0, 0);
@@ -448,6 +472,14 @@ public class ObdActivity extends Activity {
         boolean mil = lr != null && lr.mil;
         faultLabel.setText(mil && lr.dtcCount > 0 ? "FALHAS (" + lr.dtcCount + ")" : "FALHAS");
         faultLabel.setTextColor(mil ? ALERT_COLOR : Ui.TEXT);
+        long now = System.currentTimeMillis();
+        if (now - maintAt > 30000) {
+            maintAt = now;
+            maintDue = Maint.countDue(prefs.maintItems(), prefs.odometer(store), now);
+        }
+        moreLabel.setText(maintDue > 0 ? "MAIS (" + maintDue + ")" : "MAIS");
+        moreLabel.setTextColor(maintDue > 0 ? ALERT_COLOR : Ui.TEXT);
+        maybeShowSummary(this, false);
 
         if (dashboard.getVisibility() == View.VISIBLE) refreshDashboard(connected);
         else refreshHistory();
@@ -487,6 +519,8 @@ public class ObdActivity extends Activity {
         tripRows[3].setText(t.seconds > 60 ? Ui.num(t.km / (t.seconds / 3600.0), 0) + " km/h" : "--");
         tripRows[4].setText(Ui.money(tripCost));
         tripRows[5].setText(t.km >= 1 ? Ui.money(tripCost / t.km) : "--");
+        Eco.Score sc = Eco.score(t);
+        tripRows[6].setText(sc == null ? "depois de 1 km" : sc.value + " · " + sc.label);
 
         tankAvg.setText(Ui.num(tk.kmPerLiter(), 1));
         tankRows[0].setText(Ui.num(tk.km, 1) + " km");
@@ -550,8 +584,9 @@ public class ObdActivity extends Activity {
             }
             Accum a = items.get(i);
             String d = day.format(new Date(a.startedAt));
+            Eco.Score sc = Eco.score(a);
             ((TextView) row.getChildAt(0)).setText(d.substring(0, 1).toUpperCase(Ui.PT_BR) + d.substring(1)
-                    + "   ·   " + Ui.duration(a.seconds));
+                    + "   ·   " + Ui.duration(a.seconds) + (sc == null ? "" : "   ·   nota " + sc.value));
             ((TextView) row.getChildAt(1)).setText(Ui.num(a.km, 1) + " km");
             ((TextView) row.getChildAt(2)).setText(Ui.num(a.liters, 2) + " L");
             ((TextView) row.getChildAt(3)).setText(Ui.num(a.kmPerLiter(), 1) + " km/L");
@@ -651,7 +686,9 @@ public class ObdActivity extends Activity {
                         if (p > 0) prefs.setPrice(type, p);
                         double l = parse(liters.getText().toString());
                         prefs.setFuelType(type);
-                        double ratio = store.refuel(prefs, full.isChecked() ? l : 0, type, System.currentTimeMillis());
+                        long now = System.currentTimeMillis();
+                        double ratio = store.refuel(prefs, full.isChecked() ? l : 0, type, now);
+                        if (l > 0) store.addRefuel(now, l, l * prefs.price(type));
                         // Autonomia: tanque cheio = 60 L; senão o que havia mais o que entrou.
                         double prev = before.litersLeft;
                         prefs.setTankStartLiters(full.isChecked() ? FuelPlan.TANK_L
@@ -1039,5 +1076,413 @@ public class ObdActivity extends Activity {
         ObdService.restart(this);
         Toast.makeText(this, "Conectando a " + name + "…", Toast.LENGTH_SHORT).show();
         handler.postDelayed(refresher, 300);
+    }
+
+    // ------------------------------------------------------------ mais
+
+    static final String EXTRA_OPEN = "open";
+
+    /** Aberto por uma notificação (manutenção, resumo da viagem). */
+    private void handleOpen(Intent i) {
+        final String open = i == null ? null : i.getStringExtra(EXTRA_OPEN);
+        if (open == null) return;
+        i.removeExtra(EXTRA_OPEN);
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (isFinishing()) return;
+                if ("maint".equals(open)) showMaintenance();
+                else if ("trip".equals(open)) showLastSummary();
+            }
+        }, 300);
+    }
+
+    private void toggleHistory() {
+        boolean showHistory = historyView.getVisibility() != View.VISIBLE;
+        historyView.setVisibility(showHistory ? View.VISIBLE : View.GONE);
+        dashboard.setVisibility(showHistory ? View.GONE : View.VISIBLE);
+        refresh();
+    }
+
+    private void showMore() {
+        boolean hist = historyView.getVisibility() == View.VISIBLE;
+        int due = Maint.countDue(prefs.maintItems(), prefs.odometer(store), System.currentTimeMillis());
+        String[] items = {
+                hist ? "Voltar ao consumo" : "Histórico de viagens",
+                "Relatório do mês",
+                "Manutenção" + (due > 0 ? "  ·  " + due + (due == 1 ? " item vencendo" : " itens vencendo") : ""),
+                "Painel esportivo",
+                "Resumo da última viagem",
+        };
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        switch (which) {
+                            case 0: toggleHistory(); break;
+                            case 1: showReport(); break;
+                            case 2: showMaintenance(); break;
+                            case 3: startActivity(new Intent(ObdActivity.this, GaugeActivity.class)); break;
+                            case 4: showLastSummary(); break;
+                        }
+                    }
+                })
+                .setNegativeButton("FECHAR", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------ resumo e nota
+
+    /**
+     * Mostra o resumo da viagem que ainda não foi visto (o serviço cria um quando o motor
+     * desliga). Chamado pelas telas sempre que o OBD2 muda; some sozinho depois de 1 minuto.
+     */
+    static void maybeShowSummary(Activity a, boolean force) {
+        String text = Obd.summary;
+        if (text == null || a.isFinishing()) return;
+        if (!force && Obd.summarySeen == Obd.summarySeq) return;
+        Obd.summarySeen = Obd.summarySeq;
+        final AlertDialog d = new AlertDialog.Builder(a, DIALOG_THEME)
+                .setTitle(Obd.summaryTitle)
+                .setMessage(text)
+                .setPositiveButton("OK", null)
+                .create();
+        try {
+            d.show();
+        } catch (RuntimeException e) {
+            return;
+        }
+        new Handler().postDelayed(new Runnable() {
+            @Override public void run() {
+                try { if (d.isShowing()) d.dismiss(); } catch (RuntimeException ignored) {}
+            }
+        }, 60000);
+    }
+
+    private void showLastSummary() {
+        if (Obd.summary != null) {
+            maybeShowSummary(this, true);
+            return;
+        }
+        List<Accum> h = store.historySnapshot();
+        Accum t = store.trip.km >= 0.5 ? store.trip : h.isEmpty() ? null : h.get(0);
+        if (t == null) {
+            Toast.makeText(this, "Ainda não há viagem. O resumo aparece quando você desliga o motor depois de andar.",
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle(t == store.trip ? "Viagem atual" : "Última viagem")
+                .setMessage(TripText.summary(t, prefs))
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    private void showScore() {
+        Accum t = store.trip;
+        Eco.Score sc = Eco.score(t);
+        String how = "\n\nComo é calculada: começa em 100 e perde pontos por arrancadas e freadas fortes, "
+                + "rotação acima de " + (int) Eco.HIGH_RPM + " rpm, muito tempo parado com o motor ligado e "
+                + "velocidade acima de " + (int) Eco.SPEEDING + " km/h. A nota de cada viagem fica no histórico "
+                + "e a média do mês no relatório.";
+        String msg = sc == null ? "A nota aparece depois de 1 km e 2 minutos rodando.\n\n" + Eco.details(t) + how
+                : sc.value + " de 100 · " + sc.label + "\n" + sc.tip + "\n\n" + Eco.details(t) + how;
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Nota de direção desta viagem")
+                .setMessage(msg)
+                .setPositiveButton("OK", null)
+                .show();
+    }
+
+    // ------------------------------------------------------------ relatório do mês
+
+    private void showReport() {
+        List<Months.Month> ms = store.months.snapshot();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(24), px(8), px(24), px(8));
+        if (ms.isEmpty()) {
+            box.addView(dialogText("Ainda não há dados. O relatório conta a partir desta versão, sempre que o OBD2 "
+                    + "estiver conectado.", 16, Ui.TEXT_DIM, false));
+        }
+        double maxKm = 1;
+        for (Months.Month m : ms) maxKm = Math.max(maxKm, m.km);
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int nowKey = cal.get(java.util.Calendar.YEAR) * 12 + cal.get(java.util.Calendar.MONTH);
+        for (int i = 0; i < ms.size() && i < 12; i++) {
+            Months.Month m = ms.get(i);
+            Months.Month prev = i + 1 < ms.size() && ms.get(i + 1).key() == m.key() - 1 ? ms.get(i + 1) : null;
+            boolean current = m.key() == nowKey;
+            int trips = m.trips + (current && store.trip.km >= 0.3 ? 1 : 0);
+
+            LinearLayout c = new LinearLayout(this);
+            c.setOrientation(LinearLayout.VERTICAL);
+            c.setBackgroundDrawable(Ui.rect(Ui.PANEL, current ? Ui.alpha(accent, 0.55f) : Ui.LINE, Math.max(1, px(1)), px(12)));
+            c.setPadding(px(18), px(12), px(18), px(12));
+            c.addView(dialogText(Months.name(m) + (current ? " (até agora)" : ""), 18, Ui.TEXT, true));
+            c.addView(dialogText(Ui.num(m.km, 0) + " km  ·  " + Ui.num(m.liters, 1) + " L  ·  média "
+                    + Ui.num(m.kmPerLiter(), 1) + " km/L", 16, accent, true));
+            // Barra: km do mês comparado ao mês que mais rodou.
+            LinearLayout bar = new LinearLayout(this);
+            View fill = new View(this);
+            fill.setBackgroundDrawable(Ui.rect(accent, 0, 0, px(3)));
+            float f = (float) Math.max(0.01, m.km / maxKm);
+            bar.addView(fill, new LinearLayout.LayoutParams(0, -1, f));
+            bar.addView(new View(this), new LinearLayout.LayoutParams(0, -1, 1 - f + 0.0001f));
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, px(6));
+            bl.setMargins(0, px(6), 0, px(6));
+            c.addView(bar, bl);
+            String spent = "Gasto estimado " + Ui.money(m.cost);
+            if (m.refuelCost > 0) spent += "  ·  abastecido " + Ui.money(m.refuelCost) + " (" + Ui.num(m.refuelL, 0) + " L)";
+            c.addView(dialogText(spent, 15, Ui.TEXT_DIM, false));
+            int score = m.score();
+            c.addView(dialogText(trips + (trips == 1 ? " viagem" : " viagens") + "  ·  " + Ui.duration(m.seconds)
+                    + " rodando" + (score >= 0 ? "  ·  nota média " + score + " (" + Eco.label(score) + ")" : ""),
+                    15, Ui.TEXT_DIM, false));
+            if (prev != null && prev.km >= 10) {
+                double dk = (m.km - prev.km) / prev.km * 100;
+                double dc = m.cost - prev.cost;
+                String pn = Months.NAMES[prev.month];
+                c.addView(dialogText("Comparado a " + pn + ": " + (current ? "até agora " : "")
+                        + Ui.num(Math.abs(dk), 0) + "% " + (dk >= 0 ? "mais" : "menos") + " km, "
+                        + Ui.money(Math.abs(dc)) + (dc >= 0 ? " a mais" : " a menos") + " de combustível", 14, Ui.TEXT_FAINT, false));
+            }
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-1, -2);
+            cl.setMargins(0, i == 0 ? 0 : px(10), 0, 0);
+            box.addView(c, cl);
+        }
+        box.addView(dialogText("Gasto estimado = litros calculados pelo OBD2 × preço salvo. \"Abastecido\" soma o que "
+                + "você informa em ABASTECI.", 13, Ui.TEXT_FAINT, false));
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Relatório do mês")
+                .setView(scroll(box))
+                .setPositiveButton("FECHAR", null)
+                .show();
+    }
+
+    private TextView dialogText(String s, float size, int color, boolean bold) {
+        TextView t = Ui.text(this, s, sp(size), bold ? Ui.bold() : Ui.medium(), color);
+        t.setSingleLine(false);
+        t.setPadding(0, px(3), 0, px(3));
+        return t;
+    }
+
+    // ------------------------------------------------------------ manutenção
+
+    private void showMaintenance() {
+        final Maint.Item[] items = prefs.maintItems();
+        final long now = System.currentTimeMillis();
+        final double odo = prefs.odometer(store);
+        final AlertDialog[] dlg = new AlertDialog[1];
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(24), px(8), px(24), px(8));
+
+        View odoRow = maintRow("Km do painel agora",
+                Double.isNaN(odo) ? "Toque para informar · o OBD2 não lê o hodômetro, ele conta a partir daí"
+                        : Maint.km(odo) + " · contado pelo OBD2, toque para corrigir",
+                Double.isNaN(odo) ? ALERT_COLOR : accent, null);
+        odoRow.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                dlg[0].dismiss();
+                editOdometer();
+            }
+        });
+        box.addView(odoRow, maintLp(false));
+
+        for (int i = 0; i < items.length; i++) {
+            final int idx = i;
+            Maint.Item it = items[i];
+            Maint.Status st = Maint.status(it, odo, now);
+            int color = st.level == Maint.OVERDUE ? 0xFFFF6B5A : st.level == Maint.SOON ? ALERT_COLOR
+                    : st.level == Maint.OK ? 0xFF3EE0B0 : Ui.TEXT_FAINT;
+            View row = maintRow(it.name, st.text, color, every(it) + " · " + last(it));
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    dlg[0].dismiss();
+                    editMaintItem(items, idx);
+                }
+            });
+            box.addView(row, maintLp(true));
+        }
+        box.addView(dialogText("Intervalos sugeridos para o 2.0 Flex automático em uso severo (cidade, trânsito, "
+                + "álcool/gasolina). Confira o manual e o seu mecânico e mude o que quiser tocando no item. "
+                + "Ao ligar o carro, o launcher avisa o que estiver vencendo.", 13, Ui.TEXT_FAINT, false));
+        dlg[0] = new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Manutenção")
+                .setView(scroll(box))
+                .setPositiveButton("FECHAR", null)
+                .create();
+        dlg[0].setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override public void onDismiss(DialogInterface d) {
+                maintAt = 0;
+                refresh();
+            }
+        });
+        dlg[0].show();
+    }
+
+    private LinearLayout.LayoutParams maintLp(boolean gap) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.setMargins(0, gap ? px(8) : 0, 0, 0);
+        return lp;
+    }
+
+    private View maintRow(String title, String status, int statusColor, String detail) {
+        LinearLayout r = new LinearLayout(this);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setBackgroundDrawable(Ui.panel(this, accent, false));
+        r.setPadding(px(18), px(10), px(18), px(10));
+        r.setClickable(true);
+        r.addView(dialogText(title, 17, Ui.TEXT, true));
+        r.addView(dialogText(status, 16, statusColor, true));
+        if (detail != null) r.addView(dialogText(detail, 13, Ui.TEXT_FAINT, false));
+        return r;
+    }
+
+    private static String every(Maint.Item it) {
+        String a = it.everyKm > 0 ? "A cada " + Maint.km(it.everyKm) : "";
+        if (it.everyMonths > 0) {
+            String m = it.everyMonths % 12 == 0
+                    ? (it.everyMonths / 12) + (it.everyMonths == 12 ? " ano" : " anos")
+                    : it.everyMonths + (it.everyMonths == 1 ? " mês" : " meses");
+            a += (a.isEmpty() ? "A cada " : " ou ") + m;
+        }
+        return a.isEmpty() ? "Sem intervalo" : a;
+    }
+
+    private static String last(Maint.Item it) {
+        if (it.lastKm < 0 && it.lastAt == 0) return "última troca não informada";
+        StringBuilder b = new StringBuilder("última: ");
+        if (it.lastKm >= 0) b.append(Maint.km(it.lastKm));
+        if (it.lastAt > 0) b.append(it.lastKm >= 0 ? " em " : "").append(dateFmt().format(new Date(it.lastAt)));
+        return b.toString();
+    }
+
+    private static SimpleDateFormat dateFmt() {
+        SimpleDateFormat f = new SimpleDateFormat("dd/MM/yyyy", Ui.PT_BR);
+        f.setLenient(false);
+        return f;
+    }
+
+    /** km digitado: ignora pontos de milhar ("85.432") e a parte depois da vírgula. */
+    static double parseKm(String s) {
+        String t = s.trim();
+        int comma = t.indexOf(',');
+        if (comma >= 0) t = t.substring(0, comma);
+        t = t.replaceAll("[^0-9]", "");
+        if (t.isEmpty()) return Double.NaN;
+        try {
+            return Double.parseDouble(t);
+        } catch (NumberFormatException e) {
+            return Double.NaN;
+        }
+    }
+
+    private EditText kmField(String hint, String value) {
+        EditText e = numberField(hint, value);
+        e.setInputType(InputType.TYPE_CLASS_NUMBER);
+        return e;
+    }
+
+    private void editOdometer() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(28), px(8), px(28), 0);
+        box.addView(dialogText("Olhe o hodômetro no painel do carro e digite os km. Daqui em diante o launcher soma "
+                + "o que o carro rodar com o OBD2 conectado. Se notar diferença, é só corrigir aqui.", 15, Ui.TEXT_DIM, false));
+        double odo = prefs.odometer(store);
+        final EditText f = kmField("Ex.: 85432", Double.isNaN(odo) ? "" : String.valueOf(Math.round(odo)));
+        box.addView(fieldLabel("Km do painel agora"));
+        box.addView(f);
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Km do painel")
+                .setView(scroll(box))
+                .setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        double v = parseKm(f.getText().toString());
+                        if (v >= 0 && v < 2000000) prefs.setOdometer(v, store);
+                        showMaintenance();
+                    }
+                })
+                .setNegativeButton("CANCELAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { showMaintenance(); }
+                })
+                .show();
+    }
+
+    private void editMaintItem(final Maint.Item[] items, int idx) {
+        final Maint.Item it = items[idx];
+        final double odo = prefs.odometer(store);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(28), px(8), px(28), 0);
+        box.addView(dialogText("Fez agora? Toque em FEITO HOJE. Se foi antes, informe o km e a data da última troca.",
+                15, Ui.TEXT_DIM, false));
+        box.addView(fieldLabel("Km do painel na última troca"));
+        final EditText lastKm = kmField(Double.isNaN(odo) ? "Ex.: 80000" : "Ex.: " + Math.round(odo),
+                it.lastKm >= 0 ? String.valueOf(Math.round(it.lastKm)) : "");
+        box.addView(lastKm);
+        box.addView(fieldLabel("Data da última troca (dia/mês/ano)"));
+        final EditText date = new EditText(this);
+        date.setHint("Ex.: 15/03/2026");
+        date.setText(it.lastAt > 0 ? dateFmt().format(new Date(it.lastAt)) : "");
+        date.setTextSize(18);
+        date.setSingleLine(true);
+        date.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
+        date.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789/"));
+        box.addView(date);
+        box.addView(fieldLabel("Trocar a cada (km; 0 = só por tempo)"));
+        final EditText everyKm = kmField("Ex.: 10000", String.valueOf(it.everyKm));
+        box.addView(everyKm);
+        box.addView(fieldLabel("Ou a cada (meses; 0 = só por km)"));
+        final EditText everyMonths = kmField("Ex.: 12", String.valueOf(it.everyMonths));
+        box.addView(everyMonths);
+
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle(it.name)
+                .setView(scroll(box))
+                .setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        double km = parseKm(lastKm.getText().toString());
+                        it.lastKm = Double.isNaN(km) ? -1 : km;
+                        String ds = date.getText().toString().trim();
+                        if (ds.isEmpty()) {
+                            it.lastAt = 0;
+                        } else {
+                            try {
+                                it.lastAt = dateFmt().parse(ds).getTime();
+                            } catch (java.text.ParseException | RuntimeException e) {
+                                Toast.makeText(ObdActivity.this, "Data inválida: use dia/mês/ano, ex.: 15/03/2026",
+                                        Toast.LENGTH_LONG).show();
+                            }
+                        }
+                        saveIntervals(it, everyKm, everyMonths);
+                        prefs.setMaintItems(items);
+                        showMaintenance();
+                    }
+                })
+                .setNeutralButton("FEITO HOJE", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        it.lastAt = System.currentTimeMillis();
+                        it.lastKm = Double.isNaN(odo) ? -1 : Math.round(odo);
+                        saveIntervals(it, everyKm, everyMonths);
+                        prefs.setMaintItems(items);
+                        if (Double.isNaN(odo) && it.everyKm > 0) {
+                            Toast.makeText(ObdActivity.this, "Salvo pela data. Informe o km do painel para contar também por km.",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                        showMaintenance();
+                    }
+                })
+                .setNegativeButton("CANCELAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { showMaintenance(); }
+                })
+                .show();
+    }
+
+    private static void saveIntervals(Maint.Item it, EditText everyKm, EditText everyMonths) {
+        double k = parseKm(everyKm.getText().toString());
+        double m = parseKm(everyMonths.getText().toString());
+        if (!Double.isNaN(k) && k < 1000000) it.everyKm = (int) k;
+        if (!Double.isNaN(m) && m < 600) it.everyMonths = (int) m;
     }
 }

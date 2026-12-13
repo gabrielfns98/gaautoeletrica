@@ -228,6 +228,86 @@ public class ObdEngineTest {
         ar.update(rq, 2000, 400, null);
         check(ar.active() == null, "reserva some depois de abastecer");
 
+        // 8) Nota de direção
+        Eco.Detector det = new Eco.Detector();
+        int ev = 0, acc = 0, brk = 0;
+        long tm = 0;
+        double[] sp = {0, 0, 5, 12, 20, 28, 30, 31, 32, 33, 33, 33, 20, 5, 0, 0};
+        for (double v : sp) { ev = det.sample(v, tm); if (ev > 0) acc++; if (ev < 0) brk++; tm += 1000; }
+        check(acc == 1 && brk == 1, "conta 1 arrancada forte e 1 freada forte (" + acc + "/" + brk + ")");
+        Eco.Detector det2 = new Eco.Detector();
+        int calm = 0; tm = 0;
+        for (int i = 0; i < 60; i++) { if (det2.sample(Math.min(80, i * 2.5), tm) != 0) calm++; tm += 500; }
+        check(calm == 0, "aceleração normal (5 km/h por s) não conta");
+        Accum good = new Accum(0, Fuel.GASOLINE);
+        for (int i = 0; i < 1200; i++) good.addDriving(1, 60, 2000, 0); // 20 km a 60 km/h
+        good.km = 20;
+        Eco.Score gs = Eco.score(good);
+        check(gs != null && gs.value == 100 && gs.tip.startsWith("Direção econômica"), "viagem tranquila: nota 100");
+        Accum bad = new Accum(0, Fuel.GASOLINE);
+        for (int i = 0; i < 600; i++) bad.addDriving(1, 50, i % 3 == 0 ? 4000 : 2500, 0);
+        for (int i = 0; i < 6; i++) { bad.addDriving(0, 50, 2500, 1); bad.addDriving(0, 50, 2500, -1); }
+        bad.km = 8;
+        Eco.Score bs = Eco.score(bad);
+        check(bs != null && bs.value < 60, "arrancadas, freadas e rotação alta: nota " + (bs == null ? "-" : bs.value + " (" + bs.tip + ")"));
+        Accum shortT = new Accum(0, Fuel.GASOLINE); shortT.km = 0.5;
+        check(Eco.score(shortT) == null, "viagem curta demais não tem nota");
+        Accum rt = Accum.parse(bad.serialize());
+        check(rt != null && rt.hardAccel == 6 && rt.hardBrake == 6 && Math.abs(rt.highRpmSec - 200) < 1e-6,
+                "salva e lê os dados de direção");
+        check(Accum.parse("1.0;0.1;60.0;0;60000;0") != null, "lê viagens salvas pela versão anterior");
+
+        // 9) 0 a 100
+        Sprint spr = new Sprint();
+        spr.sample(0, 0); spr.sample(0, 400);
+        boolean done = false;
+        long t0 = 400;
+        for (int i = 1; i <= 30 && !done; i++) done = spr.sample(i * 10.0 - 5, t0 + i * 400L); // 25 km/h por s
+        check(done && Math.abs(spr.lastMs - 4200) <= 50, "0 a 100 km/h cronometrado: " + spr.lastMs + " ms");
+        check(spr.bestMs == spr.lastMs, "guarda o melhor tempo");
+        Sprint spr2 = new Sprint();
+        spr2.sample(0, 0); spr2.sample(20, 500); spr2.sample(40, 1000); spr2.sample(30, 1500);
+        boolean d2 = spr2.sample(110, 2000);
+        check(!d2 && spr2.lastMs < 0, "aliviar no meio cancela a medição");
+
+        // 10) Relatório do mês
+        Months mo = new Months();
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(2026, 10, 15, 12, 0); long nov = cal.getTimeInMillis();
+        cal.set(2026, 11, 3, 12, 0); long dez = cal.getTimeInMillis();
+        mo.add(nov, 100, 10, 7200, 62.9); mo.add(dez, 50, 4, 3600, 25); mo.add(dez, 50, 4, 3600, 25);
+        mo.addTrip(dez, 100, 80); mo.addTrip(dez, 50, -1); mo.addRefuel(dez, 40, 251.6);
+        Months mo2 = Months.parse(mo.serialize());
+        java.util.List<Months.Month> ml = mo2.snapshot();
+        check(ml.size() == 2 && ml.get(0).month == 11 && ml.get(1).month == 10, "meses em ordem, mais recente primeiro");
+        Months.Month dm = ml.get(0);
+        check(Math.abs(dm.km - 100) < 1e-9 && Math.abs(dm.kmPerLiter() - 12.5) < 1e-9 && dm.trips == 2 && dm.score() == 80
+                && Math.abs(dm.refuelCost - 251.6) < 1e-9, "totais do mês: km, média, viagens, nota e abastecido");
+        check("Dezembro de 2026".equals(Months.name(dm)), "nome do mês: " + Months.name(dm));
+
+        // 11) Manutenção
+        cal.set(2026, 0, 10, 12, 0); long jan = cal.getTimeInMillis();
+        Maint.Item[] mi = Maint.defaults();
+        Maint.Item oil = mi[0];
+        oil.lastKm = 80000; oil.lastAt = jan;
+        Maint.Status ms1 = Maint.status(oil, 89500, jan + 30 * Maint.DAY);
+        check(ms1.level == Maint.SOON && ms1.text.equals("Faltam 500 km ou 11 meses"), "óleo vencendo por km: " + ms1.text);
+        Maint.Status ms2 = Maint.status(oil, 90300, jan + 30 * Maint.DAY);
+        check(ms2.level == Maint.OVERDUE && ms2.text.equals("Venceu há 300 km"), "óleo vencido: " + ms2.text);
+        Maint.Status ms3 = Maint.status(oil, Double.NaN, jan + 350 * Maint.DAY);
+        check(ms3.level == Maint.SOON && ms3.text.startsWith("Faltam") && ms3.text.contains("dia"), "sem km do painel conta pela data: " + ms3.text);
+        Maint.Item brake = mi[7];
+        brake.lastAt = jan - 800 * Maint.DAY;
+        check(Maint.status(brake, 85000, jan).level == Maint.OVERDUE, "fluido de freio vence só por tempo");
+        check(Maint.status(mi[1], 85000, jan).level == Maint.UNKNOWN, "item sem última troca: pede para informar");
+        String rem = Maint.reminder(mi, 90300, jan + 30 * Maint.DAY);
+        check("Fluido de freio: venceu há 3 meses".equals(rem), "lembrete mais urgente (vencido há mais tempo): " + rem);
+        check("Óleo do motor: faltam 500 km ou 11 meses".equals(Maint.reminder(new Maint.Item[]{oil}, 89500, jan + 30 * Maint.DAY)),
+                "lembrete do óleo");
+        check(Maint.countDue(mi, 90300, jan + 30 * Maint.DAY) == 2, "conta 2 itens vencendo");
+        Maint.Item[] back = Maint.parse(Maint.serialize(mi));
+        check(back[0].lastKm == 80000 && back[0].lastAt == jan && back[7].lastAt == brake.lastAt, "salva e lê a manutenção");
+
         System.out.println(fails == 0 ? "TUDO OK" : fails + " FALHA(S)");
         System.exit(fails == 0 ? 0 : 1);
     }

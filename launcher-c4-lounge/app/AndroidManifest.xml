@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="br.com.gaautoeletrica.c4launcher"
-    android:versionCode="17"
-    android:versionName="2.6">
+    android:versionCode="18"
+    android:versionName="2.7">
 
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="29" />
 
@@ -54,6 +54,11 @@
             android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize"
             android:windowSoftInputMode="adjustPan" />
+
+        <activity
+            android:name=".GaugeActivity"
+            android:screenOrientation="sensorLandscape"
+            android:configChanges="orientation|screenSize|keyboard|keyboardHidden|navigation|uiMode|screenLayout|smallestScreenSize" />
 
         <activity
             android:name=".SplashActivity"

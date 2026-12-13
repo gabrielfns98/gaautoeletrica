@@ -99,6 +99,7 @@ public class MainActivity extends Activity {
         if (tilesDirty) refreshTiles();
         startSpeed();
         Obd.addListener(obdRefresher);
+        resumed = true;
         startObdIfNeeded(); // ex.: o adaptador acabou de ser pareado nos ajustes
         updateObdCard();
     }
@@ -116,7 +117,10 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(timeReceiver); } catch (IllegalArgumentException ignored) {}
         stopSpeed();
         Obd.removeListener(obdRefresher);
+        resumed = false;
     }
+
+    private boolean resumed;
 
     @Override
     protected void onDestroy() {
@@ -276,6 +280,7 @@ public class MainActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openObd(); }
         });
+        card.setOnLongClickListener(sportLongPress);
 
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
@@ -354,6 +359,27 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, ObdActivity.class));
     }
 
+    /** Segurar o cartão da velocidade abre o painel esportivo. */
+    private final View.OnLongClickListener sportLongPress = new View.OnLongClickListener() {
+        @Override public boolean onLongClick(View v) {
+            startActivity(new Intent(MainActivity.this, GaugeActivity.class));
+            return true;
+        }
+    };
+
+    private String maintLine;
+    private long maintLineAt;
+
+    /** Lembrete de manutenção mais urgente (recalculado a cada minuto). */
+    private String maintReminder() {
+        long now = System.currentTimeMillis();
+        if (now - maintLineAt > 60000) {
+            maintLineAt = now;
+            maintLine = Maint.reminder(prefs.maintItems(), prefs.odometer(TripStore.get(this)), now);
+        }
+        return maintLine;
+    }
+
     /** Atualiza o lado do consumo e a velocidade quando o OBD2 muda. */
     private void updateObdCard() {
         if (obdValue == null) return;
@@ -376,8 +402,15 @@ public class MainActivity extends Activity {
         // Alerta (motor esquentando, bateria, luz de injeção) por cima da linha de baixo, em laranja.
         if (obdSub.getTag() == null) obdSub.setTag(obdSub.getCurrentTextColor());
         String alert = Obd.connected ? Obd.alert : null;
+        // Manutenção vencendo: no primeiro minuto depois de conectar e com o OBD2 parado.
+        boolean early = Obd.connected && System.currentTimeMillis() - Obd.connectedAt < 60000;
+        if (alert == null && (early || !Obd.running)) {
+            String m = maintReminder();
+            if (m != null) alert = "Manutenção · " + m;
+        }
         if (alert != null) obdSub.setText("⚠ " + alert);
         obdSub.setTextColor(alert != null ? ObdActivity.ALERT_COLOR : (Integer) obdSub.getTag());
+        if (resumed) ObdActivity.maybeShowSummary(this, false);
         if (garageSpark != null) garageSpark.setValues(avgTrend());
         updateSpeedText();
     }
@@ -747,6 +780,7 @@ public class MainActivity extends Activity {
                 else onSpeedPermissionTap();
             }
         });
+        card.setOnLongClickListener(sportLongPress);
         card.addView(glassLabel("VELOCIDADE"));
         speed = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
         speedUnit = Ui.text(this, "km/h", sp(18), Ui.medium(), accent);

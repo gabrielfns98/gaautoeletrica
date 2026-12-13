@@ -164,4 +164,35 @@ final class Prefs {
     void setCalibration(int fuel, double v) {
         p.edit().putFloat(fuel == Fuel.ETHANOL ? "cal_eth" : "cal_gas", (float) v).apply();
     }
+
+    // ------------------------------------------------------------ manutenção
+
+    Maint.Item[] maintItems() { return Maint.parse(p.getString("maint", null)); }
+
+    void setMaintItems(Maint.Item[] items) { p.edit().putString("maint", Maint.serialize(items)).apply(); }
+
+    /**
+     * km do painel agora: o que o usuário informou mais o que o OBD2 contou depois.
+     * NaN enquanto ele não informar.
+     */
+    double odometer(TripStore store) {
+        float base = p.getFloat("odo_base", -1f);
+        if (base < 0) return Double.NaN;
+        return base + Math.max(0, store.totalKm() - p.getFloat("odo_at_total", 0f));
+    }
+
+    void setOdometer(double panelKm, TripStore store) {
+        p.edit().putFloat("odo_base", (float) panelKm).putFloat("odo_at_total", (float) store.totalKm()).apply();
+    }
+
+    /** Dia (yyyymmdd) do último aviso de manutenção, para avisar no máximo uma vez por dia. */
+    int maintNotifiedDay() { return p.getInt("maint_day", 0); }
+
+    void setMaintNotifiedDay(int d) { p.edit().putInt("maint_day", d).apply(); }
+
+    // ------------------------------------------------------------ painel esportivo
+
+    long best0to100() { return p.getLong("best_0_100", -1); }
+
+    void setBest0to100(long ms) { p.edit().putLong("best_0_100", ms).apply(); }
 }

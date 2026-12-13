@@ -118,6 +118,37 @@ de **reserva**, com o combustível que compensa. A calibração agora só é fei
 - luz de injeção acesa (só na tela);
 - rotação acima de 3.500 rpm com o motor frio (abaixo de 55 °C, só na tela).
 
+**Botões do computador de bordo:** CONECTAR · **ESPORTIVO** · **MAIS** (histórico, relatório do mês, manutenção,
+painel esportivo, resumo da última viagem) · FALHAS · AJUSTES · fechar.
+
+**Resumo da viagem:** depois de andar, quando o motor fica desligado por 5 s (ou o carro para de responder ao tirar
+a chave), aparece uma janela na tela inicial e uma notificação: km, tempo, média km/L, litros, custo, custo por km,
+velocidade média e máxima e a nota de direção. Some sozinha depois de 1 minuto. Também em **MAIS → Resumo da
+última viagem**.
+
+**Nota de direção (0 a 100):** na viagem atual (toque na linha para ver os detalhes), no resumo, no histórico e no
+relatório. Começa em 100 e perde pontos por arrancadas fortes (≥ 7,5 km/h por segundo, medido em janelas de 1 s),
+freadas fortes (≥ 13 km/h por segundo), tempo acima de 3.200 rpm, tempo parado com o motor ligado (acima de 20% da
+viagem) e acima de 120 km/h. Mostra uma dica sobre o que mais pesou. Viagens com menos de 1 km ou 2 minutos não têm nota.
+
+**Relatório do mês (MAIS):** km, litros, média, gasto estimado (litros do OBD2 × preço salvo), o que foi abastecido
+em ABASTECI, número de viagens, tempo rodando, nota média e comparação com o mês anterior. Guarda 24 meses e
+começa a contar na versão 2.7.
+
+**Manutenção (MAIS):** óleo do motor e filtro, filtros de ar, combustível e cabine, velas, correia dentada, óleo do
+câmbio AT6, fluido de freio, arrefecimento e alinhamento, cada um por km e/ou tempo (intervalos sugeridos para uso
+severo, todos editáveis). Informe uma vez o **km do painel**: o OBD2 não lê o hodômetro, então o launcher soma o que
+o carro roda a partir daí (dá para corrigir quando quiser). Em cada item: **FEITO HOJE** ou km/data da última troca.
+O que estiver vencendo aparece em laranja no cartão de consumo (no primeiro minuto depois de conectar e com o OBD2
+parado), no botão MAIS e numa notificação, no máximo uma vez por dia.
+
+**Painel esportivo:** botão **ESPORTIVO** no computador de bordo, ou **segure o cartão da velocidade** na tela
+inicial. Relógios de rotação (faixa vermelha a partir de 6.200 rpm) e velocidade com marca de pico, temperatura do
+motor e bateria, mais carga do motor, pressão do coletor, temperatura de admissão, consumo instantâneo e um
+**cronômetro de 0 a 100 km/h**: pare o carro e ele começa sozinho ao sair, parando ao passar de 100 (interpolado
+entre as leituras, por isso aproximado; cancela se aliviar). Guarda o melhor tempo. Com o painel aberto, a carga do
+motor é lida a cada ciclo e a bateria com mais frequência, e a tela não apaga.
+
 **Primeiro uso:** pareie o adaptador nos ajustes de Bluetooth da central (senha `1234` ou `0000`) e volte
 para a tela inicial: o launcher acha e conecta sozinho. Se ele tiver um nome diferente, toque no cartão de
 consumo → **CONECTAR** → escolha o adaptador. Em **AJUSTES**, confira o combustível, o motor (o Tendance
@@ -236,7 +267,10 @@ app/src/.../ObdActivity      computador de bordo: consumo, viagem, tanque, senso
 app/src/.../ObdService       serviço que mantém a conexão OBD2 e registra as viagens
 app/src/.../ObdEngine, Elm   protocolo ELM327/OBD2 (Java puro, testado em test/)
 app/src/.../Fuel, Accum      cálculo de consumo e acumuladores (Java puro)
-app/src/.../TripStore        viagem, tanque e histórico salvos no aparelho
+app/src/.../TripStore        viagem, tanque, histórico, meses e km total salvos no aparelho
+app/src/.../GaugeActivity    painel esportivo (GaugeView: relógios desenhados em código)
+app/src/.../Eco, Sprint      nota de direção e cronômetro 0–100 (Java puro, testados)
+app/src/.../Months, Maint    relatório do mês e lembretes de manutenção (Java puro, testados)
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos
 app/src/.../Slots            regras de cada atalho (pacotes conhecidos e palavras-chave)
 app/src/.../Glyph            ícones desenhados em código

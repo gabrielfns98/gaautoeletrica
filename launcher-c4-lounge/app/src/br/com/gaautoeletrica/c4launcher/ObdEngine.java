@@ -57,6 +57,8 @@ final class ObdEngine {
     private final Listener listener;
     private final boolean[] supported = new boolean[0x61];
     private volatile boolean stop;
+    /** Painel esportivo aberto: lê a carga a cada ciclo e a bateria com mais frequência. */
+    volatile boolean sport;
     private int timeouts;
     /** 0 = nada; 1 = ler os códigos de falha; 2 = apagar e ler de novo. */
     private volatile int dtcRequest;
@@ -203,15 +205,15 @@ final class ObdEngine {
                 cur.fuelStatus = Double.isNaN(fs) ? -1 : (int) fs;
             }
             // Em malha aberta a carga decide se é corte de combustível: precisa ser atual.
-            if (cycle % 5 == 0 || cur.fuelStatus == 4) cur.load = one(0x04) * 100.0 / 255.0;
+            if (sport || cycle % 5 == 0 || cur.fuelStatus == 4) cur.load = one(0x04) * 100.0 / 255.0;
             if (cycle % 5 == 0) {
                 cur.coolant = one(0x05) - 40;
                 cur.stft = trim(0x06);
                 cur.ltft = trim(0x07);
                 if (cur.usingMaf) cur.iat = one(0x0F) - 40;
             }
+            if (cycle % (sport ? 5 : 20) == 0) cur.volts = supports(0x42) ? two(0x42) / 1000.0 : atrv();
             if (cycle % 20 == 0) {
-                cur.volts = supports(0x42) ? two(0x42) / 1000.0 : atrv();
                 cur.fuelLevel = one(0x2F) * 100.0 / 255.0;
                 cur.ethanol = one(0x52) * 100.0 / 255.0;
                 cur.phi = two(0x44) * 2.0 / 65536.0;

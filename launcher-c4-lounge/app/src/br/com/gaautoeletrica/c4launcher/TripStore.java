@@ -19,6 +19,9 @@ final class TripStore {
     private final SharedPreferences sp;
     Accum trip, tank;
     final List<Accum> history = new ArrayList<>(); // mais recente primeiro
+    /** Totais por mês (relatório) e km rodados desde a instalação (odômetro da manutenção). */
+    final Months months;
+    private double totalKm;
     private boolean dirty;
 
     static synchronized TripStore get(Context c) {
@@ -34,6 +37,8 @@ final class TripStore {
         tank = Accum.parse(sp.getString("tank", null));
         if (trip == null) trip = new Accum(now, fuel);
         if (tank == null) tank = new Accum(now, fuel);
+        months = Months.parse(sp.getString("months", null));
+        totalKm = sp.getFloat("total_km", 0f);
         String h = sp.getString("history", "");
         for (String s : h.split("\\|")) {
             Accum a = Accum.parse(s);
@@ -42,8 +47,30 @@ final class TripStore {
     }
 
     synchronized void add(double dt, double speed, double lph, long now) {
+        add(dt, speed, Double.NaN, lph, now, 0, 0);
+    }
+
+    /**
+     * Uma leitura do OBD2.
+     * @param event arrancada (1) / freada (-1) forte, para a nota de direção
+     * @param price preço do litro agora, para o gasto do mês
+     */
+    synchronized void add(double dt, double speed, double rpm, double lph, long now, int event, double price) {
+        double km0 = trip.km, l0 = trip.liters;
         trip.add(dt, speed, lph, now);
         tank.add(dt, speed, lph, now);
+        trip.addDriving(dt, speed, rpm, event);
+        double dKm = trip.km - km0, dL = trip.liters - l0;
+        totalKm += dKm;
+        if (dt > 0) months.add(now, dKm, dL, dt, dL * price);
+        dirty = true;
+    }
+
+    /** km rodados (pelo OBD2) desde que o app começou a contar. */
+    synchronized double totalKm() { return totalKm; }
+
+    synchronized void addRefuel(long now, double liters, double cost) {
+        months.addRefuel(now, liters, cost);
         dirty = true;
     }
 
@@ -52,6 +79,9 @@ final class TripStore {
         if (now - trip.lastAt > NEW_TRIP_GAP_MS) closeTrip(now, fuel);
     }
 
+    /** A viagem atual já foi mostrada no resumo até esta distância (para não repetir). */
+    double summaryKm = -1;
+
     synchronized void resetTrip(long now, int fuel) {
         closeTrip(now, fuel);
         save();
@@ -59,10 +89,13 @@ final class TripStore {
 
     private void closeTrip(long now, int fuel) {
         if (trip.km >= 0.3) {
+            Eco.Score sc = Eco.score(trip);
+            months.addTrip(trip.startedAt, trip.km, sc == null ? -1 : sc.value);
             history.add(0, trip);
             while (history.size() > MAX_HISTORY) history.remove(history.size() - 1);
         }
         trip = new Accum(now, fuel);
+        summaryKm = -1;
         dirty = true;
     }
 
@@ -122,7 +155,8 @@ final class TripStore {
             h.append(a.serialize());
         }
         sp.edit().putString("trip", trip.serialize()).putString("tank", tank.serialize())
-                .putString("history", h.toString()).apply();
+                .putString("history", h.toString()).putString("months", months.serialize())
+                .putFloat("total_km", (float) totalKm).apply();
         dirty = false;
     }
 }

@@ -47,6 +47,11 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private final Alerts alerts = new Alerts();
     private FuelInfo fuelInfo;
     private long fuelInfoAt;
+    /** Nota de direção: arrancadas e freadas fortes. */
+    private final Eco.Detector detector = new Eco.Detector();
+    /** Andou desde o último resumo; o resumo aparece quando o motor fica desligado por alguns segundos. */
+    private boolean summaryPending;
+    private long engineOffSince;
 
     /** Última busca por aparelhos Bluetooth ainda não pareados. */
     private long lastDiscovery;
@@ -157,6 +162,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         super.onCreate();
         prefs = new Prefs(this);
         store = TripStore.get(this);
+        if (Obd.sprint.bestMs < 0) Obd.sprint.bestMs = prefs.best0to100();
         startForeground(Compat.NOTIFICATION_ID,
                 Compat.obdNotification(this, "Computador de bordo", "Conectando ao OBD2…"));
         Obd.running = true;
@@ -217,6 +223,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 closeQuietly(conn);
                 conn = null;
                 engine = null;
+                if (summaryPending) showTripSummary(); // ignição desligada: o carro parou de responder
                 store.save();
                 alerts.reset();
                 cancelAlert();
@@ -602,6 +609,38 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         store.onConnected(System.currentTimeMillis(), prefs.fuelType());
         Obd.setStatus("Conectado", true);
         notifyText("Conectado · " + info);
+        remindMaintenance();
+    }
+
+    /** Lembrete de manutenção: no máximo uma notificação por dia. */
+    private void remindMaintenance() {
+        long now = System.currentTimeMillis();
+        String rem = Maint.reminder(prefs.maintItems(), prefs.odometer(store), now);
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        int today = c.get(java.util.Calendar.YEAR) * 10000 + (c.get(java.util.Calendar.MONTH) + 1) * 100
+                + c.get(java.util.Calendar.DAY_OF_MONTH);
+        if (rem == null || prefs.maintNotifiedDay() == today) return;
+        prefs.setMaintNotifiedDay(today);
+        try {
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(Compat.MAINT_ID,
+                    Compat.infoNotification(this, "Manutenção", rem, "maint"));
+        } catch (RuntimeException ignored) {}
+    }
+
+    /** Motor desligado: mostra o resumo da viagem (na tela inicial e na notificação). */
+    private void showTripSummary() {
+        summaryPending = false;
+        Accum t = store.trip;
+        double since = Math.max(0, store.summaryKm);
+        if (t.km < 0.5 || t.km - since < 0.3) return;
+        store.summaryKm = t.km;
+        String text = TripText.summary(t, prefs);
+        Obd.setSummary("Resumo da viagem", text);
+        store.save();
+        try {
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(Compat.SUMMARY_ID,
+                    Compat.infoNotification(this, "Resumo da viagem", text, "trip"));
+        } catch (RuntimeException ignored) {}
     }
 
     @Override
@@ -609,8 +648,23 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         double dt = lastReadingAt == 0 ? 0 : (r.time - lastReadingAt) / 1000.0;
         if (dt > 5) dt = 0; // buraco nos dados: não inventa distância
         lastReadingAt = r.time;
+        int event = detector.sample(r.speed, r.time);
         if (r.engineRunning() || r.speed > 0) {
-            store.add(dt, Double.isNaN(r.speed) ? 0 : r.speed, r.litersPerHour, r.time);
+            store.add(dt, Double.isNaN(r.speed) ? 0 : r.speed, r.rpm, r.litersPerHour, r.time, event,
+                    prefs.price(store.trip.fuelType));
+        }
+        ObdEngine e = engine;
+        if (e != null) e.sport = Obd.sport;
+        if (Obd.sprint.sample(r.speed, r.time) && Obd.sprint.bestMs == Obd.sprint.lastMs) {
+            prefs.setBest0to100(Obd.sprint.bestMs);
+        }
+        // Resumo da viagem: depois de andar, motor desligado (ou sem resposta) por 5 s.
+        if (r.engineRunning()) {
+            engineOffSince = 0;
+            if (r.speed > 0) summaryPending = true;
+        } else {
+            if (engineOffSince == 0) engineOffSince = r.time;
+            if (summaryPending && r.time - engineOffSince >= 5000) showTripSummary();
         }
         if (!Obd.connected || (!Double.isNaN(r.rpm) && !"Conectado".equals(Obd.status))) Obd.setStatus("Conectado", true);
         if (fuelInfo == null || r.time - fuelInfoAt > 30000) { // autonomia muda devagar

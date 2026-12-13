@@ -11,7 +11,7 @@ import android.view.View;
 final class Glyph extends View {
     static final int NAV = 0, WAZE = 1, MUSIC = 2, RADIO = 3, PHONE = 4, VIDEO = 5, CAMERA = 6,
             SETTINGS = 7, PREV = 8, PLAY = 9, NEXT = 10, APPS = 11, PALETTE = 12, CLOSE = 13, RESET = 14,
-            PLUG = 15, LIST = 16, FUEL = 17, ENGINE = 18;
+            PLUG = 15, LIST = 16, FUEL = 17, ENGINE = 18, GAUGE = 19, MORE = 20;
 
     private final int kind;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -149,6 +149,19 @@ final class Glyph extends View {
                 p.lineTo(17, 14); p.lineTo(17, 18); p.lineTo(8, 18); p.lineTo(6, 16); p.lineTo(5, 16);
                 p.lineTo(5, 14); p.lineTo(3, 14); p.close();
                 c.drawPath(p, stroke);
+                break;
+            case GAUGE: // velocímetro
+                r.set(3, 5, 21, 23);
+                c.drawArc(r, 150, 240, false, stroke);
+                c.drawLine(12, 14, 16.5f, 9.5f, stroke);
+                c.drawCircle(12, 14, 1.4f, fill);
+                c.drawLine(6, 17.5f, 7.2f, 17, stroke);
+                c.drawLine(18, 17.5f, 16.8f, 17, stroke);
+                break;
+            case MORE: // três pontos
+                c.drawCircle(5, 12, 1.8f, fill);
+                c.drawCircle(12, 12, 1.8f, fill);
+                c.drawCircle(19, 12, 1.8f, fill);
                 break;
             case RESET:
                 r.set(4.5f, 4.5f, 19.5f, 19.5f);

@@ -22,6 +22,24 @@ final class Obd {
     /** Última leitura dos códigos de falha (null = ainda não leu). */
     static volatile Dtc.Result dtc;
 
+    /** Painel esportivo aberto (o serviço pede leituras mais frequentes). */
+    static volatile boolean sport;
+    /** Quando conectou (para mostrar o lembrete de manutenção só no começo). */
+    static volatile long connectedAt;
+    /** Cronômetro 0–100 km/h, alimentado pelo serviço a cada leitura. */
+    static final Sprint sprint = new Sprint();
+
+    /** Resumo da última viagem (motor desligado); summarySeq muda a cada resumo novo. */
+    static volatile String summaryTitle, summary;
+    static volatile int summarySeq, summarySeen;
+
+    static void setSummary(String title, String text) {
+        summaryTitle = title;
+        summary = text;
+        summarySeq++;
+        changed();
+    }
+
     static void setDtc(Dtc.Result r) {
         dtc = r;
         changed();
@@ -46,6 +64,7 @@ final class Obd {
 
     static void setStatus(String s, boolean isConnected) {
         status = s;
+        if (isConnected && !connected) connectedAt = System.currentTimeMillis();
         connected = isConnected;
         if (!isConnected) {
             speed = Double.NaN;
