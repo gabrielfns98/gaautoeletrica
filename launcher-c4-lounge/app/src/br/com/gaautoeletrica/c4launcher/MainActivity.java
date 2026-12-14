@@ -103,6 +103,9 @@ public class MainActivity extends Activity {
         if (tilesDirty) refreshTiles();
         if (panel != null) {
             NavNotifications.rebindIfNeeded(this);
+            // A lista de players só precisa do acesso liberado, não do serviço ligado: algumas
+            // centrais demoram (ou esquecem) de ligar o serviço depois de reiniciar.
+            if (Build.VERSION.SDK_INT >= 21 && NavNotifications.enabled(this)) MediaWatch.start(this);
             panel.refresh(); // ex.: acabou de liberar o acesso a notificações
         }
         if (NavState.sharedText != null) openShared();
@@ -1256,10 +1259,29 @@ public class MainActivity extends Activity {
         @Override public void openClock() { openClockApp(); }
         @Override public View.OnLongClickListener sportLongPress() { return sportLongPress; }
         @Override public android.graphics.drawable.Drawable musicAppIcon() {
+            String last = lastMusicApp();
+            if (last != null) {
+                try {
+                    return getPackageManager().getApplicationIcon(last);
+                } catch (PackageManager.NameNotFoundException ignored) {
+                }
+            }
             int m = slotIndex("music");
             return m < 0 || targets[m] == null ? null : copy(targets[m].icon);
         }
+        @Override public String lastMusicApp() {
+            String pkg = prefs.lastMusicPkg();
+            return pkg != null && getPackageManager().getLaunchIntentForPackage(pkg) != null ? pkg : null;
+        }
         @Override public String musicAppName() {
+            String last = lastMusicApp();
+            if (last != null) {
+                try {
+                    PackageManager pm = getPackageManager();
+                    return String.valueOf(pm.getApplicationLabel(pm.getApplicationInfo(last, 0)));
+                } catch (PackageManager.NameNotFoundException ignored) {
+                }
+            }
             int m = slotIndex("music");
             return m < 0 || targets[m] == null ? null : String.valueOf(targets[m].label);
         }

@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.14.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.14.apk)** (1082 KB)
+**[⬇ c4-lounge-launcher-v2.9.15.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.15.apk)** (1082 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.15:** o cartão de música lembra o último app que tocou (Deezer, por exemplo) e abre ele; a leitura da música começa assim que o acesso a notificações está liberado. O OBD2 não faz mais busca de aparelhos novos quando já tem adaptador salvo e tenta com menos frequência quando ele não responde, para não atrapalhar o Wi-Fi e o Bluetooth do celular.
 
 **Novo na 2.9.14:** "Compartilhar viagem" do Waze durante a navegação ("Vou chegar em 16:42 às …"): o painel tira o destino do texto, acha o lugar e desenha o trajeto no mapinha sem voz, enquanto o Waze guia.
 

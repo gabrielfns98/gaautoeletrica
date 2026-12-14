@@ -53,7 +53,10 @@ final class MediaWatch {
                 @Override public void onActiveSessionsChanged(List<MediaController> list) { sync(list); }
             };
 
+    static boolean watching() { return running && msm != null; }
+
     static void start(Context c) {
+        if (watching()) return; // já acompanhando (a tela inicial também chama, caso o serviço demore)
         app = c.getApplicationContext();
         running = true;
         try {
@@ -257,6 +260,10 @@ final class MediaWatch {
         NavState.mediaArt = art;
         NavState.mediaDuration = title == null ? -1 : duration;
         NavState.mediaPlaying = playing(st);
+        if (NavState.mediaPlaying && title != null && !pkg.equals(app.getPackageName())
+                && !NavNotifications.WAZE.equals(pkg) && !NavNotifications.MAPS.equals(pkg)) {
+            new Prefs(app).setLastMusicPkg(pkg);
+        }
         if (st != null && st.getPosition() >= 0) {
             NavState.mediaPosition = st.getPosition();
             // Posição informada no instante getLastPositionUpdateTime (relógio elapsedRealtime).

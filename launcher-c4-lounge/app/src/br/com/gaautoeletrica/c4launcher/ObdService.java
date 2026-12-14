@@ -55,6 +55,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
 
     /** Última busca por aparelhos Bluetooth ainda não pareados. */
     private long lastDiscovery;
+    private int discoveries;
     private static final long DISCOVERY_EVERY_MS = 120000, DISCOVERY_MS = 12000, BLE_SCAN_MS = 8000;
     /** Quantas vezes já pedimos a senha a cada adaptador (1234 primeiro, depois 0000). */
     private final java.util.Map<String, Integer> pinTries = new java.util.HashMap<>();
@@ -236,7 +237,10 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 break;
             }
             // Acordou por aviso (central ligou, Bluetooth voltou): recomeça do intervalo curto.
-            backoff = woke ? 3000 : Math.min(backoff * 2, prefs.obdConfigured() ? 15000 : 60000);
+            // O adaptador salvo não responde há um tempo (carro desligado, tirado da tomada):
+            // tenta com menos frequência para não ocupar o Bluetooth da central à toa.
+            long max = !prefs.obdConfigured() ? 60000 : silentStreak >= 6 ? 60000 : 15000;
+            backoff = woke ? 3000 : Math.min(backoff * 2, max);
         }
     }
 
@@ -360,9 +364,12 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         }
         // Nenhum pareado respondeu: procura adaptadores por perto ainda não pareados.
         boolean noLocation = false;
-        if (a != null && a.isEnabled() && !stopped
+        // A busca por aparelhos novos ocupa o rádio da central por ~20 s e atrapalha o Wi-Fi e o
+        // som do celular (é o mesmo chip): só sem adaptador salvo e no máximo 3 vezes por partida.
+        if (a != null && a.isEnabled() && !stopped && !prefs.obdConfigured() && discoveries < 3
                 && System.currentTimeMillis() - lastDiscovery > DISCOVERY_EVERY_MS) {
             lastDiscovery = System.currentTimeMillis();
+            discoveries++;
             if (!canDiscover()) {
                 noLocation = true;
             } else {

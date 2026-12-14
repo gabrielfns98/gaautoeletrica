@@ -56,6 +56,9 @@ final class PanelHome {
         void openClock();
         View.OnLongClickListener sportLongPress();
         String musicAppName();
+
+        /** Último app que tocou música, se ainda instalado (null = usar o botão Música). */
+        String lastMusicApp();
         /** Ícone do app escolhido no atalho Música (null se não há). */
         Drawable musicAppIcon();
     }
@@ -792,6 +795,17 @@ final class PanelHome {
                 MediaWatch.open(a);
                 return;
             } catch (RuntimeException ignored) {
+            }
+        }
+        String last = host.lastMusicApp();
+        if (last != null) {
+            Intent i = a.getPackageManager().getLaunchIntentForPackage(last);
+            if (i != null) {
+                try {
+                    a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return;
+                } catch (ActivityNotFoundException ignored) {
+                }
             }
         }
         int m = slot("music");

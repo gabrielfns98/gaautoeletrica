@@ -104,6 +104,13 @@ final class Prefs {
 
     String obdName() { return p.getString("obd_name", null); }
 
+    /** Último app que tocou música (Deezer, Spotify...): o cartão de música mostra e abre ele. */
+    String lastMusicPkg() { return p.getString("last_music_pkg", null); }
+
+    void setLastMusicPkg(String pkg) {
+        if (pkg != null && !pkg.equals(lastMusicPkg())) p.edit().putString("last_music_pkg", pkg).apply();
+    }
+
     void setObd(String kind, String address, String name) {
         p.edit().putString("obd_kind", kind).putString("obd_addr", address).putString("obd_name", name).apply();
     }
