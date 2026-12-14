@@ -749,7 +749,9 @@ public class ObdActivity extends Activity {
                         double l = parse(liters.getText().toString());
                         prefs.setFuelType(type);
                         long now = System.currentTimeMillis();
-                        double ratio = store.refuel(prefs, full.isChecked() ? l : 0, type, now);
+                        boolean wasFull = prefs.tankStartedFull();
+                        double[] cal = store.refuel(prefs, l, full.isChecked(), type, now);
+                        double ratio = cal[0];
                         if (l > 0) store.addRefuel(now, l, l * prefs.price(type));
                         // Autonomia: tanque cheio = 60 L; senão o que havia mais o que entrou.
                         double prev = before.litersLeft;
@@ -763,6 +765,13 @@ public class ObdActivity extends Activity {
                                     + (diff > 0 ? "abaixo" : "acima") + " do real.";
                         } else if (l > 0 && !full.isChecked()) {
                             msg = "Abastecimento salvo. A calibração só é feita com o tanque cheio.";
+                        } else if (l > 0 && !wasFull) {
+                            msg = "Abastecimento salvo. A calibração começa no próximo tanque cheio "
+                                    + "(precisa de dois tanques cheios seguidos).";
+                        } else if (l > 0 && !Double.isNaN(cal[1])) {
+                            msg = "Abastecimento salvo. Não calibrei: entraram " + Ui.num(l, 1) + " L e o app estimou "
+                                    + Ui.num(l / cal[1], 1) + " L desde o último tanque cheio. Diferença grande demais "
+                                    + "(o app ficou desligado parte do tempo?).";
                         } else if (l > 0) {
                             msg = "Tanque zerado. Para calibrar é preciso ter rodado com pelo menos 5 L estimados.";
                         } else {

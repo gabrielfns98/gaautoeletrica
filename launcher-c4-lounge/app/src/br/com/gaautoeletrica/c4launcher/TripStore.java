@@ -44,6 +44,7 @@ final class TripStore {
             Accum a = Accum.parse(s);
             if (a != null) history.add(a);
         }
+        fixCalibration(new Prefs(c)); // depois de ler tudo: save() grava o histórico também
     }
 
     synchronized void add(double dt, double speed, double lph, long now) {
@@ -100,24 +101,47 @@ final class TripStore {
     }
 
     /**
-     * Novo abastecimento. Se {@code realLiters} vier preenchido e houver estimativa suficiente,
-     * ajusta a calibração do combustível que estava no tanque.
-     * @return razão real/estimado aplicada, ou NaN se não calibrou
+     * Até a 2.9.16 um "Abasteci" com tanque cheio calibrava mesmo sem o tanque anterior ter
+     * começado cheio, e a calibração podia ir a 160%: o consumo mostrado ficava bem pior que o
+     * real. Volta essa calibração para 100% e corrige os litros do tanque atual (uma vez).
      */
-    synchronized double refuel(Prefs prefs, double realLiters, int newFuel, long now) {
-        double ratio = Double.NaN;
-        int oldFuel = tank.fuelType;
-        if (realLiters > 0 && tank.liters >= 5 && oldFuel != Fuel.AUTO) {
-            ratio = realLiters / tank.liters;
-            ratio = Math.max(0.6, Math.min(1.6, ratio));
-            double cal = prefs.calibration(oldFuel) * ratio;
-            prefs.setCalibration(oldFuel, Math.max(0.5, Math.min(2.0, cal)));
+    private void fixCalibration(Prefs prefs) {
+        if (prefs.calFixDone()) return;
+        for (int f : new int[]{Fuel.GASOLINE, Fuel.ETHANOL}) {
+            double cal = prefs.calibration(f);
+            if (!Fuel.suspiciousCalibration(cal)) continue;
+            prefs.setCalibration(f, 1);
+            if (tank.fuelType == f) {
+                tank.liters /= cal;
+                if (trip.startedAt >= tank.startedAt) trip.liters /= cal;
+                dirty = true;
+            }
         }
+        prefs.setCalFixDone();
+        if (dirty) save();
+    }
+
+    /**
+     * Novo abastecimento. Calibra o combustível que estava no tanque só quando este e o anterior
+     * foram de tanque cheio e os litros batem razoavelmente com a estimativa.
+     * @return {razão aplicada ou NaN, razão real/estimado ou NaN}
+     */
+    synchronized double[] refuel(Prefs prefs, double realLiters, boolean full, int newFuel, long now) {
+        double applied = Double.NaN, raw = Double.NaN;
+        int oldFuel = tank.fuelType;
+        if (full && realLiters > 0 && tank.liters >= 5) raw = realLiters / tank.liters;
+        double ratio = Fuel.calibrationRatio(full ? realLiters : 0, tank.liters);
+        if (!Double.isNaN(ratio) && prefs.tankStartedFull() && oldFuel != Fuel.AUTO) {
+            applied = ratio;
+            double cal = prefs.calibration(oldFuel) * ratio;
+            prefs.setCalibration(oldFuel, Math.max(0.7, Math.min(1.4, cal)));
+        }
+        prefs.setTankStartedFull(full);
         tank = new Accum(now, newFuel);
         trip.fuelType = newFuel;
         dirty = true;
         save();
-        return ratio;
+        return new double[]{applied, raw};
     }
 
     /** Soma das viagens dos últimos {@code days} dias (inclui a atual): {km, litros}. */

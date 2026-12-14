@@ -177,6 +177,15 @@ final class Prefs {
         return p.getFloat(fuel == Fuel.ETHANOL ? "cal_eth" : "cal_gas", 1f);
     }
 
+    /** O tanque atual começou cheio (só então o próximo tanque cheio pode calibrar). */
+    boolean tankStartedFull() { return p.getBoolean("tank_full", false); }
+
+    void setTankStartedFull(boolean v) { p.edit().putBoolean("tank_full", v).apply(); }
+
+    boolean calFixDone() { return p.getBoolean("cal_fix_2917", false); }
+
+    void setCalFixDone() { p.edit().putBoolean("cal_fix_2917", true).apply(); }
+
     void setCalibration(int fuel, double v) {
         p.edit().putFloat(fuel == Fuel.ETHANOL ? "cal_eth" : "cal_gas", (float) v).apply();
     }

@@ -38,6 +38,23 @@ final class Fuel {
         return blend(BR_GASOLINE_ETHANOL_PCT);
     }
 
+    /**
+     * Correção da calibração num abastecimento de tanque cheio: litros que couberam ÷ litros que o
+     * app estimou desde o tanque cheio anterior. Diferença grande (mais de 33% para cima ou 25%
+     * para baixo) quase sempre é um abastecimento anterior que não encheu o tanque, ou o app
+     * desligado parte do tempo: aí não mexe (NaN).
+     */
+    static double calibrationRatio(double realLiters, double estimatedLiters) {
+        if (!(realLiters > 0) || !(estimatedLiters >= 5)) return Double.NaN;
+        double r = realLiters / estimatedLiters;
+        return r >= 0.75 && r <= 1.33 ? r : Double.NaN;
+    }
+
+    /** Calibração "estragada" por um abastecimento antigo (antes da 2.9.17 o limite era 60%–160%). */
+    static boolean suspiciousCalibration(double cal) {
+        return cal >= 1.4 || cal <= 0.7;
+    }
+
     /** Ar admitido em g/s pelo método speed-density. */
     static double airFromMap(double mapKpa, double rpm, double iatC, double displacementL) {
         double tK = iatC + 273.15;

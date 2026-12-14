@@ -20,6 +20,10 @@ public class ObdEngineTest {
         check(100 / lph > 10 && 100 / lph < 16, "gasolina a 100 km/h entre 10 e 16 km/L");
         double lphE = Fuel.litersPerHour(air, eth[0], eth[1], 0, 1, 1);
         check(lphE / lph > 1.3 && lphE / lph < 1.5, String.format("etanol gasta ~30-50%% a mais (%.2fx)", lphE / lph));
+        check(Math.abs(Fuel.calibrationRatio(44, 40) - 1.1) < 1e-9, "calibração: 44 L reais / 40 L estimados");
+        check(Double.isNaN(Fuel.calibrationRatio(45, 15)), "calibração: tanque anterior não estava cheio, não mexe");
+        check(Double.isNaN(Fuel.calibrationRatio(40, 3)), "calibração: estimativa pequena demais");
+        check(Fuel.suspiciousCalibration(1.6) && !Fuel.suspiciousCalibration(1.1), "calibração de 160% é suspeita");
 
         // 2) Protocolo contra o simulador
         Socket s = new Socket("127.0.0.1", Integer.parseInt(a[0]));
