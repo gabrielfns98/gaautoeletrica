@@ -34,6 +34,8 @@ public class NavService extends Service {
     /** Último recálculo falhou (sem internet...): o aviso some quando o carro volta para a rota. */
     private boolean rerouteFailed;
     private long rerouteAt;
+    /** Última vez que a notificação de navegação do Waze/Maps foi vista (seguindo o app deles). */
+    private long extSeenAt;
     private String lastNote;
     private Prefs prefs;
 
@@ -132,6 +134,7 @@ public class NavService extends Service {
     private void step(double lat, double lon, double kmh, double acc, float brg) {
         Nav nav = NavState.nav;
         if (nav == null || NavState.arrived) return;
+        if (externalEnded()) return;
         String say = nav.update(lat, lon, kmh, acc);
         if (say != null) speak(say);
         if (nav.arrived) {
@@ -156,6 +159,29 @@ public class NavService extends Service {
         }
         NavState.changed();
         updateNotification(nav);
+    }
+
+    /**
+     * Seguindo o Waze/Maps: quando a navegação deles some (encerrou lá), o trajeto daqui também
+     * acaba. Sem acesso a notificações não dá para saber: segue até chegar ou tocar em Encerrar.
+     */
+    private boolean externalEnded() {
+        if (NavState.guidedBy == null) {
+            extSeenAt = 0;
+            return false;
+        }
+        long now = SystemClock.elapsedRealtime();
+        if (NavState.extActive()) {
+            extSeenAt = now;
+            return false;
+        }
+        if (extSeenAt > 0 && now - extSeenAt > 90000) {
+            NavState.clearRoute();
+            stopForeground(true);
+            stopSelf();
+            return true;
+        }
+        return false;
     }
 
     private void reroute(double lat, double lon, float brg) {
@@ -188,7 +214,7 @@ public class NavService extends Service {
     }
 
     private void speak(String text) {
-        if (!prefs.navVoice()) return;
+        if (!prefs.navVoice() || NavState.guidedBy != null) return; // o Waze/Maps já está falando
         Voice.get(this).speak(text);
     }
 
@@ -199,6 +225,11 @@ public class NavService extends Service {
         if (nav.arrived) {
             title = "Você chegou";
             text = nav.destName;
+        } else if (NavState.guidedBy != null) {
+            // O Waze/Maps tem a própria notificação com a manobra: aqui só o trajeto.
+            title = "Trajeto no painel · pelo " + (NavNotifications.WAZE.equals(NavState.guidedBy) ? "Waze" : "Google Maps");
+            String eta = new SimpleDateFormat("HH:mm", Ui.PT_BR).format(new Date(nav.etaMillis(System.currentTimeMillis())));
+            text = nav.destName + " · chegada " + eta + " · " + Geo.fmtDistance(nav.remainingM);
         } else {
             Route.Step st = nav.route.steps.get(Math.max(0, nav.next));
             title = Geo.fmtDistance(nav.toNext) + " · " + st.action();

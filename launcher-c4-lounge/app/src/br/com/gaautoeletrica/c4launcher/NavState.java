@@ -28,6 +28,12 @@ final class NavState {
 
     static boolean navigating() { return nav != null; }
 
+    /**
+     * Pacote do Waze/Maps que está guiando (com a voz dele) enquanto o cartão só mostra o trajeto
+     * até o mesmo destino, calado. null = o próprio cartão guia.
+     */
+    static String guidedBy;
+
     // ---- última posição do GPS (de quem ouviu por último: tela inicial ou serviço)
     static double lat = Double.NaN, lon = Double.NaN;
     static float bearing = Float.NaN, speedKmh, accuracy;
@@ -81,6 +87,7 @@ final class NavState {
         status = null;
         busy = false;
         arrived = false;
+        guidedBy = null;
         changed();
     }
 }

@@ -78,6 +78,12 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Maps | Waze**: escolhe para qual app mandar a rota. Na prévia e durante a navegação, o botão
   **Waze** / **Abrir no Waze** abre o destino direto lá (e encerra a navegação daqui para não falar
   em dobro). O trânsito em tempo real e os alertas continuam só no próprio Waze.
+- **Mandar para o Waze / Maps sem perder o mapinha**: ao tocar em Waze (ou Maps) numa rota, o app
+  deles guia com a voz deles e o cartão continua mostrando o trajeto até o mesmo destino, calado,
+  com o carro andando na linha, a instrução do Waze/Maps e a hora de chegada. Se o carro for por
+  outro caminho, a linha se refaz por onde ele está. Encerrou lá, encerra aqui (com o acesso a
+  notificações liberado). Navegação aberta direto no Waze, sem passar pelo launcher, mostra o carro
+  e a instrução, mas não a linha: o Waze não conta o destino para outros apps.
 - **Espelho do Waze / Maps**: com o Waze ou o Google Maps navegando por trás, a instrução deles
   aparece no cartão do mapa. Precisa liberar **Acesso a notificações** para o C4 Lounge (o cartão
   de música oferece o atalho). Esse acesso também mostra **a música tocando** (nome, artista, capa,

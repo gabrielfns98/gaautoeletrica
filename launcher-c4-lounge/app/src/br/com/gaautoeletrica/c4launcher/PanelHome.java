@@ -98,7 +98,7 @@ final class PanelHome {
     private TextView extChip;
     private List<Places.Place> shown; // resultados na lista / pinos
     private Route drawnRoute;
-    private boolean navWasOn;
+    private boolean navWasOn, extWasOn;
 
     // Carro
     private TextView carStatus, statMotor, statBatt, statRange, statRangeLabel;
@@ -317,7 +317,8 @@ final class PanelHome {
         extChip.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Places.Place d = NavState.dest;
-                if (d != null) handOff(d);
+                if (NavState.guidedBy != null) openApp(NavState.guidedBy);
+                else if (d != null) handOff(d);
             }
         });
         nr.addView(extChip, spaced());
@@ -423,7 +424,8 @@ final class PanelHome {
         b.setClickable(true);
         b.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (NavState.navigating()) map.setFollow(true);
+                if (NavState.navigating() && NavState.guidedBy != null) openApp(NavState.guidedBy);
+                else if (NavState.navigating()) map.setFollow(true);
                 else if (NavState.extActive()) openApp(NavState.extPkg);
             }
         });
@@ -1092,7 +1094,9 @@ final class PanelHome {
         // A prévia ficou esperando o GPS: calcula agora.
         if (waitingFix && NavState.dest != null && NavState.route == null && !NavState.navigating()) {
             waitingFix = false;
+            String g = NavState.guidedBy; // mandado ao Waze/Maps antes do GPS responder
             preview(NavState.dest);
+            NavState.guidedBy = g;
         }
     }
 
@@ -1106,6 +1110,17 @@ final class PanelHome {
         boolean navOn = nav != null;
         boolean ext = !navOn && route == null && NavState.extActive();
         String extName = prefs.navApp() == Prefs.NAV_WAZE ? "Waze" : "Maps";
+        String guided = navOn ? NavState.guidedBy : null;
+        // O Waze/Maps guiando: a instrução vem dele (sabe o caminho que ele escolheu).
+        boolean guidedText = guided != null && NavState.extActive() && !nav.arrived;
+        if (ext != extWasOn) {
+            // Navegando pelo Waze/Maps aberto direto neles: o mapinha acompanha o carro.
+            if (ext) {
+                map.setFollow(true);
+                if (map.zoom() < 16) map.zoomBy(16 - map.zoom());
+            }
+            extWasOn = ext;
+        }
 
         if (route != drawnRoute) {
             map.setRoute(route);
@@ -1130,7 +1145,20 @@ final class PanelHome {
         extChip.setText("Abrir no " + extName);
         setExtIcons();
 
-        if (navOn) {
+        if (guidedText) {
+            handler.removeCallbacks(onNav);
+            handler.postDelayed(onNav, Math.max(1000, NavState.EXT_TIMEOUT - (System.currentTimeMillis() - NavState.extAt) + 500));
+            bannerIcon.setImageBitmap(NavState.extIcon);
+            bannerIcon.setVisibility(NavState.extIcon != null ? View.VISIBLE : View.GONE);
+            bannerArrow.setArrow(Route.ARROW_STRAIGHT);
+            bannerArrow.setVisibility(NavState.extIcon != null ? View.GONE : View.VISIBLE);
+            bannerDist.setText(NavState.extTitle != null ? NavState.extTitle : guidedName(guided));
+            bannerText.setText(NavState.extText != null ? NavState.extText : "");
+            bannerEta.setText(nav.next < 0 ? Geo.fmtDuration(nav.route.duration) + "  ·  " + Geo.fmtDistance(nav.route.distance)
+                    : "Chegada " + hhmm(nav.etaMillis(System.currentTimeMillis()))
+                    + "  ·  " + Geo.fmtDuration(nav.remainingS) + "  ·  " + Geo.fmtDistance(nav.remainingM));
+            bannerFrom.setText("pelo " + guidedName(guided));
+        } else if (navOn) {
             if (nav.arrived) {
                 bannerArrow.setArrow(Route.ARROW_ARRIVE);
                 bannerDist.setText("Você chegou");
@@ -1153,7 +1181,7 @@ final class PanelHome {
                         : st.action() + (road.isEmpty() ? "" : " " + road));
                 bannerEta.setText("Chegada " + hhmm(nav.etaMillis(System.currentTimeMillis()))
                         + "  ·  " + Geo.fmtDuration(nav.remainingS) + "  ·  " + Geo.fmtDistance(nav.remainingM));
-                bannerFrom.setText(nav.destName);
+                bannerFrom.setText(guided != null ? "pelo " + guidedName(guided) : nav.destName);
             }
             bannerArrow.setVisibility(View.VISIBLE);
             bannerIcon.setVisibility(View.GONE);
@@ -1485,6 +1513,7 @@ final class PanelHome {
         shown = null;
         map.setPins(null);
         double[] from = position();
+        NavState.guidedBy = null; // destino novo: ainda não foi mandado ao Waze/Maps
         NavState.dest = p;
         NavState.route = null;
         NavState.nav = null;
@@ -1504,7 +1533,9 @@ final class PanelHome {
                 NavState.route = r;
                 NavState.status = r == null ? error : null;
                 NavState.changed();
-                if (r != null) {
+                if (r != null && NavState.guidedBy != null) {
+                    startNav(); // já foi mandado ao Waze/Maps: segue o trajeto calado
+                } else if (r != null) {
                     refresh();
                     // Livre: embaixo da busca e acima da folha "Iniciar".
                     map.showRoute(r, new int[]{0, px(80), px(60), px(175)});
@@ -1531,7 +1562,31 @@ final class PanelHome {
         refresh();
     }
 
-    /** Manda o destino para o Waze ou o Google Maps (e encerra a navegação daqui, para não falar em dobro). */
+    private static String guidedName(String pkg) {
+        return NavNotifications.WAZE.equals(pkg) ? "Waze" : "Google Maps";
+    }
+
+    /**
+     * O Waze/Maps guia (com a voz deles) e o cartão continua mostrando o trajeto até o mesmo
+     * destino, calado: o carro andando na linha, chegada e distância. Se o carro for por outro
+     * caminho, a linha se refaz por onde ele está.
+     */
+    private void followAlong(Places.Place p, String pkg) {
+        if (NavState.navigating()) {
+            NavState.guidedBy = pkg; // já navegava aqui: só passa a voz para o outro app
+            NavState.changed();
+            return;
+        }
+        if (NavState.route != null && NavState.dest == p) {
+            NavState.guidedBy = pkg;
+            startNav();
+            return;
+        }
+        preview(p); // calcula a rota e começa sozinho quando ela chegar (guidedBy)
+        NavState.guidedBy = pkg;
+    }
+
+    /** Manda o destino para o Waze ou o Google Maps; o mapinha daqui continua com o trajeto. */
     private void handOff(Places.Place p) {
         boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
         Intent i;
@@ -1545,11 +1600,11 @@ final class PanelHome {
         }
         try {
             a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            if (NavState.navigating()) NavService.stop(a);
-            else NavState.clearRoute();
         } catch (ActivityNotFoundException e) {
             Toast.makeText(a, (waze ? "Waze" : "Google Maps") + " não está instalado", Toast.LENGTH_LONG).show();
+            return;
         }
+        followAlong(p, waze ? NavNotifications.WAZE : NavNotifications.MAPS);
     }
 
     private boolean installed(String pkg) {
