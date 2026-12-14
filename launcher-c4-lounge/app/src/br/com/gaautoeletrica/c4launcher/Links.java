@@ -26,6 +26,8 @@ final class Links {
         String text;
         /** O texto inteiro como chegou (para mostrar quando não deu para achar o lugar). */
         String raw;
+        /** "Vou chegar às 16:42 em X. Acompanhe meu percurso": o app já está navegando até X. */
+        boolean driving;
 
         boolean hasPoint() { return !Double.isNaN(lat); }
     }
@@ -64,6 +66,7 @@ final class Links {
         // Texto sem o link: nome e endereço (o Maps manda "Nome\nEndereço\nlink").
         String rest = (t.substring(0, u.start()) + "\n" + t.substring(u.end())).trim();
         rest = rest.replaceAll("[ \\t]+", " ").replaceAll(":\\s*$", "").trim();
+        if (eta(s, rest)) return s;
         String[] lines = rest.isEmpty() ? new String[0] : rest.split("\\s*\\n\\s*");
         if (lines.length > 0) {
             String first = NAME_PREFIX.matcher(lines[0]).replaceFirst("").replaceAll(":\\s*$", "").trim();
@@ -85,6 +88,39 @@ final class Links {
             }
         }
         return s;
+    }
+
+    private static final Pattern FOLLOW = Pattern.compile(
+            "(?is)[.!]?\\s*(?:acompanhe|siga|veja|follow|track)\\s+(?:o\\s+)?(?:meu|minha|my)\\s+(?:percurso|viagem|trajeto|rota|drive|trip|route)\\b.*$");
+    private static final Pattern ETA = Pattern.compile(
+            "(?i)^(?:vou chegar|chegarei|chego|devo chegar|estou chegando|i'll arrive|i will arrive|i'll be|arriving)\\b[^\\n]*?"
+            + "\\d{1,2}[:h]\\d{2}\\s*(?:h|am|pm)?\\s*(?:às|as|à|a|ao|em|no|na|at|to|in)\\s+");
+
+    /**
+     * Texto do Waze ao compartilhar a viagem em andamento ("Vou chegar em 16:42 às Av. X, 1740 •
+     * 1740 Avenida X, Bairro. Acompanhe meu percurso no Waze: link"): o link é da viagem, não do
+     * lugar, então o destino sai do texto.
+     */
+    private static boolean eta(Shared s, String rest) {
+        String t = rest.replaceAll("\\s*\\n\\s*", " ");
+        Matcher f = FOLLOW.matcher(t);
+        boolean follow = f.find();
+        if (follow) t = t.substring(0, f.start());
+        Matcher e = ETA.matcher(t);
+        boolean eta = e.find();
+        if (!follow && !eta) return false;
+        if (eta) t = t.substring(e.end());
+        t = t.replaceAll("[\\s.]+$", "").trim();
+        if (t.isEmpty()) return false;
+        s.driving = true;
+        String[] parts = t.split("\\s*[•·|]\\s*");
+        String name = parts[0].trim();
+        String addr = parts.length > 1 ? parts[1].trim() : null;
+        if (s.name == null) s.name = name;
+        // Nome com número já é o endereço; nome de lugar ("Oficina X") vai junto com o endereço.
+        if (addr == null || addr.isEmpty() || name.matches(".*\\d.*")) s.text = name;
+        else s.text = name + ", " + addr;
+        return true;
     }
 
     /** Coordenadas e nome que o próprio link traz (também usado depois de abrir um link curto). */

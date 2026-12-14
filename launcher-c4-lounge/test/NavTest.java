@@ -217,6 +217,17 @@ public class NavTest {
         check(Links.pagePoint(pg, "{\"location\":{\"x\":-51.93,\"y\":-23.42}}") && pg.lat == -23.42 && pg.lon == -51.93, "página: JSON x/y do Waze");
         pg = new Links.Shared();
         check(!Links.pagePoint(pg, "<html>nada aqui {\"x\":1,\"y\":2}</html>") && !pg.hasPoint(), "página sem ponto");
+        ls = Links.parse("Vou chegar em 16:42 às Av. Mei Mei, 1740 • 1740 Avenida Mei Mei, Paraíso. Acompanhe meu percurso no Waze: https://www.waze.com/ul?a=sd3&token=1BZK82aGYjBK4Ta3RyBgA&min_version=5.24");
+        check(ls != null && ls.driving && !ls.hasPoint() && "Av. Mei Mei, 1740".equals(ls.name) && "Av. Mei Mei, 1740".equals(ls.text),
+                "viagem do Waze: destino do texto (" + (ls == null ? null : ls.name + " / " + ls.text) + ")");
+        ls = Links.parse("Vou chegar em 9:05 à Oficina da Cida • 12 Rua das Flores, Centro. Acompanhe meu percurso no Waze: https://www.waze.com/ul?a=sd3&token=x");
+        check(ls != null && ls.driving && "Oficina da Cida".equals(ls.name) && "Oficina da Cida, 12 Rua das Flores, Centro".equals(ls.text),
+                "viagem do Waze até um lugar: " + (ls == null ? null : ls.text));
+        check(Places.cleanQuery("Av. Mei Mei, 1740").equals("Avenida Mei Mei, 1740")
+                && Places.cleanQuery("1740 Avenida Mei Mei, Paraíso").equals("Avenida Mei Mei 1740, Paraíso"),
+                "número antes da rua (Waze): " + Places.cleanQuery("1740 Avenida Mei Mei, Paraíso"));
+        ls = Links.parse("Oficina X: https://waze.com/ul/h6vjbr9k2q");
+        check(ls != null && !ls.driving, "link de lugar não é viagem");
         check(Links.canOpen("https://waze.com/ul/abc") && !Links.canOpen("geo:1,2") && !Links.canOpen(null), "canOpen");
 
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");

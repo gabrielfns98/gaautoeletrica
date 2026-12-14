@@ -1293,7 +1293,12 @@ final class PanelHome {
     void openShared(String text) {
         if (text == null || text.trim().isEmpty()) return;
         String t = text.trim();
-        if (Links.parse(t) == null) {
+        Links.Shared sh = Links.parse(t);
+        // Viagem compartilhada pelo Waze/Maps: ele já navega; o painel só desenha o trajeto.
+        followPkg = sh != null && sh.driving
+                ? (sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).contains("waze") ? NavNotifications.WAZE : NavNotifications.MAPS)
+                : null;
+        if (sh == null) {
             // Só texto (nome e endereço em linhas, sem link): busca tudo numa linha e, se não
             // achar, mostra o que chegou do app.
             received = new Links.Shared();
@@ -1317,10 +1322,18 @@ final class PanelHome {
                 if (results.getVisibility() != View.VISIBLE) return; // fechou antes
                 Links.Shared got = received;
                 received = null;
+                String fp = followPkg;
+                followPkg = null;
                 if (list == null || list.isEmpty()) {
                     resultsTitle.setText(error);
                     if (saveKey == null) addOtherWays(q, true);
                     showReceived(got);
+                    return;
+                }
+                Places.Place best = list.get(0);
+                if (saveKey == null && fp != null && (Double.isNaN(best.distance) || best.distance < 150000)) {
+                    followPkg = fp;
+                    choose(best, null); // viagem do Waze: segue o destino sem pedir para escolher
                     return;
                 }
                 resultsTitle.setText(saveKey == null ? "Resultados" : "Escolha o endereço para salvar");
@@ -1335,6 +1348,11 @@ final class PanelHome {
         if (sh.hasPoint()) {
             String name = sh.name != null ? sh.name : "Local compartilhado";
             choose(new Places.Place(name, sh.text == null || sh.text.equals(name) ? "" : sh.text, sh.lat, sh.lon), saveKey);
+            return;
+        }
+        if (sh.driving && sh.text != null) {
+            received = sh; // o link é da viagem, não do lugar: o destino vem do texto
+            search(sh.text, saveKey);
             return;
         }
         if (Links.canOpen(sh.url)) {
@@ -1381,7 +1399,7 @@ final class PanelHome {
     private void showReceived(final Links.Shared sh) {
         if (sh == null || sh.raw == null) return;
         final boolean waze = sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).contains("waze.com");
-        if (sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).startsWith("http")) {
+        if (!sh.driving && sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).startsWith("http")) {
             // O lugar do Waze às vezes vem só com o código dele: navega por lá mesmo.
             LinearLayout row = new LinearLayout(a);
             row.setOrientation(LinearLayout.VERTICAL);
@@ -1420,10 +1438,18 @@ final class PanelHome {
             prefs.setPlace(saveKey, p);
             Toast.makeText(a, "Salvo como " + label + ". Segure o botão para trocar.", Toast.LENGTH_LONG).show();
             preview(new Places.Place(label, p.name, p.lat, p.lon));
+        } else if (followPkg != null) {
+            String pkg = followPkg;
+            followPkg = null;
+            Toast.makeText(a, "Trajeto do " + guidedName(pkg) + " no painel: " + p.name, Toast.LENGTH_LONG).show();
+            followAlong(p, pkg);
         } else {
             preview(p);
         }
     }
+
+    /** O destino veio de uma viagem compartilhada pelo Waze/Maps: segue junto, sem mandar de novo. */
+    private String followPkg;
 
     /** Segurou o dedo no mapa: rota até esse ponto, com o nome da rua quando der. */
     private void pointOnMap(final double lat, final double lon) {
@@ -1525,6 +1551,7 @@ final class PanelHome {
     }
 
     private void closeResults() {
+        followPkg = null;
         results.setVisibility(View.GONE);
         shown = null;
         map.setPins(null);

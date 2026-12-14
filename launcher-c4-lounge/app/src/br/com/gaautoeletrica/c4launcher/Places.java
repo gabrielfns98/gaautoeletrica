@@ -136,6 +136,8 @@ final class Places {
         t = t.replaceAll("(?i)\\s*[-/,]\\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\\b(?=\\s*(,|$))", " ");
         t = t.replaceAll("\\s+-\\s+", ", ");                             // "500 - Consolação" → "500, Consolação"
         for (String[] a : ABBREV) t = t.replaceAll(a[0], a[1]);
+        // "1740 Avenida X" (como o Waze escreve) → "Avenida X 1740".
+        t = t.replaceAll("(?i)(^|,)\\s*(\\d+[A-Za-z]?)\\s+((?:rua|avenida|alameda|travessa|rodovia|estrada|praça|largo|via)\\b[^,]*)", "$1 $3 $2");
         t = t.replaceAll("\\s*,[\\s,]*", ", ").replaceAll("\\s+", " ").trim();
         t = t.replaceAll("^,\\s*|,\\s*$", "").trim();
         return t.isEmpty() ? q.trim() : t;
