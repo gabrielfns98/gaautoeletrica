@@ -352,7 +352,7 @@ final class PanelHome {
         card.addView(rc, at(px(44), px(44), Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16 + 89 + 10));
 
         card.addView(buildSheet(), at(px(440), -2, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0, 16));
-        card.addView(buildResults(), at(px(420), -1, Gravity.TOP | Gravity.LEFT, 16, 76, 0, 16));
+        card.addView(buildResults(), at(px(420), -2, Gravity.TOP | Gravity.LEFT, 16, 76, 0, 16));
         return card;
     }
 
@@ -538,8 +538,10 @@ final class PanelHome {
         LinearLayout head = new LinearLayout(a);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setPadding(px(18), 0, px(6), 0);
-        resultsTitle = oneLine("", 15, true, TEXT);
+        head.setPadding(px(18), px(4), px(6), px(4));
+        resultsTitle = text("", 15, true, TEXT);
+        resultsTitle.setMaxLines(3);
+        resultsTitle.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(resultsTitle, new LinearLayout.LayoutParams(0, -2, 1f));
         FrameLayout close = new FrameLayout(a);
         close.setBackgroundDrawable(chipBg(0x00000000, 10));
@@ -550,14 +552,15 @@ final class PanelHome {
             @Override public void onClick(View v) { closeResults(); }
         });
         head.addView(close, new LinearLayout.LayoutParams(px(44), px(44)));
-        r.addView(head, new LinearLayout.LayoutParams(-1, px(52)));
+        head.setMinimumHeight(px(52));
+        r.addView(head, new LinearLayout.LayoutParams(-1, -2));
         ScrollView sv = new ScrollView(a);
         sv.setVerticalScrollBarEnabled(false);
         resultsList = new LinearLayout(a);
         resultsList.setOrientation(LinearLayout.VERTICAL);
         resultsList.setPadding(0, 0, 0, px(8));
         sv.addView(resultsList, new FrameLayout.LayoutParams(-1, -2));
-        r.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        r.addView(sv, new LinearLayout.LayoutParams(-1, -2)); // a lista cresce até a borda do mapa e rola
         r.setVisibility(View.GONE);
         results = r;
         return r;
@@ -1395,7 +1398,8 @@ final class PanelHome {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(oneLine((empty ? "Procurar" : "Não é nenhum desses? Procurar") + " no " + (waze ? "Waze" : "Google Maps"), 16, true, TEXT));
-        TextView dt = text("Comércio pequeno costuma estar só lá. Ou segure o dedo no mapa, no lugar do destino.", 13, false, DIM);
+        TextView dt = text("Comércio pequeno costuma estar só lá. Achou? Toque em Compartilhar → Rota no C4 Lounge "
+                + "para ver o trajeto aqui também. Ou segure o dedo no mapa, no lugar do destino.", 13, false, DIM);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.setMargins(0, px(3), 0, 0);
         col.addView(dt, dl);
@@ -1416,8 +1420,7 @@ final class PanelHome {
         try {
             String enc = java.net.URLEncoder.encode(q, "UTF-8");
             if (waze) {
-                i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + enc));
-                if (installed(NavNotifications.WAZE)) i.setPackage(NavNotifications.WAZE);
+                i = waze("q=" + enc);
             } else {
                 i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + p[0] + "," + p[1] + "?q=" + enc));
                 if (installed(NavNotifications.MAPS)) i.setPackage(NavNotifications.MAPS);
@@ -1591,8 +1594,7 @@ final class PanelHome {
         boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
         Intent i;
         if (waze) {
-            i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=" + p.lat + "," + p.lon + "&navigate=yes"));
-            if (installed(NavNotifications.WAZE)) i.setPackage(NavNotifications.WAZE);
+            i = waze("ll=" + p.lat + "," + p.lon + "&navigate=yes");
         } else {
             i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + p.lat + "," + p.lon));
             if (installed(NavNotifications.MAPS)) i.setPackage(NavNotifications.MAPS);
@@ -1605,6 +1607,19 @@ final class PanelHome {
             return;
         }
         followAlong(p, waze ? NavNotifications.WAZE : NavNotifications.MAPS);
+    }
+
+    /**
+     * Link para o Waze. O "waze://" é o que todo Waze instalado abre; o "https://waze.com/ul" nem
+     * sempre abre o app direto (nesta central não abriu), então fica só para quando não há Waze.
+     */
+    private Intent waze(String query) {
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("waze://?" + query));
+        i.setPackage(NavNotifications.WAZE);
+        if (i.resolveActivity(a.getPackageManager()) != null) return i;
+        i = new Intent(Intent.ACTION_VIEW, Uri.parse("waze://?" + query));
+        if (i.resolveActivity(a.getPackageManager()) != null) return i;
+        return new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?" + query));
     }
 
     private boolean installed(String pkg) {
