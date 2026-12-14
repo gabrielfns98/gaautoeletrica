@@ -32,7 +32,10 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Todos os apps**: lista em ordem alfabética. Toque longo num app abre as informações dele (para desinstalar, por exemplo).
 - **Cor de destaque** trocável com um toque (Azul, Branco, Âmbar, Vermelho, Verde), para combinar com a
   iluminação do painel do carro.
-- **Dois visuais** (botão **VISUAL** no rodapé): **Garagem**, o padrão, com a foto do carro no fundo,
+- **Três visuais** (botão **VISUAL** no rodapé → "Visual"): **Painel**, **Garagem** e **Clássico**.
+  O **Painel** tem um mapa de verdade à esquerda, o carro em 3D com os dados do OBD2 e a música
+  tocando à direita e os atalhos numa barra embaixo (veja "Mapa e navegação" abaixo).
+  O **Garagem**, o padrão, com a foto do carro no fundo,
   relógio, música, velocidade e consumo em cartões em volta e os 8 atalhos numa barra embaixo; e
   **Clássico**, com os blocos grandes. No Garagem, **VISUAL** → "Foto do carro" troca entre o
   **render 3D** (padrão: o carro em render, à direita, com velocidade e consumo numa coluna à
@@ -45,7 +48,40 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   (cerca de 6 s) antes de mostrar a tela inicial. Toque na tela para pular. O botão **VISUAL**, no
   rodapé, deixa ver a animação na hora e ligar ou desligar a abertura. Ela não substitui a animação do
   sistema ("Powered by Android"), que continua aparecendo antes. Para trocar essa, veja abaixo.
-- Funciona do **Android 4.4 ao Android 14**. Sem internet, sem anúncios, sem coleta de dados.
+- Funciona do **Android 4.4 ao Android 14**. Sem anúncios e sem coleta de dados. A internet só é
+  usada pelo mapa do visual Painel (veja abaixo).
+
+## Mapa e navegação (visual Painel)
+
+![Visual Painel navegando](telas/previa-estilos/painel-navegando.png)
+
+*Prévia montada no computador com o mapa e a rota de verdade (não é foto da central).*
+
+- **Mapa** do OpenStreetMap, escurecido para a noite, com a posição do carro. Arrastar solta o mapa
+  do carro; o botão de mira volta. Pinça ou toque duplo para zoom, ou os botões **+ / −**.
+  Os pedaços do mapa por onde você já passou ficam guardados (até 80 MB) e aparecem sem internet.
+- **Buscar destino**: endereço, lugar ou estabelecimento (busca do OpenStreetMap, os mais perto
+  primeiro). Escolha um resultado para ver a rota, o tempo e a hora de chegada.
+- **Iniciar**: navegação curva a curva no próprio cartão, **com voz** em português ("Em 300 metros,
+  vire à direita na Rua X"), seta da próxima manobra, chegada, tempo e distância. Se sair da rota,
+  **recalcula sozinho**. Continua funcionando com outro app na frente (notificação "Encerrar").
+  Botões: **Encerrar**, voz liga/desliga e **Mapa: frente / norte** (girar o mapa para a frente do
+  carro, ou norte sempre para cima, que deixa os nomes das ruas na posição normal).
+- **Casa** e **Trabalho**: no primeiro toque pede o endereço e salva; depois é um toque só.
+  Toque longo troca o endereço.
+- **Postos**: postos de combustível perto de você, numerados no mapa e na lista.
+- **Maps | Waze**: escolhe para qual app mandar a rota. Na prévia e durante a navegação, o botão
+  **Waze** / **Abrir no Waze** abre o destino direto lá (e encerra a navegação daqui para não falar
+  em dobro). O trânsito em tempo real e os alertas continuam só no próprio Waze.
+- **Espelho do Waze / Maps**: com o Waze ou o Google Maps navegando por trás, a instrução deles
+  aparece no cartão do mapa. Precisa liberar **Acesso a notificações** para o C4 Lounge (o cartão
+  de música oferece o atalho). Esse acesso também mostra **a música tocando** (nome, artista, capa,
+  tempo) e faz os botões ⏮ ⏯ ⏭ comandarem o app certo. Nada é guardado nem enviado.
+- Permissões: localização (no Android 10, escolha **"Permitir o tempo todo"** para a navegação
+  seguir com outro app na tela) e, opcional, acesso a notificações.
+- Usa a internet só para: blocos do mapa (`tile.openstreetmap.org`), busca
+  (`nominatim.openstreetmap.org`) e rotas (`router.project-osrm.org`), serviços gratuitos e sem
+  conta. Não manda nada além do que a busca/rota precisa (o texto buscado e as coordenadas).
 
 ## Computador de bordo (OBD2)
 
@@ -290,6 +326,13 @@ app/src/.../Months, Maint    relatório do mês e lembretes de manutenção (Jav
 app/src/.../Voice, Speech    avisos falados (voz do Android; Speech converte o texto, testado)
 app/src/.../SpeedWarn, Sun   aviso de velocidade e nascer/pôr do sol (Java puro, testados)
 app/src/.../NightLight       brilho à noite
+app/src/.../PanelHome        visual Painel (cartões do mapa, carro, música e barra de apps)
+app/src/.../MapView, Tiles   mapa do OpenStreetMap: desenho, gestos, cache dos blocos
+app/src/.../Nav, Route, Geo  navegação curva a curva e rotas do OSRM (Java puro, testados)
+app/src/.../Places, Json     busca do Nominatim e leitor de JSON (Java puro, testados)
+app/src/.../NavService       navegação em primeiro plano: GPS, voz, recálculo
+app/src/.../NavClient        chamadas ao Nominatim e ao OSRM
+app/src/.../NavNotifications instrução do Waze/Maps e música (acesso a notificações; MediaWatch)
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos
 app/src/.../Slots            regras de cada atalho (pacotes conhecidos e palavras-chave)
 app/src/.../Glyph            ícones desenhados em código

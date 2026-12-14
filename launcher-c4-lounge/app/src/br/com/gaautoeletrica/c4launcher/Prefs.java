@@ -265,6 +265,11 @@ final class Prefs {
 
     void setAskedBackgroundLocation() { p.edit().putBoolean("asked_bg_location", true).apply(); }
 
+    /** Navegando, o mapa gira para a frente do carro (false = norte sempre para cima). */
+    boolean mapHeadingUp() { return p.getBoolean("map_heading_up", true); }
+
+    void setMapHeadingUp(boolean v) { p.edit().putBoolean("map_heading_up", v).apply(); }
+
     /** Zoom do mapa da tela inicial. */
     int mapZoom() { return p.getInt("map_zoom", 16); }
 

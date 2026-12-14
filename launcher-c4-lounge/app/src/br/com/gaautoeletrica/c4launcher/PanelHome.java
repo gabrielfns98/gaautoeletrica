@@ -214,6 +214,7 @@ final class PanelHome {
         // Rota na cor de destaque; com o destaque branco, azul (branco some no mapa).
         int lum = ((accent >> 16) & 0xFF) + ((accent >> 8) & 0xFF) + (accent & 0xFF);
         map = new MapView(a, lum > 600 ? 0xFF4C8DF6 : accent, prefs.mapZoom());
+        map.setHeadingUp(prefs.mapHeadingUp());
         map.setListener(new MapView.Listener() {
             @Override public void onFollowChanged(boolean follow) { recenter.setVisibility(follow ? View.GONE : View.VISIBLE); }
             @Override public void onPinTapped(int i) {
@@ -292,6 +293,17 @@ final class PanelHome {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(px(48), px(44));
         sl.setMargins(px(8), 0, 0, 0);
         nr.addView(snd, sl);
+        final TextView north = chip(-1, "");
+        north.setText(prefs.mapHeadingUp() ? "Mapa: frente" : "Mapa: norte");
+        north.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                boolean h = !prefs.mapHeadingUp();
+                prefs.setMapHeadingUp(h);
+                map.setHeadingUp(h);
+                north.setText(h ? "Mapa: frente" : "Mapa: norte");
+            }
+        });
+        nr.addView(north, spaced());
         extChip = chip(-1, "");
         extChip.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {

@@ -55,7 +55,7 @@ final class MapView extends View {
     private double routeAlong;
     private double destWX = Double.NaN, destWY;
     private final List<double[]> pins = new ArrayList<>(); // wx, wy
-    private boolean navigating;
+    private boolean navigating, headingUp = true;
 
     private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint bgPaint = new Paint();
@@ -205,6 +205,11 @@ final class MapView extends View {
         invalidate();
     }
 
+    void setHeadingUp(boolean h) {
+        headingUp = h;
+        invalidate();
+    }
+
     void setRoute(Route r) {
         if (r == null) {
             routeWX = routeWY = null;
@@ -318,7 +323,7 @@ final class MapView extends View {
             carLat = fromLat + (toLat - fromLat) * f;
             carLon = fromLon + (toLon - fromLon) * f;
         }
-        boolean headUp = navigating && follow && moving;
+        boolean headUp = navigating && follow && moving && headingUp;
         float targetRot = headUp ? carBearing : 0f;
         rotation = approach(rotation, targetRot, 0.18f);
         shownBearing = approach(shownBearing, carBearing, 0.25f);
