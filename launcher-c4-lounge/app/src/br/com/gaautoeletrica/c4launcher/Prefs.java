@@ -46,6 +46,10 @@ final class Prefs {
         return t == THEME_CLASSIC ? THEME_GARAGE : t == THEME_GARAGE ? THEME_PANEL : THEME_CLASSIC;
     }
 
+    static int prevTheme(int t) {
+        return t == THEME_CLASSIC ? THEME_PANEL : t == THEME_PANEL ? THEME_GARAGE : THEME_CLASSIC;
+    }
+
     void setTheme(int t) { p.edit().putInt("theme", t).apply(); }
 
     /** Foto do carro no visual Garagem: a foto inteira com o fundo escurecido, o recorte ou nenhuma. */

@@ -204,7 +204,7 @@ public class MainActivity extends Activity {
         java.util.Arrays.fill(tileSubtitles, null);
         if (prefs.theme() == Prefs.THEME_PANEL) {
             panel = new PanelHome(this, prefs, panelHost, accent, k);
-            setContentView(panel.build());
+            setRoot(panel.build());
             clock = panel.clock;
             date = panel.date;
             speed = panel.speed;
@@ -218,7 +218,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (garage) {
-            setContentView(buildGarage());
+            setRoot(buildGarage());
             tilesDirty = true;
             return;
         }
@@ -239,8 +239,40 @@ public class MainActivity extends Activity {
         row.addView(divider, dl);
         row.addView(buildRight(), new LinearLayout.LayoutParams(0, -1, 0.63f));
 
-        setContentView(root);
+        setRoot(root);
         tilesDirty = true;
+    }
+
+    /** Põe a tela dentro da moldura que troca o visual ao deslizar o dedo para o lado. */
+    private void setRoot(View content) {
+        SwipeFrame f = new SwipeFrame(this, new SwipeFrame.Listener() {
+            @Override public void onSwipe(final int dir) {
+                // Troca depois do gesto terminar (não no meio do toque da tela antiga).
+                handler.post(new Runnable() {
+                    @Override public void run() { swipeTheme(dir); }
+                });
+            }
+        });
+        f.addView(content, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(f);
+    }
+
+    /** Deslizou para o lado: próximo (dir = 1) ou anterior (-1) visual, entrando pelo lado do gesto. */
+    private void swipeTheme(int dir) {
+        int t = prefs.theme();
+        int next = dir > 0 ? Prefs.nextTheme(t) : Prefs.prevTheme(t);
+        prefs.setTheme(next);
+        rebuild();
+        View root = getWindow().getDecorView().findViewById(android.R.id.content);
+        if (root instanceof android.view.ViewGroup && ((android.view.ViewGroup) root).getChildCount() > 0) {
+            View v = ((android.view.ViewGroup) root).getChildAt(0);
+            float w = getResources().getDisplayMetrics().widthPixels;
+            v.setTranslationX(dir * w * 0.25f);
+            v.setAlpha(0f);
+            v.animate().translationX(0).alpha(1f).setDuration(260)
+                    .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+        }
+        Toast.makeText(this, "Visual " + Prefs.THEME_NAMES[next], Toast.LENGTH_SHORT).show();
     }
 
     private View buildLeft() {

@@ -209,6 +209,7 @@ final class PanelHome {
 
     private View buildMap() {
         RoundFrame card = new RoundFrame(a, px(16), 0xFF1A1D21);
+        card.blockSwipe = true; // arrastar no mapa mexe no mapa, não troca o visual
         // Rota na cor de destaque; com o destaque branco, azul (branco some no mapa).
         int lum = ((accent >> 16) & 0xFF) + ((accent >> 8) & 0xFF) + (accent & 0xFF);
         map = new MapView(a, lum > 600 ? 0xFF4C8DF6 : accent, prefs.mapZoom());
@@ -1369,6 +1370,7 @@ final class PanelHome {
         private final Path clip = new Path();
         private final RectF rect = new RectF();
         private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        boolean blockSwipe;
 
         RoundFrame(Context c, float radius, int fill) {
             super(c);
@@ -1386,6 +1388,14 @@ final class PanelHome {
             rect.set(0, 0, w, h);
             clip.reset();
             clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(android.view.MotionEvent e) {
+            if (blockSwipe && e.getActionMasked() == android.view.MotionEvent.ACTION_DOWN && getParent() != null) {
+                getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            return false;
         }
 
         @Override

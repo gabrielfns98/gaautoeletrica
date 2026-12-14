@@ -32,7 +32,10 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Todos os apps**: lista em ordem alfabética. Toque longo num app abre as informações dele (para desinstalar, por exemplo).
 - **Cor de destaque** trocável com um toque (Azul, Branco, Âmbar, Vermelho, Verde), para combinar com a
   iluminação do painel do carro.
-- **Três visuais** (botão **VISUAL** no rodapé → "Visual"): **Painel**, **Garagem** e **Clássico**.
+- **Três visuais**: **Painel**, **Garagem** e **Clássico**. **Deslize o dedo para o lado** em
+  qualquer parte da tela inicial para trocar (para a esquerda vai para o próximo, para a direita
+  volta); no Painel, arrastar em cima do mapa continua mexendo no mapa. Também dá pelo botão
+  **VISUAL** no rodapé → "Visual".
   O **Painel** tem um mapa de verdade à esquerda, o carro em 3D com os dados do OBD2 e a música
   tocando à direita e os atalhos numa barra embaixo (veja "Mapa e navegação" abaixo).
   O **Garagem**, o padrão, com a foto do carro no fundo,

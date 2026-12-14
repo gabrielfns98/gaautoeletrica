@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.apk)** (1066 KB)
+**[⬇ c4-lounge-launcher-v2.9.1.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.1.apk)** (1066 KB)
 
 Como instalar pelo navegador da central:
 
@@ -15,7 +15,7 @@ Como instalar pelo navegador da central:
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
 
-**Novo na 2.9:** visual **Painel** (*Visual → Visual*), com mapa de verdade, busca de destino, rota com voz, Casa/Trabalho, postos por perto e botão para mandar a rota ao Waze ou ao Maps. Para ver a música tocando e as instruções do Waze no painel, libere *Acesso a notificações* para o C4 Lounge.
+**Novo na 2.9:** visual **Painel** (deslize o dedo para o lado na tela inicial, ou *Visual → Visual*), com mapa de verdade, busca de destino, rota com voz, Casa/Trabalho, postos por perto e botão para mandar a rota ao Waze ou ao Maps. Para ver a música tocando e as instruções do Waze no painel, libere *Acesso a notificações* para o C4 Lounge.
 
 ## 2. Logo da Citroën (opção "Definir logo")
 
