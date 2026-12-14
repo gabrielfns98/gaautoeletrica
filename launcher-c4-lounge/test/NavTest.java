@@ -1,0 +1,170 @@
+package br.com.gaautoeletrica.c4launcher;
+
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/** Testa a navegação no PC: leitura das respostas reais (fixtures), textos e uma viagem simulada. */
+public class NavTest {
+    static int fails = 0;
+
+    static void check(boolean ok, String what) {
+        System.out.println((ok ? "  ok  " : "  FALHOU ") + what);
+        if (!ok) fails++;
+    }
+
+    static String read(String f) throws Exception {
+        return new String(Files.readAllBytes(Paths.get("fixtures", f)), StandardCharsets.UTF_8);
+    }
+
+    public static void main(String[] a) throws Exception {
+        System.out.println("== 15. JSON");
+        Object j = Json.parse("{\"a\":[1,2.5,-3e2],\"b\":\"S\\u00e3o \\\"P\\\"\",\"c\":null,\"d\":true}");
+        check(Json.list(j, "a").size() == 3 && ((Double) Json.list(j, "a").get(2)) == -300, "números e listas");
+        check("São \"P\"".equals(Json.str(j, "b")), "texto com acento e aspas");
+        check(Json.str(j, "c") == null && "true".equals(Json.str(j, "d")), "null e booleano");
+        boolean threw = false;
+        try { Json.parse("{\"a\":1,}x"); } catch (RuntimeException e) { threw = true; }
+        check(threw, "JSON quebrado dá erro");
+
+        System.out.println("== 16. Geometria e mapa");
+        double[] p = Geo.decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@");
+        check(p.length == 6 && Math.abs(p[0] - 38.5) < 1e-9 && Math.abs(p[1] + 120.2) < 1e-9
+                && Math.abs(p[4] - 43.252) < 1e-9 && Math.abs(p[5] + 126.453) < 1e-9, "polilinha do exemplo do Google");
+        check((int) Geo.tileX(-47.8825, 15) == 12025 && (int) Geo.tileY(-15.7942, 15) == 17840, "bloco de Brasília no zoom 15");
+        check(Math.abs(Geo.latOf(Geo.tileY(-15.7942, 17), 17) + 15.7942) < 1e-9
+                && Math.abs(Geo.lonOf(Geo.tileX(-47.8825, 17), 17) + 47.8825) < 1e-9, "ida e volta lat/lon ↔ bloco");
+        double d = Geo.distance(-15.7942, -47.8825, -15.8370, -47.9028);
+        check(d > 5200 && d < 5400, "distância em linha reta (" + Math.round(d) + " m)");
+        check(Geo.fmtDistance(347).equals("350 m") && Geo.fmtDistance(64).equals("60 m")
+                && Geo.fmtDistance(1234).equals("1,2 km") && Geo.fmtDistance(15400).equals("15 km"), "distância na tela");
+        check(Geo.fmtDuration(500).equals("8 min") && Geo.fmtDuration(3900).equals("1 h 05"), "tempo na tela");
+        check(Nav.spokenDistance(310).equals("300 metros") && Nav.spokenDistance(1000).equals("1 quilômetro")
+                && Nav.spokenDistance(1480).equals("1,5 quilômetros") && Nav.spokenDistance(12345).equals("12 quilômetros")
+                && Nav.spokenDistance(42).equals("40 metros"), "distância falada");
+        check(Nav.spokenDuration(500).equals("8 minutos") && Nav.spokenDuration(3600).equals("1 hora")
+                && Nav.spokenDuration(3900).equals("1 hora e 5 minutos"), "tempo falado");
+
+        System.out.println("== 17. Busca (Nominatim)");
+        List<Places.Place> found = Places.parseNominatim(read("nominatim_busca.json"));
+        check(found.size() == 3, "3 resultados");
+        check(found.get(1).name.equals("Parque da Cidade Dona Sarah Kubitschek")
+                && found.get(1).detail.contains("Brasília"), "nome e cidade: " + found.get(1).name + " — " + found.get(1).detail);
+        Places.Place back = Places.Place.parse(found.get(1).serialize());
+        check(back != null && back.name.equals(found.get(1).name) && back.lat == found.get(1).lat, "salvar e ler Casa/Trabalho");
+        check(Places.Place.parse("lixo") == null && Places.Place.parse(null) == null, "Casa vazia");
+        List<Places.Place> fuel = Places.parseNominatim(read("nominatim_postos.json"));
+        Places.sortByDistance(fuel, -15.7942, -47.8825);
+        check(fuel.size() == 15, "15 postos");
+        boolean sorted = true;
+        for (int i = 1; i < fuel.size(); i++) if (fuel.get(i).distance < fuel.get(i - 1).distance) sorted = false;
+        check(sorted && fuel.get(0).distance < 2000, "postos em ordem de distância (o mais perto a " + Math.round(fuel.get(0).distance) + " m: " + fuel.get(0).name + ")");
+        boolean unnamed = false;
+        for (Places.Place f : fuel) if (f.name.equals("Posto")) unnamed = true;
+        check(unnamed, "posto sem nome aparece como \"Posto\"");
+
+        System.out.println("== 18. Rota (OSRM)");
+        Route r = Route.parseOsrm(read("osrm_rota.json"));
+        check(r.steps.size() == 15, "15 manobras");
+        check(Math.abs(r.length - r.distance) / r.distance < 0.03, "linha (" + Math.round(r.length) + " m) bate com a distância (" + Math.round(r.distance) + " m)");
+        check(r.steps.get(r.steps.size() - 1).along > r.length * 0.97, "última manobra no fim da linha");
+        check(Math.abs(r.timeAt(r.length) - r.duration) < 1, "tempo total");
+        Route.Step eor = r.steps.get(2);
+        check(Nav.sentence(eor, 200.0).equals("Em 200 metros, no fim da via, vire à esquerda no Eixo W Central"), Nav.sentence(eor, 200.0));
+        Route.Step merge = r.steps.get(13);
+        check(Nav.sentence(merge, null).equals("Entre na Estrada Parque das Nações"), Nav.sentence(merge, null));
+        Route.Step ramp = r.steps.get(6);
+        check(Nav.sentence(ramp, null).equals("Pegue o acesso à direita"), Nav.sentence(ramp, null));
+        check(!r.steps.get(3).significant() && r.steps.get(2).significant(), "\"novo nome\" não é manobra");
+        check(r.steps.get(14).action().equals("O destino está à esquerda"), "chegada");
+        check(Route.article("Rua X").equals("na") && Route.article("Eixo W Sul").equals("no")
+                && Route.article("L2 Sul").equals("em") && Route.article("DF-004").equals("na")
+                && Route.article("Avenida Amazonas").equals("na"), "artigo da via (na/no/em)");
+        boolean err = false;
+        try { Route.parseOsrm("{\"code\":\"NoRoute\",\"message\":\"x\"}"); } catch (IllegalStateException e) { err = e.getMessage().contains("caminho"); }
+        check(err, "sem caminho: mensagem clara");
+
+        Route rb = Route.parseOsrm(read("osrm_rotatoria.json"));
+        Route.Step rot = new Route.Step("rotary", "right", 2, "Avenida Amazonas", 0, 0, 0, 0);
+        check(Nav.sentence(rot, 150.0).equals("Em 150 metros, na rotatória, pegue a 2ª saída para Avenida Amazonas"), Nav.sentence(rot, 150.0));
+        check(!rb.steps.get(3).significant(), "sair da rotatória não é aviso separado");
+
+        System.out.println("== 19. Viagem simulada (Brasília, 40 km/h)");
+        List<String> said = drive(r, 40, 0, null);
+        for (String s : said) System.out.println("       » " + s);
+        check(said.get(0).startsWith("Rota calculada: 7,4 quilômetros, cerca de 9 minutos"), "começa com o resumo");
+        check(contains(said, "vire à esquerda no Eixo W Central"), "avisa o fim da via no Eixo W");
+        check(contains(said, "Entre na Estrada Parque das Nações"), "avisa a entrada na DF-004");
+        check(said.get(said.size() - 1).equals("Você chegou ao destino"), "termina com a chegada");
+        check(!contains(said, "Continue"), "não fala \"continue\" à toa");
+        check(!contains(said, "siga em frente em S3") && !contains(said, "Siga em frente"), "não fala \"siga em frente\" em cruzamento");
+        boolean noRepeat = true;
+        for (int i = 1; i < said.size(); i++) if (said.get(i).equals(said.get(i - 1))) noRepeat = false;
+        check(noRepeat, "nunca repete a mesma frase em seguida");
+
+        System.out.println("== 20. Saiu da rota");
+        Nav n = new Nav(r, "Teste");
+        n.update(r.pts[0], r.pts[1], 30, 10);
+        n.update(r.pts[20], r.pts[21], 30, 10);
+        check(!n.offRoute, "na rota");
+        double offLat = r.pts[20] + 0.003; // ~330 m ao norte
+        n.update(offLat, r.pts[21], 30, 10);
+        n.update(offLat, r.pts[21], 30, 10);
+        check(!n.offRoute, "1-2 leituras fora: espera (pode ser o GPS)");
+        n.update(offLat, r.pts[21], 30, 10);
+        check(n.offRoute, "3 leituras fora: recalcula");
+        n.update(r.pts[22], r.pts[23], 30, 10);
+        check(!n.offRoute, "voltou para a rota");
+
+        System.out.println("== 21. GPS ruim (±15 m) e rodovia (90 km/h)");
+        List<String> noisy = drive(r, 40, 15, new java.util.Random(7));
+        check(noisy.get(noisy.size() - 1).equals("Você chegou ao destino") && noisy.size() < said.size() + 4,
+                "com GPS oscilando chega igual (" + noisy.size() + " falas)");
+        List<String> fast = drive(r, 90, 0, null);
+        check(fast.get(0).startsWith("Rota calculada"), "rápido: começa com o resumo");
+        check(contains(fast, "Em 1 quilômetro") || contains(fast, "Em 600 metros"), "rápido: avisa mais cedo");
+
+        System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
+        if (fails > 0) System.exit(1);
+    }
+
+    static boolean contains(List<String> l, String part) {
+        for (String s : l) if (s.contains(part)) return true;
+        return false;
+    }
+
+    /** Anda pela linha da rota de 5 em 5 m (GPS a cada ~1 s) e junta o que seria falado. */
+    static List<String> drive(Route r, double kmh, double noise, java.util.Random rnd) {
+        Nav nav = new Nav(r, "Destino");
+        List<String> out = new ArrayList<>();
+        double step = kmh / 3.6; // metros por leitura de 1 s
+        for (double at = 0; at <= r.length + 10 && !nav.arrived; at += step) {
+            double[] ll = pointAt(r, Math.min(at, r.length));
+            double lat = ll[0], lon = ll[1];
+            if (rnd != null) {
+                lat += rnd.nextGaussian() * noise / 111000;
+                lon += rnd.nextGaussian() * noise / 107000;
+            }
+            String s = nav.update(lat, lon, kmh, noise);
+            if (s != null) out.add(s);
+        }
+        return out;
+    }
+
+    static double[] pointAt(Route r, double along) {
+        for (int k = 1; k < r.cum.length; k++) {
+            if (r.cum[k] >= along) {
+                double f = (along - r.cum[k - 1]) / Math.max(1e-9, r.cum[k] - r.cum[k - 1]);
+                return new double[]{r.pts[2 * k - 2] + f * (r.pts[2 * k] - r.pts[2 * k - 2]),
+                        r.pts[2 * k - 1] + f * (r.pts[2 * k + 1] - r.pts[2 * k - 1])};
+            }
+        }
+        return new double[]{r.destLat, r.destLon};
+    }
+
+    @SuppressWarnings("unused")
+    static Map<String, Object> unused() { return null; }
+}

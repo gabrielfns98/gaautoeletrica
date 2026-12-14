@@ -33,12 +33,17 @@ final class Prefs {
 
     // ------------------------------------------------------------ visual
 
-    static final int THEME_CLASSIC = 0, THEME_GARAGE = 1;
-    static final String[] THEME_NAMES = {"Clássico", "Garagem"};
+    static final int THEME_CLASSIC = 0, THEME_GARAGE = 1, THEME_PANEL = 2;
+    static final String[] THEME_NAMES = {"Clássico", "Garagem", "Painel"};
 
     int theme() {
         int t = p.getInt("theme", THEME_GARAGE);
-        return t == THEME_GARAGE ? THEME_GARAGE : THEME_CLASSIC;
+        return t == THEME_GARAGE || t == THEME_PANEL ? t : THEME_CLASSIC;
+    }
+
+    /** Ordem do botão "trocar visual". */
+    static int nextTheme(int t) {
+        return t == THEME_CLASSIC ? THEME_GARAGE : t == THEME_GARAGE ? THEME_PANEL : THEME_CLASSIC;
     }
 
     void setTheme(int t) { p.edit().putInt("theme", t).apply(); }
@@ -233,4 +238,35 @@ final class Prefs {
     void setLastLocation(double lat, double lon) {
         p.edit().putFloat("last_lat", (float) lat).putFloat("last_lon", (float) lon).apply();
     }
+
+    // ------------------------------------------------------------ navegação (visual Painel)
+
+    static final int NAV_MAPS = 0, NAV_WAZE = 1;
+
+    /** App para mandar a rota: Google Maps ou Waze. */
+    int navApp() { return p.getInt("nav_app", NAV_WAZE); }
+
+    void setNavApp(int a) { p.edit().putInt("nav_app", a).apply(); }
+
+    /** Casa ("home") ou Trabalho ("work"); null se ainda não foi salvo. */
+    Places.Place place(String key) { return Places.Place.parse(p.getString("place_" + key, null)); }
+
+    void setPlace(String key, Places.Place pl) {
+        p.edit().putString("place_" + key, pl == null ? null : pl.serialize()).apply();
+    }
+
+    /** Voz da navegação do cartão (independe dos outros avisos falados). */
+    boolean navVoice() { return p.getBoolean("nav_voice", true); }
+
+    void setNavVoice(boolean v) { p.edit().putBoolean("nav_voice", v).apply(); }
+
+    /** Já pediu "permitir o tempo todo" (localização em segundo plano, Android 10+). */
+    boolean askedBackgroundLocation() { return p.getBoolean("asked_bg_location", false); }
+
+    void setAskedBackgroundLocation() { p.edit().putBoolean("asked_bg_location", true).apply(); }
+
+    /** Zoom do mapa da tela inicial. */
+    int mapZoom() { return p.getInt("map_zoom", 16); }
+
+    void setMapZoom(int z) { p.edit().putInt("map_zoom", z).apply(); }
 }

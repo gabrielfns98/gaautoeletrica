@@ -11,9 +11,11 @@ import android.view.View;
 final class Glyph extends View {
     static final int NAV = 0, WAZE = 1, MUSIC = 2, RADIO = 3, PHONE = 4, VIDEO = 5, CAMERA = 6,
             SETTINGS = 7, PREV = 8, PLAY = 9, NEXT = 10, APPS = 11, PALETTE = 12, CLOSE = 13, RESET = 14,
-            PLUG = 15, LIST = 16, FUEL = 17, ENGINE = 18, GAUGE = 19, MORE = 20;
+            PLUG = 15, LIST = 16, FUEL = 17, ENGINE = 18, GAUGE = 19, MORE = 20,
+            SEARCH = 21, HOME = 22, PIN = 23, PLUS = 24, MINUS = 25, LOCATE = 26, SOUND = 27, MUTE = 28,
+            PAUSE = 29, PLAY_ONLY = 30, STAR = 31;
 
-    private final int kind;
+    private int kind;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path p = new Path();
@@ -28,6 +30,12 @@ final class Glyph extends View {
         stroke.setStrokeWidth(1.7f);
         fill.setStyle(Paint.Style.FILL);
         setColor(color);
+    }
+
+    void setKind(int k) {
+        if (k == kind) return;
+        kind = k;
+        invalidate();
     }
 
     void setColor(int color) {
@@ -162,6 +170,66 @@ final class Glyph extends View {
                 c.drawCircle(5, 12, 1.8f, fill);
                 c.drawCircle(12, 12, 1.8f, fill);
                 c.drawCircle(19, 12, 1.8f, fill);
+                break;
+            case SEARCH:
+                c.drawCircle(10.5f, 10.5f, 6.5f, stroke);
+                c.drawLine(15.3f, 15.3f, 20.5f, 20.5f, stroke);
+                break;
+            case HOME:
+                p.moveTo(3.5f, 11); p.lineTo(12, 3.8f); p.lineTo(20.5f, 11);
+                c.drawPath(p, stroke);
+                p.reset();
+                p.moveTo(6, 9.5f); p.lineTo(6, 20); p.lineTo(10, 20); p.lineTo(10, 14.5f); p.lineTo(14, 14.5f);
+                p.lineTo(14, 20); p.lineTo(18, 20); p.lineTo(18, 9.5f);
+                c.drawPath(p, stroke);
+                break;
+            case PIN:
+                p.moveTo(12, 21.5f); p.cubicTo(7, 16, 5, 12.5f, 5, 9.5f); p.cubicTo(5, 5.5f, 8, 2.5f, 12, 2.5f);
+                p.cubicTo(16, 2.5f, 19, 5.5f, 19, 9.5f); p.cubicTo(19, 12.5f, 17, 16, 12, 21.5f); p.close();
+                c.drawPath(p, stroke);
+                c.drawCircle(12, 9.5f, 2.6f, stroke);
+                break;
+            case PLUS:
+                c.drawLine(5, 12, 19, 12, stroke); c.drawLine(12, 5, 12, 19, stroke);
+                break;
+            case MINUS:
+                c.drawLine(5, 12, 19, 12, stroke);
+                break;
+            case LOCATE: // mira: voltar para o carro
+                c.drawCircle(12, 12, 6.5f, stroke);
+                c.drawCircle(12, 12, 2.2f, fill);
+                c.drawLine(12, 2, 12, 5.5f, stroke); c.drawLine(12, 18.5f, 12, 22, stroke);
+                c.drawLine(2, 12, 5.5f, 12, stroke); c.drawLine(18.5f, 12, 22, 12, stroke);
+                break;
+            case SOUND:
+            case MUTE:
+                p.moveTo(3.5f, 9); p.lineTo(7.5f, 9); p.lineTo(12.5f, 4.5f); p.lineTo(12.5f, 19.5f);
+                p.lineTo(7.5f, 15); p.lineTo(3.5f, 15); p.close();
+                c.drawPath(p, stroke);
+                if (kind == SOUND) {
+                    r.set(11, 8, 17, 16); c.drawArc(r, -55, 110, false, stroke);
+                    r.set(11, 4.5f, 21, 19.5f); c.drawArc(r, -55, 110, false, stroke);
+                } else {
+                    c.drawLine(16, 9, 21, 15, stroke); c.drawLine(21, 9, 16, 15, stroke);
+                }
+                break;
+            case PAUSE:
+                r.set(6.5f, 5, 10, 19); c.drawRoundRect(r, 1, 1, fill);
+                r.set(14, 5, 17.5f, 19); c.drawRoundRect(r, 1, 1, fill);
+                break;
+            case PLAY_ONLY:
+                p.moveTo(7, 4.5f); p.lineTo(19.5f, 12); p.lineTo(7, 19.5f); p.close();
+                c.drawPath(p, fill);
+                break;
+            case STAR:
+                for (int i = 0; i < 10; i++) {
+                    double a = -Math.PI / 2 + Math.PI / 5 * i;
+                    float rr = i % 2 == 0 ? 9.5f : 4f;
+                    float x = 12 + (float) Math.cos(a) * rr, y = 12.8f + (float) Math.sin(a) * rr;
+                    if (i == 0) p.moveTo(x, y); else p.lineTo(x, y);
+                }
+                p.close();
+                c.drawPath(p, stroke);
                 break;
             case RESET:
                 r.set(4.5f, 4.5f, 19.5f, 19.5f);

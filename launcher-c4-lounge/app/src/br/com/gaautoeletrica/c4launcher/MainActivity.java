@@ -60,6 +60,9 @@ public class MainActivity extends Activity {
     private View musicGlyphBox;
     private TextView musicName;
 
+    // Visual "Painel"
+    private PanelHome panel;
+
     private LocationManager locationManager;
     private long lastFixAt;
     private boolean listening;
@@ -98,6 +101,7 @@ public class MainActivity extends Activity {
         updateClock();
         NightLight.apply(this);
         if (tilesDirty) refreshTiles();
+        if (panel != null) panel.refresh(); // ex.: acabou de liberar o acesso a notificações
         startSpeed();
         Obd.addListener(obdRefresher);
         resumed = true;
@@ -129,6 +133,7 @@ public class MainActivity extends Activity {
         super.onDestroy();
         try { unregisterReceiver(packageReceiver); } catch (IllegalArgumentException ignored) {}
         handler.removeCallbacksAndMessages(null);
+        if (panel != null) panel.detach();
     }
 
     @Override
@@ -181,6 +186,10 @@ public class MainActivity extends Activity {
                 / getResources().getDisplayMetrics().density;
         k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
 
+        if (panel != null) {
+            panel.detach();
+            panel = null;
+        }
         garage = prefs.theme() == Prefs.THEME_GARAGE;
         garageSpark = null;
         musicIcon = null;
@@ -190,6 +199,21 @@ public class MainActivity extends Activity {
         java.util.Arrays.fill(tileGlyphs, null);
         java.util.Arrays.fill(tileTitles, null);
         java.util.Arrays.fill(tileSubtitles, null);
+        if (prefs.theme() == Prefs.THEME_PANEL) {
+            panel = new PanelHome(this, prefs, panelHost, accent, k);
+            setContentView(panel.build());
+            clock = panel.clock;
+            date = panel.date;
+            speed = panel.speed;
+            speedUnit = panel.speedUnit;
+            gpsStatus = panel.gpsStatus;
+            obdValue = panel.obdValue;
+            obdUnit = panel.obdUnit;
+            obdSub = panel.obdSub;
+            panel.attach();
+            tilesDirty = true;
+            return;
+        }
         if (garage) {
             setContentView(buildGarage());
             tilesDirty = true;
@@ -408,6 +432,7 @@ public class MainActivity extends Activity {
         if (resumed) ObdActivity.maybeShowSummary(this, false);
         if (garageSpark != null) garageSpark.setValues(avgTrend());
         updateSpeedText();
+        if (panel != null) panel.updateCar(Obd.connected ? rangeKm : Double.NaN);
     }
 
     /** Média da viagem a cada 10 s (últimos 20 min) para o gráfico do cartão: curva suave. */
@@ -530,7 +555,7 @@ public class MainActivity extends Activity {
     private void showVisualDialog() {
         final boolean on = prefs.bootSplash();
         final int theme = prefs.theme();
-        String other = Prefs.THEME_NAMES[theme == Prefs.THEME_GARAGE ? Prefs.THEME_CLASSIC : Prefs.THEME_GARAGE];
+        String other = Prefs.THEME_NAMES[Prefs.nextTheme(theme)];
         String[] items = {
                 "Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other,
                 "Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar",
@@ -545,8 +570,9 @@ public class MainActivity extends Activity {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
                         switch (which) {
                             case 0:
-                                prefs.setTheme(theme == Prefs.THEME_GARAGE ? Prefs.THEME_CLASSIC : Prefs.THEME_GARAGE);
+                                prefs.setTheme(Prefs.nextTheme(theme));
                                 rebuild();
+                                showVisualDialog();
                                 break;
                             case 1:
                                 prefs.setAccentIndex((prefs.accentIndex() + 1) % Ui.ACCENTS.length);
@@ -1025,6 +1051,16 @@ public class MainActivity extends Activity {
         String[] labels = Slots.labels(getPackageManager(), apps);
         for (int i = 0; i < Slots.ALL.length; i++) {
             targets[i] = Slots.resolve(this, Slots.ALL[i], prefs, apps, labels);
+            if (panel != null) {
+                TextView l = panel.dockLabels[i];
+                if (l == null) continue;
+                boolean chosen = targets[i] != null && targets[i].chosen;
+                String name = chosen ? String.valueOf(targets[i].label) : Slots.ALL[i].title;
+                l.setText(name);
+                l.setTextColor(targets[i] == null ? Ui.alpha(accent, 0.9f) : PanelHome.DIM);
+                ((View) l.getParent()).setContentDescription(name);
+                continue;
+            }
             if (garage) {
                 if (tileTitles[i] == null) continue;
                 boolean hasIcon = targets[i] != null && targets[i].icon != null;
@@ -1147,6 +1183,36 @@ public class MainActivity extends Activity {
         }
     };
 
+    // ---------------------------------------------------------------- visual Painel
+
+    private final PanelHome.Host panelHost = new PanelHome.Host() {
+        @Override public void openTile(int i) { MainActivity.this.openTile(i); }
+        @Override public void pickApp(Slots.Slot s) { MainActivity.this.pickApp(s); }
+        @Override public void openApps() { startActivity(new Intent(MainActivity.this, AppsActivity.class)); }
+        @Override public void showVisual() { showVisualDialog(); }
+        @Override public void openObd() { MainActivity.this.openObd(); }
+        @Override public void speedTap() {
+            if (Obd.connected || hasLocationPermission()) MainActivity.this.openObd();
+            else onSpeedPermissionTap();
+        }
+        @Override public void mediaKey(int keyCode) { sendMediaKey(keyCode); }
+        @Override public void openClock() { openClockApp(); }
+        @Override public View.OnLongClickListener sportLongPress() { return sportLongPress; }
+        @Override public void askBackgroundLocation() {
+            if (Build.VERSION.SDK_INT < 29 || prefs.askedBackgroundLocation()) return;
+            String bg = "android.permission.ACCESS_BACKGROUND_LOCATION";
+            if (checkSelfPermission(bg) == PackageManager.PERMISSION_GRANTED) return;
+            prefs.setAskedBackgroundLocation();
+            Toast.makeText(MainActivity.this, "Escolha \"Permitir o tempo todo\" para a navegação seguir com outro app na tela",
+                    Toast.LENGTH_LONG).show();
+            requestPermissions(new String[]{bg}, REQ_LOCATION);
+        }
+        @Override public String musicAppName() {
+            int m = slotIndex("music");
+            return m < 0 || targets[m] == null ? null : String.valueOf(targets[m].label);
+        }
+    };
+
     // ---------------------------------------------------------------- velocímetro GPS
 
     private boolean hasLocationPermission() {
@@ -1231,6 +1297,7 @@ public class MainActivity extends Activity {
     private void setGpsStatus(String s) {
         gpsStatusText = s;
         updateSpeedText();
+        if (panel != null) panel.setGpsChip("Sinal OK".equals(s));
     }
 
     private final Runnable staleCheck = new Runnable() {
@@ -1256,6 +1323,7 @@ public class MainActivity extends Activity {
             }
             updateSpeedText();
             setGpsStatus("Sinal OK");
+            if (panel != null) panel.onLocation(l);
         }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
         @Override public void onProviderEnabled(String p) { startSpeed(); }

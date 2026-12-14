@@ -62,6 +62,13 @@ final class GarageBackdrop extends View {
     private float level;
     private ValueAnimator anim;
     private boolean pressedOnCar;
+    /** Dentro do cartão do visual Painel: o render ocupa a largura do cartão, deslocado como na prévia. */
+    private boolean card;
+
+    void setCardMode(boolean c) {
+        card = c;
+        invalidate();
+    }
 
     GarageBackdrop(Context c, int accent, int mode, Prefs prefs) {
         super(c);
@@ -137,9 +144,9 @@ final class GarageBackdrop extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         if (renderOff == null) return super.onTouchEvent(e);
-        float s = coverScale();
-        float x = (e.getX() - (getWidth() - DW * s) / 2f) / s;
-        float y = (e.getY() - (getHeight() - DH * s) / 2f) / s;
+        float s = renderRect(getWidth(), getHeight());
+        float x = (e.getX() - photoRect.left) / s;
+        float y = (e.getY() - photoRect.top) / s;
         boolean onCar = x >= RENDER_CAR[0] && x <= RENDER_CAR[2] && y >= RENDER_CAR[1] && y <= RENDER_CAR[3];
         switch (e.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
@@ -191,9 +198,22 @@ final class GarageBackdrop extends View {
         super.onDetachedFromWindow();
     }
 
-    private void drawRender(Canvas c, int w, int h) {
+    /** Onde o render de 1280×720 fica na view (em photoRect); devolve a escala. */
+    private float renderRect(int w, int h) {
+        if (card) {
+            // Igual à prévia: 560×315 num cartão de 524 de largura, em (-34, -43).
+            float s = w * (560f / 524f) / DW;
+            float l = -w * 34f / 524f, t = -w * 43f / 524f;
+            photoRect.set(l, t, l + DW * s, t + DH * s);
+            return s;
+        }
         float s = coverScale();
         photoRect.set((w - DW * s) / 2f, (h - DH * s) / 2f, (w + DW * s) / 2f, (h + DH * s) / 2f);
+        return s;
+    }
+
+    private void drawRender(Canvas c, int w, int h) {
+        float s = renderRect(w, h);
         float lv = Math.max(0f, level);
         float img = Math.min(1f, lv);
         if (img < 1f) c.drawBitmap(renderOff, null, photoRect, photoPaint);

@@ -1,14 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="br.com.gaautoeletrica.c4launcher"
-    android:versionCode="22"
-    android:versionName="2.8.2">
+    android:versionCode="23"
+    android:versionName="2.9">
 
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="29" />
 
     <!-- Velocímetro GPS -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+    <!-- Navegação do mapa seguindo com outro app na frente (Android 10+: "permitir o tempo todo"). -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <!-- Computador de bordo OBD2: adaptador ELM327 Bluetooth ou Wi-Fi -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -73,6 +75,23 @@
         <service
             android:name=".ObdService"
             android:exported="false" />
+
+        <!-- Navegação do cartão do mapa (visual Painel). -->
+        <service
+            android:name=".NavService"
+            android:exported="false" />
+
+        <!-- Lê a instrução do Waze/Maps e a música tocando, depois que o usuário libera
+             "Acesso a notificações". Nada é guardado. -->
+        <service
+            android:name=".NavNotifications"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Central ligou: começa a procurar o OBD2 na hora. QUICKBOOT é o "ligar
              rápido" de algumas centrais, que não mandam BOOT_COMPLETED. -->

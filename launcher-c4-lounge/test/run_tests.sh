@@ -12,3 +12,6 @@ trap 'kill $MOCK $MOCK2 $MOCK3 2>/dev/null; rm -rf "$OUT"' EXIT
 sleep 0.5
 javac -nowarn -d "$OUT" $SRC/Fuel.java $SRC/Accum.java $SRC/Elm.java $SRC/Dtc.java $SRC/Alerts.java $SRC/FuelPlan.java $SRC/Eco.java $SRC/Sprint.java $SRC/Months.java $SRC/Maint.java $SRC/SpeedWarn.java $SRC/Sun.java $SRC/Speech.java $SRC/ObdEngine.java ObdEngineTest.java
 java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.ObdEngineTest "$PORT" $((PORT + 1)) $((PORT + 2))
+# Navegação: respostas reais do OSRM/Nominatim (fixtures/) e uma viagem simulada.
+javac -nowarn -encoding UTF-8 -d "$OUT" $SRC/Json.java $SRC/Geo.java $SRC/Places.java $SRC/Route.java $SRC/Nav.java NavTest.java
+java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.NavTest

@@ -1,0 +1,1424 @@
+package br.com.gaautoeletrica.c4launcher;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
+import android.content.Context;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.StateListDrawable;
+import android.location.Location;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.text.TextUtils;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.view.inputmethod.EditorInfo;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
+import java.util.List;
+
+/**
+ * Visual "Painel": mapa de verdade à esquerda (busca, rota e navegação falada), o carro em
+ * 3D com os dados do OBD2 e a música tocando à direita, e uma barra de apps embaixo.
+ */
+final class PanelHome {
+    interface Host {
+        void openTile(int i);
+        void pickApp(Slots.Slot s);
+        void openApps();
+        void showVisual();
+        void openObd();
+        void speedTap();
+        void mediaKey(int keyCode);
+        void openClock();
+        View.OnLongClickListener sportLongPress();
+        /** Android 10+: pede "permitir o tempo todo" para a navegação seguir com outro app na frente. */
+        void askBackgroundLocation();
+        String musicAppName();
+    }
+
+    static final int BG = 0xFF0B0C0E, CARD = 0xFF16181C, CHIP = 0xFF24272C, CHIP_ON = 0xFF33373D,
+            TEXT = 0xFFECEDEF, SOFT = 0xFFC9CDD2, DIM = 0xFF8B9097, FAINT = 0xFF6E737A, DOCK = 0xFF121417,
+            LINE = 0x0FFFFFFF, GREEN = 0xFF46C27A, RED = 0xFFFF6B5E;
+
+    private final Activity a;
+    private final Prefs prefs;
+    private final Host host;
+    private final int accent;
+    private final float k;
+    private final Handler handler = new Handler();
+    private final Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
+    private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+
+    // Campos que a MainActivity atualiza (mesmos nomes dos outros visuais).
+    TextView clock, date, speed, speedUnit, gpsStatus, obdValue, obdUnit, obdSub;
+    final TextView[] dockLabels = new TextView[Slots.ALL.length];
+
+    private TextView obdChip, gpsChip;
+
+    // Mapa
+    private MapView map;
+    private View searchPill, recenter, quickRow, navRow, sheet, results, zoomBox;
+    private TextView segMaps, segWaze, statusPill;
+    private LinearLayout banner;
+    private TurnArrow bannerArrow;
+    private ImageView bannerIcon;
+    private TextView bannerDist, bannerText, bannerEta, bannerFrom;
+    private TextView sheetTitle, sheetSub, sheetStart, sheetExt;
+    private TextView resultsTitle;
+    private LinearLayout resultsList;
+    private Glyph soundGlyph;
+    private TextView extChip;
+    private List<Places.Place> shown; // resultados na lista / pinos
+    private Route drawnRoute;
+    private boolean navWasOn;
+
+    // Carro
+    private TextView carStatus, statMotor, statBatt, statRange;
+
+    // Música
+    private ImageView artImage;
+    private View artGlyph;
+    private TextView mediaSrc, mediaTitle, mediaArtist, timeNow, timeEnd;
+    private Progress progress;
+    private Glyph playGlyph;
+    private View progressBox;
+
+    PanelHome(Activity a, Prefs prefs, Host host, int accent, float k) {
+        this.a = a;
+        this.prefs = prefs;
+        this.host = host;
+        this.accent = accent;
+        this.k = k;
+    }
+
+    // ------------------------------------------------------------ medidas e peças
+
+    private int px(float v) { return Ui.dp(a, v * k); }
+
+    private TextView text(String s, float size, boolean med, int color) {
+        TextView t = new TextView(a);
+        t.setText(s);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * k);
+        t.setTypeface(med ? medium : regular);
+        t.setTextColor(color);
+        t.setIncludeFontPadding(false);
+        return t;
+    }
+
+    private TextView oneLine(String s, float size, boolean med, int color) {
+        TextView t = text(s, size, med, color);
+        t.setSingleLine(true);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        return t;
+    }
+
+    private Drawable chipBg(int fill, int radius) {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(CHIP_ON, 0, 0, px(radius)));
+        s.addState(new int[]{}, Ui.rect(fill, 0, 0, px(radius)));
+        return s;
+    }
+
+    private FrameLayout.LayoutParams at(int w, int h, int gravity, float l, float t, float r, float b) {
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(w, h, gravity);
+        lp.setMargins(px(l), px(t), px(r), px(b));
+        return lp;
+    }
+
+    /** Botão "pílula" com ícone e texto. */
+    private TextView chip(int glyph, String label) {
+        TextView t = text(label, 15, false, 0xFFD5D8DC);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(px(14), 0, px(16), 0);
+        t.setBackgroundDrawable(chipBg(CHIP, 12));
+        t.setClickable(true);
+        if (glyph >= 0) {
+            GlyphDrawable d = new GlyphDrawable(a, glyph, SOFT, px(18));
+            t.setCompoundDrawables(d, null, null, null);
+            t.setCompoundDrawablePadding(px(8));
+        }
+        return t;
+    }
+
+    // ------------------------------------------------------------ montagem
+
+    View build() {
+        FrameLayout root = new FrameLayout(a);
+        root.setBackgroundColor(BG);
+        root.addView(buildTop(), at(-1, px(44), Gravity.TOP, 28, 0, 28, 0));
+        root.addView(buildMap(), at(px(700), px(548), Gravity.TOP | Gravity.LEFT, 20, 48, 0, 0));
+        root.addView(buildCar(), at(px(524), px(300), Gravity.TOP | Gravity.LEFT, 736, 48, 0, 0));
+        root.addView(buildMedia(), at(px(524), px(236), Gravity.TOP | Gravity.LEFT, 736, 360, 0, 0));
+        root.addView(buildDock(), at(-1, px(112), Gravity.BOTTOM, 0, 0, 0, 0));
+        return root;
+    }
+
+    private View buildTop() {
+        LinearLayout top = new LinearLayout(a);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        clock = text("00:00", 16, true, TEXT);
+        clock.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.openClock(); }
+        });
+        top.addView(clock);
+        date = text("", 14, false, DIM);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.setMargins(px(16), 0, 0, 0);
+        top.addView(date, dl);
+        top.addView(new View(a), new LinearLayout.LayoutParams(0, 1, 1f));
+
+        obdChip = text("OBD2", 14, false, DIM);
+        GlyphDrawable og = new GlyphDrawable(a, Glyph.GAUGE, DIM, px(17));
+        obdChip.setCompoundDrawables(og, null, null, null);
+        obdChip.setCompoundDrawablePadding(px(6));
+        obdChip.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.openObd(); }
+        });
+        top.addView(obdChip);
+        gpsChip = text("GPS", 14, false, DIM);
+        gpsChip.setCompoundDrawables(new GlyphDrawable(a, Glyph.LOCATE, DIM, px(16)), null, null, null);
+        gpsChip.setCompoundDrawablePadding(px(6));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
+        gl.setMargins(px(18), 0, 0, 0);
+        top.addView(gpsChip, gl);
+        return top;
+    }
+
+    // ------------------------------------------------------------ mapa
+
+    private View buildMap() {
+        RoundFrame card = new RoundFrame(a, px(16), 0xFF1A1D21);
+        // Rota na cor de destaque; com o destaque branco, azul (branco some no mapa).
+        int lum = ((accent >> 16) & 0xFF) + ((accent >> 8) & 0xFF) + (accent & 0xFF);
+        map = new MapView(a, lum > 600 ? 0xFF4C8DF6 : accent, prefs.mapZoom());
+        map.setListener(new MapView.Listener() {
+            @Override public void onFollowChanged(boolean follow) { recenter.setVisibility(follow ? View.GONE : View.VISIBLE); }
+            @Override public void onPinTapped(int i) {
+                if (shown != null && i < shown.size()) preview(shown.get(i));
+            }
+        });
+        card.addView(map, new FrameLayout.LayoutParams(-1, -1));
+
+        // Busca
+        TextView search = chip(Glyph.SEARCH, "Buscar destino");
+        search.setTextColor(DIM);
+        search.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16 * k);
+        search.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { showSearch(null); }
+        });
+        searchPill = search;
+        card.addView(search, at(px(420), px(48), Gravity.TOP | Gravity.LEFT, 16, 16, 0, 0));
+
+        // Faixa da navegação (substitui a busca)
+        card.addView(buildBanner(), at(px(440), -2, Gravity.TOP | Gravity.LEFT, 16, 16, 0, 0));
+
+        // Maps | Waze
+        LinearLayout seg = new LinearLayout(a);
+        seg.setOrientation(LinearLayout.HORIZONTAL);
+        seg.setBackgroundDrawable(Ui.rect(CHIP, 0, 0, px(12)));
+        seg.setPadding(px(4), px(4), px(4), px(4));
+        segMaps = segItem("Maps", Prefs.NAV_MAPS);
+        segWaze = segItem("Waze", Prefs.NAV_WAZE);
+        seg.addView(segMaps, new LinearLayout.LayoutParams(-2, -1));
+        seg.addView(segWaze, new LinearLayout.LayoutParams(-2, -1));
+        card.addView(seg, at(-2, px(48), Gravity.TOP | Gravity.RIGHT, 0, 16, 16, 0));
+        paintSeg();
+
+        // Aviso (calculando, erro)
+        statusPill = text("", 14, false, TEXT);
+        statusPill.setBackgroundDrawable(Ui.rect(0xE6202328, 0, 0, px(10)));
+        statusPill.setPadding(px(14), px(9), px(14), px(9));
+        statusPill.setVisibility(View.GONE);
+        card.addView(statusPill, at(-2, -2, Gravity.TOP | Gravity.LEFT, 16, 76, 16, 0));
+
+        // Casa / Trabalho / Postos
+        LinearLayout quick = new LinearLayout(a);
+        quick.setOrientation(LinearLayout.HORIZONTAL);
+        quick.addView(placeChip(Glyph.HOME, "Casa", "home"), new LinearLayout.LayoutParams(-2, px(44)));
+        quick.addView(placeChip(Glyph.PIN, "Trabalho", "work"), spaced());
+        TextView fuel = chip(Glyph.FUEL, "Postos");
+        fuel.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { findFuel(); }
+        });
+        quick.addView(fuel, spaced());
+        quickRow = quick;
+        card.addView(quick, at(-2, -2, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0, 16));
+
+        // Navegando: encerrar, voz, mandar para o Waze/Maps
+        LinearLayout nr = new LinearLayout(a);
+        nr.setOrientation(LinearLayout.HORIZONTAL);
+        TextView end = chip(Glyph.CLOSE, "Encerrar");
+        end.setTextColor(RED);
+        end.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { endNav(); }
+        });
+        nr.addView(end, new LinearLayout.LayoutParams(-2, px(44)));
+        FrameLayout snd = new FrameLayout(a);
+        snd.setBackgroundDrawable(chipBg(CHIP, 12));
+        snd.setClickable(true);
+        snd.setContentDescription("Voz da navegação");
+        soundGlyph = new Glyph(a, prefs.navVoice() ? Glyph.SOUND : Glyph.MUTE, SOFT);
+        snd.addView(soundGlyph, new FrameLayout.LayoutParams(px(22), px(22), Gravity.CENTER));
+        snd.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs.setNavVoice(!prefs.navVoice());
+                soundGlyph.setKind(prefs.navVoice() ? Glyph.SOUND : Glyph.MUTE);
+                Toast.makeText(a, prefs.navVoice() ? "Voz ligada" : "Voz desligada", Toast.LENGTH_SHORT).show();
+            }
+        });
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(px(48), px(44));
+        sl.setMargins(px(8), 0, 0, 0);
+        nr.addView(snd, sl);
+        extChip = chip(-1, "");
+        extChip.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Places.Place d = NavState.dest;
+                if (d != null) handOff(d);
+            }
+        });
+        nr.addView(extChip, spaced());
+        navRow = nr;
+        card.addView(nr, at(-2, -2, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0, 16));
+
+        // Zoom e centralizar
+        LinearLayout zoom = new LinearLayout(a);
+        zoom.setOrientation(LinearLayout.VERTICAL);
+        zoom.setBackgroundDrawable(Ui.rect(CHIP, 0, 0, px(12)));
+        zoom.addView(zoomButton(Glyph.PLUS, 1), new LinearLayout.LayoutParams(px(44), px(44)));
+        View line = new View(a);
+        line.setBackgroundColor(CHIP_ON);
+        zoom.addView(line, new LinearLayout.LayoutParams(-1, Math.max(1, px(1))));
+        zoom.addView(zoomButton(Glyph.MINUS, -1), new LinearLayout.LayoutParams(px(44), px(44)));
+        zoomBox = zoom;
+        card.addView(zoom, at(-2, -2, Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16));
+        FrameLayout rc = new FrameLayout(a);
+        rc.setBackgroundDrawable(chipBg(CHIP, 12));
+        rc.setClickable(true);
+        rc.setContentDescription("Voltar para o carro");
+        rc.addView(new Glyph(a, Glyph.LOCATE, SOFT), new FrameLayout.LayoutParams(px(22), px(22), Gravity.CENTER));
+        rc.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (!map.hasCar()) Toast.makeText(a, "Esperando o sinal do GPS", Toast.LENGTH_SHORT).show();
+                map.setFollow(true);
+            }
+        });
+        rc.setVisibility(View.GONE);
+        recenter = rc;
+        card.addView(rc, at(px(44), px(44), Gravity.BOTTOM | Gravity.RIGHT, 0, 0, 16, 16 + 89 + 10));
+
+        card.addView(buildSheet(), at(px(440), -2, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0, 16));
+        card.addView(buildResults(), at(px(420), -1, Gravity.TOP | Gravity.LEFT, 16, 76, 0, 16));
+        return card;
+    }
+
+    private LinearLayout.LayoutParams spaced() {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, px(44));
+        lp.setMargins(px(8), 0, 0, 0);
+        return lp;
+    }
+
+    private TextView segItem(String label, final int app) {
+        TextView t = text(label, 14, true, 0xFF9CA1A8);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(px(16), 0, px(16), 0);
+        t.setClickable(true);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs.setNavApp(app);
+                paintSeg();
+                refresh();
+                Toast.makeText(a, "Rotas enviadas para o " + (app == Prefs.NAV_WAZE ? "Waze" : "Google Maps")
+                        + " quando você escolher", Toast.LENGTH_SHORT).show();
+            }
+        });
+        return t;
+    }
+
+    private void paintSeg() {
+        boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
+        segWaze.setBackgroundDrawable(waze ? Ui.rect(CHIP_ON, 0, 0, px(9)) : null);
+        segMaps.setBackgroundDrawable(!waze ? Ui.rect(CHIP_ON, 0, 0, px(9)) : null);
+        segWaze.setTextColor(waze ? TEXT : 0xFF9CA1A8);
+        segMaps.setTextColor(!waze ? TEXT : 0xFF9CA1A8);
+    }
+
+    private View zoomButton(int glyph, final int d) {
+        FrameLayout b = new FrameLayout(a);
+        b.setBackgroundDrawable(chipBg(0x00000000, 12));
+        b.setClickable(true);
+        b.setContentDescription(d > 0 ? "Aproximar" : "Afastar");
+        b.addView(new Glyph(a, glyph, SOFT), new FrameLayout.LayoutParams(px(20), px(20), Gravity.CENTER));
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { map.zoomBy(d); }
+        });
+        return b;
+    }
+
+    private TextView placeChip(int glyph, final String label, final String key) {
+        TextView t = chip(glyph, label);
+        t.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Places.Place p = prefs.place(key);
+                if (p == null) showSearch(key);
+                else preview(new Places.Place(label, p.name.equals(label) ? p.detail : p.name, p.lat, p.lon));
+            }
+        });
+        t.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                showSearch(key);
+                return true;
+            }
+        });
+        return t;
+    }
+
+    private View buildBanner() {
+        LinearLayout b = new LinearLayout(a);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setBackgroundDrawable(Ui.rect(0xF2202328, 0, 0, px(14)));
+        b.setClickable(true);
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (NavState.navigating()) map.setFollow(true);
+                else if (NavState.extActive()) openApp(NavState.extPkg);
+            }
+        });
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(12), px(12), px(16), px(12));
+        FrameLayout box = new FrameLayout(a);
+        box.setBackgroundDrawable(Ui.rect(accent, 0, 0, px(12)));
+        bannerArrow = new TurnArrow(a, 0xFFFFFFFF);
+        box.addView(bannerArrow, new FrameLayout.LayoutParams(px(54), px(54), Gravity.CENTER));
+        bannerIcon = new ImageView(a);
+        bannerIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        box.addView(bannerIcon, new FrameLayout.LayoutParams(px(56), px(56), Gravity.CENTER));
+        row.addView(box, new LinearLayout.LayoutParams(px(72), px(72)));
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        bannerDist = oneLine("", 30, true, TEXT);
+        col.addView(bannerDist);
+        bannerText = text("", 16, false, SOFT);
+        bannerText.setMaxLines(2);
+        bannerText.setEllipsize(TextUtils.TruncateAt.END);
+        bannerText.setLineSpacing(0, 1.1f);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+        tl.setMargins(0, px(4), 0, 0);
+        col.addView(bannerText, tl);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+        cl.setMargins(px(14), 0, 0, 0);
+        row.addView(col, cl);
+        b.addView(row);
+        View sep = new View(a);
+        sep.setBackgroundColor(0x14FFFFFF);
+        b.addView(sep, new LinearLayout.LayoutParams(-1, Math.max(1, px(1))));
+        LinearLayout foot = new LinearLayout(a);
+        foot.setOrientation(LinearLayout.HORIZONTAL);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        foot.setPadding(px(16), px(10), px(16), px(10));
+        bannerEta = oneLine("", 14, true, TEXT);
+        foot.addView(bannerEta, new LinearLayout.LayoutParams(0, -2, 1f));
+        bannerFrom = oneLine("", 12, false, DIM);
+        foot.addView(bannerFrom);
+        b.addView(foot);
+        b.setVisibility(View.GONE);
+        banner = b;
+        return b;
+    }
+
+    private View buildSheet() {
+        LinearLayout s = new LinearLayout(a);
+        s.setOrientation(LinearLayout.VERTICAL);
+        s.setBackgroundDrawable(Ui.rect(0xF2202328, 0, 0, px(14)));
+        s.setPadding(px(18), px(16), px(16), px(16));
+        s.setClickable(true);
+        sheetTitle = oneLine("", 18, true, TEXT);
+        s.addView(sheetTitle);
+        sheetSub = oneLine("", 14, false, DIM);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
+        sl.setMargins(0, px(5), 0, px(14));
+        s.addView(sheetSub, sl);
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        sheetStart = text("Iniciar", 16, true, 0xFFFFFFFF);
+        sheetStart.setGravity(Gravity.CENTER);
+        StateListDrawable go = new StateListDrawable();
+        go.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(Ui.alpha(accent, 0.75f), 0, 0, px(12)));
+        go.addState(new int[]{}, Ui.rect(accent, 0, 0, px(12)));
+        sheetStart.setBackgroundDrawable(go);
+        sheetStart.setClickable(true);
+        sheetStart.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { startNav(); }
+        });
+        row.addView(sheetStart, new LinearLayout.LayoutParams(0, px(48), 1f));
+        sheetExt = chip(-1, "");
+        sheetExt.setGravity(Gravity.CENTER);
+        sheetExt.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (NavState.dest != null) handOff(NavState.dest);
+            }
+        });
+        LinearLayout.LayoutParams el = new LinearLayout.LayoutParams(0, px(48), 1f);
+        el.setMargins(px(8), 0, 0, 0);
+        row.addView(sheetExt, el);
+        FrameLayout close = new FrameLayout(a);
+        close.setBackgroundDrawable(chipBg(CHIP, 12));
+        close.setClickable(true);
+        close.setContentDescription("Cancelar");
+        close.addView(new Glyph(a, Glyph.CLOSE, SOFT), new FrameLayout.LayoutParams(px(20), px(20), Gravity.CENTER));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                NavState.clearRoute();
+                map.setRoute(null);
+                drawnRoute = null;
+                map.setFollow(true);
+            }
+        });
+        LinearLayout.LayoutParams xl = new LinearLayout.LayoutParams(px(48), px(48));
+        xl.setMargins(px(8), 0, 0, 0);
+        row.addView(close, xl);
+        s.addView(row);
+        s.setVisibility(View.GONE);
+        sheet = s;
+        return s;
+    }
+
+    private View buildResults() {
+        LinearLayout r = new LinearLayout(a);
+        r.setOrientation(LinearLayout.VERTICAL);
+        r.setBackgroundDrawable(Ui.rect(0xF71C1E22, 0, 0, px(14)));
+        r.setClickable(true);
+        LinearLayout head = new LinearLayout(a);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setPadding(px(18), 0, px(6), 0);
+        resultsTitle = oneLine("", 15, true, TEXT);
+        head.addView(resultsTitle, new LinearLayout.LayoutParams(0, -2, 1f));
+        FrameLayout close = new FrameLayout(a);
+        close.setBackgroundDrawable(chipBg(0x00000000, 10));
+        close.setClickable(true);
+        close.setContentDescription("Fechar");
+        close.addView(new Glyph(a, Glyph.CLOSE, DIM), new FrameLayout.LayoutParams(px(18), px(18), Gravity.CENTER));
+        close.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { closeResults(); }
+        });
+        head.addView(close, new LinearLayout.LayoutParams(px(44), px(44)));
+        r.addView(head, new LinearLayout.LayoutParams(-1, px(52)));
+        ScrollView sv = new ScrollView(a);
+        sv.setVerticalScrollBarEnabled(false);
+        resultsList = new LinearLayout(a);
+        resultsList.setOrientation(LinearLayout.VERTICAL);
+        resultsList.setPadding(0, 0, 0, px(8));
+        sv.addView(resultsList, new FrameLayout.LayoutParams(-1, -2));
+        r.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1f));
+        r.setVisibility(View.GONE);
+        results = r;
+        return r;
+    }
+
+    // ------------------------------------------------------------ carro
+
+    private View buildCar() {
+        RoundFrame card = new RoundFrame(a, px(16), 0xFF0C1117);
+        GarageBackdrop car = new GarageBackdrop(a, accent, Prefs.CAR_RENDER, prefs);
+        car.setCardMode(true);
+        card.addView(car, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout hd = new LinearLayout(a);
+        hd.setOrientation(LinearLayout.VERTICAL);
+        hd.addView(text("C4 Lounge", 18, true, TEXT));
+        carStatus = oneLine("", 13, false, DIM);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
+        sl.setMargins(0, px(4), 0, 0);
+        hd.addView(carStatus, sl);
+        if (car.isRender()) {
+            TextView hint = text("Toque no carro para os faróis", 12, false, FAINT);
+            LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
+            hl.setMargins(0, px(10), 0, 0);
+            hd.addView(hint, hl);
+        }
+        card.addView(hd, at(px(300), -2, Gravity.TOP | Gravity.LEFT, 22, 18, 0, 0));
+
+        LinearLayout stats = new LinearLayout(a);
+        stats.setOrientation(LinearLayout.HORIZONTAL);
+        stats.setBackgroundDrawable(Ui.rect(0xB80C1117, 0, 0, 0));
+        stats.setClickable(true);
+        stats.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.openObd(); }
+        });
+        statMotor = stat(stats, "Motor", false);
+        statBatt = stat(stats, "Bateria", true);
+        statRange = stat(stats, "Autonomia", true);
+        View top = new View(a);
+        top.setBackgroundColor(LINE);
+        card.addView(stats, at(-1, px(76), Gravity.BOTTOM, 0, 0, 0, 0));
+        card.addView(top, at(-1, Math.max(1, px(1)), Gravity.BOTTOM, 0, 0, 0, 76));
+        return card;
+    }
+
+    private TextView stat(LinearLayout parent, String label, boolean sep) {
+        if (sep) {
+            View s = new View(a);
+            s.setBackgroundColor(LINE);
+            parent.addView(s, new LinearLayout.LayoutParams(Math.max(1, px(1)), -1));
+        }
+        LinearLayout cell = new LinearLayout(a);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setPadding(px(22), px(14), px(12), 0);
+        TextView v = oneLine("--", 22, true, TEXT);
+        cell.addView(v);
+        TextView l = text(label, 12, false, DIM);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+        ll.setMargins(0, px(5), 0, 0);
+        cell.addView(l, ll);
+        parent.addView(cell, new LinearLayout.LayoutParams(0, -1, 1f));
+        return v;
+    }
+
+    private CharSequence valueUnit(String v, String unit) {
+        android.text.SpannableString s = new android.text.SpannableString(v + " " + unit);
+        int st = v.length() + 1;
+        s.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(14 * k), true), st, s.length(), 0);
+        s.setSpan(new android.text.style.ForegroundColorSpan(DIM), st, s.length(), 0);
+        return s;
+    }
+
+    /** Dados do OBD2 no cartão do carro e na barra de cima (chamado quando o OBD2 muda). */
+    void updateCar(double rangeKm) {
+        ObdEngine.Reading r = Obd.last;
+        boolean on = Obd.connected && r != null;
+        statMotor.setText(valueUnit(on && !Double.isNaN(r.coolant) ? String.valueOf(Math.round(r.coolant)) : "--", "°C"));
+        statBatt.setText(valueUnit(on && !Double.isNaN(r.volts) ? Ui.num(r.volts, 1) : "--", "V"));
+        statRange.setText(valueUnit(Double.isNaN(rangeKm) ? "--" : Ui.num(rangeKm, 0), "km"));
+        String st;
+        int color = DIM;
+        if (on) {
+            if (Obd.alert != null) { st = Obd.alert; color = 0xFFFFB13B; }
+            else if (r.mil) { st = "Luz de injeção acesa"; color = 0xFFFFB13B; }
+            else if (r.dtcCount == 0) st = "Nenhuma falha registrada";
+            else if (r.dtcCount > 0) { st = r.dtcCount + (r.dtcCount == 1 ? " falha registrada" : " falhas registradas"); color = 0xFFFFB13B; }
+            else st = "OBD2 conectado";
+        } else {
+            st = Obd.running ? "OBD2 conectando…" : "OBD2 desligado · toque nos números para ligar";
+        }
+        carStatus.setText(st);
+        carStatus.setTextColor(color);
+        int chip = Obd.connected ? GREEN : DIM;
+        obdChip.setTextColor(chip);
+        obdChip.setCompoundDrawables(new GlyphDrawable(a, Glyph.GAUGE, chip, px(17)), null, null, null);
+    }
+
+    void setGpsChip(boolean ok) {
+        int c = ok ? TEXT : DIM;
+        gpsChip.setTextColor(c);
+        gpsChip.setCompoundDrawables(new GlyphDrawable(a, Glyph.LOCATE, ok ? GREEN : DIM, px(16)), null, null, null);
+    }
+
+    // ------------------------------------------------------------ música
+
+    private View buildMedia() {
+        RoundFrame card = new RoundFrame(a, px(16), CARD);
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(22), px(20), px(22), px(12));
+        card.addView(col, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        RoundFrame art = new RoundFrame(a, px(10), 0xFF2A2D32);
+        art.setClickable(true);
+        art.setContentDescription("Abrir o app de música");
+        artGlyph = new Glyph(a, Glyph.MUSIC, FAINT);
+        art.addView(artGlyph, new FrameLayout.LayoutParams(px(34), px(34), Gravity.CENTER));
+        artImage = new ImageView(a);
+        artImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        art.addView(artImage, new FrameLayout.LayoutParams(-1, -1));
+        art.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openMusic(); }
+        });
+        art.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                int m = slot("music");
+                if (m >= 0) host.pickApp(Slots.ALL[m]);
+                return true;
+            }
+        });
+        row.addView(art, new LinearLayout.LayoutParams(px(96), px(96)));
+
+        LinearLayout info = new LinearLayout(a);
+        info.setOrientation(LinearLayout.VERTICAL);
+        info.setClickable(true);
+        info.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Build.VERSION.SDK_INT >= 21 && !NavNotifications.enabled(a)) askNotificationAccess();
+                else openMusic();
+            }
+        });
+        mediaSrc = oneLine("", 12, false, DIM);
+        info.addView(mediaSrc);
+        mediaTitle = oneLine("", 19, true, TEXT);
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, -2);
+        tl.setMargins(0, px(8), 0, 0);
+        info.addView(mediaTitle, tl);
+        mediaArtist = text("", 14, false, DIM);
+        mediaArtist.setMaxLines(2);
+        mediaArtist.setEllipsize(TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, -2);
+        al.setMargins(0, px(5), 0, 0);
+        info.addView(mediaArtist, al);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(0, -2, 1f);
+        il.setMargins(px(18), 0, 0, 0);
+        row.addView(info, il);
+        col.addView(row);
+
+        LinearLayout pb = new LinearLayout(a);
+        pb.setOrientation(LinearLayout.VERTICAL);
+        progress = new Progress(a);
+        pb.addView(progress, new LinearLayout.LayoutParams(-1, px(3)));
+        LinearLayout times = new LinearLayout(a);
+        times.setOrientation(LinearLayout.HORIZONTAL);
+        timeNow = text("", 11, false, FAINT);
+        timeEnd = text("", 11, false, FAINT);
+        times.addView(timeNow, new LinearLayout.LayoutParams(0, -2, 1f));
+        times.addView(timeEnd);
+        LinearLayout.LayoutParams tml = new LinearLayout.LayoutParams(-1, -2);
+        tml.setMargins(0, px(6), 0, 0);
+        pb.addView(times, tml);
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(-1, -2);
+        pl.setMargins(0, px(18), 0, 0);
+        col.addView(pb, pl);
+        progressBox = pb;
+
+        col.addView(new View(a), new LinearLayout.LayoutParams(1, 0, 1f));
+        LinearLayout ctrls = new LinearLayout(a);
+        ctrls.setOrientation(LinearLayout.HORIZONTAL);
+        ctrls.setGravity(Gravity.CENTER);
+        ctrls.addView(mediaButton(Glyph.PREV, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Faixa anterior", 22, SOFT));
+        View play = mediaButton(Glyph.PLAY_ONLY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Tocar ou pausar", 28, TEXT);
+        playGlyph = (Glyph) ((ViewGroup) play).getChildAt(0);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(px(64), px(56));
+        ml.setMargins(px(36), 0, px(36), 0);
+        ctrls.addView(play, ml);
+        ctrls.addView(mediaButton(Glyph.NEXT, KeyEvent.KEYCODE_MEDIA_NEXT, "Próxima faixa", 22, SOFT));
+        col.addView(ctrls, new LinearLayout.LayoutParams(-1, px(56)));
+        return card;
+    }
+
+    private View mediaButton(int glyph, final int keyCode, String desc, int size, int color) {
+        FrameLayout b = new FrameLayout(a);
+        b.setBackgroundDrawable(chipBg(0x00000000, 28));
+        b.setClickable(true);
+        b.setContentDescription(desc);
+        b.addView(new Glyph(a, glyph, color), new FrameLayout.LayoutParams(px(size), px(size), Gravity.CENTER));
+        b.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (Build.VERSION.SDK_INT >= 21 && MediaWatch.control(keyCode)) return;
+                host.mediaKey(keyCode);
+            }
+        });
+        b.setLayoutParams(new LinearLayout.LayoutParams(px(56), px(56)));
+        return b;
+    }
+
+    private void openMusic() {
+        if (Build.VERSION.SDK_INT >= 21 && NavState.mediaPkg != null) {
+            try {
+                MediaWatch.open(a);
+                return;
+            } catch (RuntimeException ignored) {
+            }
+        }
+        int m = slot("music");
+        if (m >= 0) host.openTile(m);
+    }
+
+    private void askNotificationAccess() {
+        new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Música e Waze no painel")
+                .setMessage("Para mostrar a música que está tocando e as instruções do Waze/Maps aqui, "
+                        + "libere o C4 Lounge em \"Acesso a notificações\". O app só lê a música e a "
+                        + "navegação; nada é guardado nem enviado.")
+                .setPositiveButton("Abrir ajustes", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            a.startActivity(new Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"));
+                        } catch (ActivityNotFoundException e) {
+                            Toast.makeText(a, "Esta central não tem essa tela de ajustes", Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNeutralButton("Abrir música", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        int m = slot("music");
+                        if (m >= 0) host.openTile(m);
+                    }
+                })
+                .setNegativeButton("Agora não", null)
+                .show();
+    }
+
+    private void refreshMedia() {
+        boolean has = NavState.mediaTitle != null;
+        if (has) {
+            mediaSrc.setText(NavState.mediaApp == null ? "" : NavState.mediaApp);
+            mediaTitle.setText(NavState.mediaTitle);
+            mediaArtist.setText(NavState.mediaArtist == null ? "" : NavState.mediaArtist);
+        } else {
+            String app = host.musicAppName();
+            mediaSrc.setText(app == null ? "Música" : app);
+            mediaTitle.setText("Nada tocando");
+            boolean noAccess = Build.VERSION.SDK_INT >= 21 && !NavNotifications.enabled(a);
+            mediaArtist.setText(noAccess ? "Toque aqui para mostrar a música que está tocando" : "Toque na capa para abrir");
+        }
+        artImage.setImageBitmap(NavState.mediaArt);
+        artImage.setVisibility(NavState.mediaArt != null ? View.VISIBLE : View.GONE);
+        artGlyph.setVisibility(NavState.mediaArt != null ? View.GONE : View.VISIBLE);
+        playGlyph.setKind(NavState.mediaPlaying ? Glyph.PAUSE : Glyph.PLAY_ONLY);
+        tickProgress();
+    }
+
+    private final Runnable ticker = new Runnable() {
+        @Override public void run() {
+            tickProgress();
+            if (NavState.mediaPlaying) handler.postDelayed(this, 1000);
+        }
+    };
+
+    private void tickProgress() {
+        long dur = NavState.mediaDuration, pos = NavState.mediaPosition;
+        boolean show = NavState.mediaTitle != null && dur > 0 && pos >= 0;
+        progressBox.setVisibility(show ? View.VISIBLE : View.INVISIBLE);
+        if (!show) return;
+        if (NavState.mediaPlaying) pos += SystemClock.elapsedRealtime() - NavState.mediaPositionAt;
+        pos = Math.max(0, Math.min(dur, pos));
+        progress.set(pos / (float) dur);
+        timeNow.setText(mmss(pos));
+        timeEnd.setText(mmss(dur));
+        handler.removeCallbacks(ticker);
+        if (NavState.mediaPlaying) handler.postDelayed(ticker, 1000);
+    }
+
+    private static String mmss(long ms) {
+        long s = ms / 1000;
+        return s / 60 + ":" + (s % 60 < 10 ? "0" : "") + s % 60;
+    }
+
+    // ------------------------------------------------------------ barra de baixo
+
+    private View buildDock() {
+        LinearLayout dock = new LinearLayout(a);
+        dock.setOrientation(LinearLayout.HORIZONTAL);
+        dock.setGravity(Gravity.CENTER_VERTICAL);
+        dock.setBackgroundColor(DOCK);
+        dock.setPadding(px(28), 0, px(28), 0);
+
+        LinearLayout left = new LinearLayout(a);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.setClickable(true);
+        left.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.speedTap(); }
+        });
+        left.setOnLongClickListener(host.sportLongPress());
+        speed = text("--", 30, true, TEXT);
+        speedUnit = text("km/h", 14, true, DIM);
+        left.addView(inline(speed, speedUnit));
+        gpsStatus = oneLine("", 12, false, FAINT);
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2);
+        gl.setMargins(0, px(5), 0, 0);
+        left.addView(gpsStatus, gl);
+        dock.addView(left, new LinearLayout.LayoutParams(px(190), -2));
+
+        LinearLayout apps = new LinearLayout(a);
+        apps.setOrientation(LinearLayout.HORIZONTAL);
+        apps.setGravity(Gravity.CENTER);
+        for (int i = 0; i < Slots.ALL.length; i++) apps.addView(dockItem(i), new LinearLayout.LayoutParams(0, px(72), 1f));
+        View sep = new View(a);
+        sep.setBackgroundColor(0xFF2A2D32);
+        LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(Math.max(1, px(1)), px(36));
+        spl.setMargins(px(6), 0, px(6), 0);
+        apps.addView(sep, spl);
+        View all = dockAction(Glyph.APPS, "Apps");
+        all.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.openApps(); }
+        });
+        apps.addView(all, new LinearLayout.LayoutParams(0, px(72), 1f));
+        View vis = dockAction(Glyph.PALETTE, "Visual");
+        vis.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.showVisual(); }
+        });
+        apps.addView(vis, new LinearLayout.LayoutParams(0, px(72), 1f));
+        dock.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
+
+        LinearLayout right = new LinearLayout(a);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.RIGHT);
+        right.setClickable(true);
+        right.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.openObd(); }
+        });
+        obdValue = text("--", 30, true, TEXT);
+        obdUnit = text("km/L", 14, true, DIM);
+        View ov = inline(obdValue, obdUnit);
+        right.addView(ov, new LinearLayout.LayoutParams(-2, -2));
+        obdSub = oneLine("", 12, false, FAINT);
+        obdSub.setGravity(Gravity.RIGHT);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
+        ol.setMargins(0, px(5), 0, 0);
+        right.addView(obdSub, ol);
+        dock.addView(right, new LinearLayout.LayoutParams(px(190), -2));
+        View topLine = new View(a);
+        topLine.setBackgroundColor(0x0DFFFFFF);
+        FrameLayout wrap = new FrameLayout(a);
+        wrap.addView(dock, new FrameLayout.LayoutParams(-1, -1));
+        wrap.addView(topLine, new FrameLayout.LayoutParams(-1, Math.max(1, px(1)), Gravity.TOP));
+        return wrap;
+    }
+
+    private View inline(TextView value, TextView unit) {
+        LinearLayout l = new LinearLayout(a);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.BOTTOM);
+        l.addView(value);
+        LinearLayout.LayoutParams ul = new LinearLayout.LayoutParams(-2, -2);
+        ul.setMargins(px(5), 0, 0, px(3));
+        l.addView(unit, ul);
+        return l;
+    }
+
+    private Drawable dockPressed() {
+        StateListDrawable s = new StateListDrawable();
+        s.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(0xFF1F2226, 0, 0, px(12)));
+        s.addState(new int[]{}, Ui.rect(0x00000000, 0, 0, px(12)));
+        return s;
+    }
+
+    private View dockItem(final int i) {
+        final Slots.Slot slot = Slots.ALL[i];
+        LinearLayout item = new LinearLayout(a);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setBackgroundDrawable(dockPressed());
+        item.setClickable(true);
+        item.setLongClickable(true);
+        item.setContentDescription(slot.title);
+        item.addView(new Glyph(a, slot.glyph, SOFT), new LinearLayout.LayoutParams(px(24), px(24)));
+        TextView label = oneLine(slot.title, 11, false, DIM);
+        label.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
+        ll.setMargins(px(2), px(7), px(2), 0);
+        item.addView(label, ll);
+        dockLabels[i] = label;
+        item.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { host.openTile(i); }
+        });
+        item.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { host.pickApp(slot); return true; }
+        });
+        return item;
+    }
+
+    private View dockAction(int glyph, String text) {
+        LinearLayout item = new LinearLayout(a);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.setGravity(Gravity.CENTER);
+        item.setBackgroundDrawable(dockPressed());
+        item.setClickable(true);
+        item.setContentDescription(text);
+        item.addView(new Glyph(a, glyph, SOFT), new LinearLayout.LayoutParams(px(22), px(22)));
+        TextView label = oneLine(text, 11, false, DIM);
+        LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
+        ll.setMargins(0, px(8), 0, 0);
+        item.addView(label, ll);
+        return item;
+    }
+
+    private static int slot(String key) {
+        for (int i = 0; i < Slots.ALL.length; i++) if (Slots.ALL[i].key.equals(key)) return i;
+        return -1;
+    }
+
+    // ------------------------------------------------------------ ciclo de vida
+
+    private final Runnable onNav = new Runnable() {
+        @Override public void run() { refresh(); }
+    };
+
+    void attach() {
+        NavState.addListener(onNav);
+        if (NavState.hasFix()) map.setCar(NavState.lat, NavState.lon, NavState.bearing, NavState.speedKmh);
+        refresh();
+    }
+
+    void detach() {
+        NavState.removeListener(onNav);
+        handler.removeCallbacksAndMessages(null);
+    }
+
+    /** Nova posição do GPS da tela inicial. */
+    void onLocation(Location l) {
+        float kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0f;
+        float brg = l.hasBearing() && kmh >= 5 ? l.getBearing() : Float.NaN;
+        // Navegando, quem manda é o serviço (1 leitura por segundo); aqui só anima o carro.
+        if (!NavState.navigating()) {
+            NavState.lat = l.getLatitude();
+            NavState.lon = l.getLongitude();
+            NavState.speedKmh = kmh;
+            NavState.accuracy = l.hasAccuracy() ? l.getAccuracy() : 0f;
+            if (!Float.isNaN(brg)) NavState.bearing = brg;
+            NavState.fixAt = System.currentTimeMillis();
+        }
+        map.setCar(l.getLatitude(), l.getLongitude(), Float.isNaN(brg) ? NavState.bearing : brg, kmh);
+    }
+
+    // ------------------------------------------------------------ estado da navegação na tela
+
+    void refresh() {
+        Nav nav = NavState.nav;
+        Route route = NavState.route;
+        boolean navOn = nav != null;
+        boolean ext = !navOn && route == null && NavState.extActive();
+        String extName = prefs.navApp() == Prefs.NAV_WAZE ? "Waze" : "Maps";
+
+        if (route != drawnRoute) {
+            map.setRoute(route);
+            drawnRoute = route;
+        }
+        if (navOn != navWasOn) {
+            map.setNavigating(navOn);
+            if (navOn) {
+                map.setFollow(true);
+                if (map.zoom() < 16) map.zoomBy(16 - map.zoom());
+            }
+            navWasOn = navOn;
+        }
+        if (navOn) map.setRouteProgress(nav.along);
+
+        banner.setVisibility(navOn || ext ? View.VISIBLE : View.GONE);
+        searchPill.setVisibility(navOn || ext ? View.GONE : View.VISIBLE);
+        navRow.setVisibility(navOn ? View.VISIBLE : View.GONE);
+        sheet.setVisibility(!navOn && route != null ? View.VISIBLE : View.GONE);
+        boolean listOpen = results.getVisibility() == View.VISIBLE;
+        quickRow.setVisibility(!navOn && route == null && !listOpen ? View.VISIBLE : View.GONE);
+        extChip.setText("Abrir no " + extName);
+
+        if (navOn) {
+            if (nav.arrived) {
+                bannerArrow.setArrow(Route.ARROW_ARRIVE);
+                bannerDist.setText("Você chegou");
+                bannerText.setText(nav.destName);
+                bannerEta.setText("");
+                bannerFrom.setText("");
+            } else {
+                Route.Step st = nav.route.steps.get(Math.max(0, nav.next));
+                bannerArrow.setArrow(st.arrow());
+                bannerDist.setText(nav.next < 0 ? "" : Geo.fmtDistance(nav.toNext));
+                String road = st.isArrive() ? "" : st.onRoad();
+                bannerText.setText(NavState.status != null ? NavState.status
+                        : st.action() + (road.isEmpty() ? "" : " " + road));
+                bannerEta.setText("Chegada " + hhmm(nav.etaMillis(System.currentTimeMillis()))
+                        + "  ·  " + Geo.fmtDuration(nav.remainingS) + "  ·  " + Geo.fmtDistance(nav.remainingM));
+                bannerFrom.setText(nav.destName);
+            }
+            bannerArrow.setVisibility(View.VISIBLE);
+            bannerIcon.setVisibility(View.GONE);
+        } else if (ext) {
+            boolean waze = NavNotifications.WAZE.equals(NavState.extPkg);
+            bannerIcon.setImageBitmap(NavState.extIcon);
+            bannerIcon.setVisibility(NavState.extIcon != null ? View.VISIBLE : View.GONE);
+            bannerArrow.setArrow(Route.ARROW_STRAIGHT);
+            bannerArrow.setVisibility(NavState.extIcon != null ? View.GONE : View.VISIBLE);
+            bannerDist.setText(NavState.extTitle != null ? NavState.extTitle : (waze ? "Waze" : "Google Maps"));
+            bannerText.setText(NavState.extText != null ? NavState.extText : "");
+            bannerEta.setText(waze ? "Navegando pelo Waze" : "Navegando pelo Google Maps");
+            bannerFrom.setText("toque para abrir");
+        }
+
+        if (!navOn && route == null && NavState.dest != null) {
+            // Ainda calculando a prévia (ou deu erro): mostra na folha.
+            sheet.setVisibility(View.VISIBLE);
+            quickRow.setVisibility(View.GONE);
+        }
+        if (sheet.getVisibility() == View.VISIBLE && NavState.dest != null) {
+            sheetTitle.setText(NavState.dest.name);
+            if (route != null) {
+                long eta = System.currentTimeMillis() + Math.round(route.duration * 1000);
+                sheetSub.setText(Geo.fmtDuration(route.duration) + "  ·  " + Geo.fmtDistance(route.distance)
+                        + "  ·  chegada " + hhmm(eta));
+            } else {
+                sheetSub.setText(NavState.status != null ? NavState.status : "Calculando rota…");
+            }
+            sheetStart.setEnabled(route != null);
+            sheetStart.setAlpha(route != null ? 1f : 0.4f);
+            sheetExt.setText(extName);
+        }
+        String st = NavState.status;
+        boolean pill = st != null && !navOn && NavState.dest == null;
+        statusPill.setText(pill ? st : "");
+        statusPill.setVisibility(pill ? View.VISIBLE : View.GONE);
+        refreshMedia();
+    }
+
+    private String hhmm(long t) {
+        boolean is24 = android.text.format.DateFormat.is24HourFormat(a);
+        return new SimpleDateFormat(is24 ? "HH:mm" : "h:mm", Ui.PT_BR).format(new Date(t));
+    }
+
+    // ------------------------------------------------------------ busca, postos e rota
+
+    private double[] position() {
+        if (NavState.hasFix()) return new double[]{NavState.lat, NavState.lon};
+        if (map.hasCar()) return new double[]{map.carLat(), map.carLon()};
+        return null;
+    }
+
+    private void showSearch(final String saveKey) {
+        final EditText e = new EditText(a);
+        e.setSingleLine(true);
+        e.setHint(saveKey == null ? "Endereço, lugar ou estabelecimento" : "Endereço completo (rua, número, cidade)");
+        e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20 * k);
+        FrameLayout box = new FrameLayout(a);
+        box.setPadding(px(24), px(8), px(24), 0);
+        box.addView(e);
+        String title = saveKey == null ? "Para onde?" : "Endereço de " + ("home".equals(saveKey) ? "Casa" : "Trabalho");
+        final AlertDialog d = new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(title)
+                .setView(box)
+                .setPositiveButton("Buscar", null)
+                .setNegativeButton("Cancelar", null)
+                .create();
+        final boolean[] sent = {false};
+        final Runnable go = new Runnable() {
+            @Override public void run() {
+                String q = e.getText().toString().trim();
+                if (q.length() < 2 || sent[0]) return; // Enter chega duas vezes (aperta e solta)
+                sent[0] = true;
+                d.dismiss();
+                search(q, saveKey);
+            }
+        };
+        e.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            @Override public boolean onEditorAction(TextView v, int actionId, KeyEvent ev) {
+                go.run();
+                return true;
+            }
+        });
+        d.setOnShowListener(new DialogInterface.OnShowListener() {
+            @Override public void onShow(DialogInterface di) {
+                d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { go.run(); }
+                });
+            }
+        });
+        if (d.getWindow() != null) {
+            d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        }
+        d.show();
+        e.requestFocus();
+    }
+
+    private void search(final String q, final String saveKey) {
+        double[] p = position();
+        if (p == null) p = prefs.lastLocation();
+        openResults("Buscando \"" + q + "\"…");
+        NavClient.search(q, p[0], p[1], new NavClient.Callback<List<Places.Place>>() {
+            @Override public void done(List<Places.Place> list, String error) {
+                if (results.getVisibility() != View.VISIBLE) return; // fechou antes
+                if (list == null || list.isEmpty()) {
+                    resultsTitle.setText(error);
+                    return;
+                }
+                resultsTitle.setText(saveKey == null ? "Resultados" : "Escolha o endereço para salvar");
+                showList(list, saveKey);
+            }
+        });
+    }
+
+    private void findFuel() {
+        final double[] p = position();
+        if (p == null) {
+            Toast.makeText(a, "Esperando o sinal do GPS para achar postos por perto", Toast.LENGTH_LONG).show();
+            return;
+        }
+        openResults("Procurando postos…");
+        NavClient.fuel(p[0], p[1], new NavClient.Callback<List<Places.Place>>() {
+            @Override public void done(List<Places.Place> list, String error) {
+                if (results.getVisibility() != View.VISIBLE) return;
+                if (list == null || list.isEmpty()) {
+                    resultsTitle.setText(error);
+                    return;
+                }
+                resultsTitle.setText("Postos perto de você");
+                showList(list, null);
+            }
+        });
+    }
+
+    private void openResults(String title) {
+        resultsList.removeAllViews();
+        resultsTitle.setText(title);
+        results.setVisibility(View.VISIBLE);
+        quickRow.setVisibility(View.GONE);
+        shown = null;
+        map.setPins(null);
+    }
+
+    private void closeResults() {
+        results.setVisibility(View.GONE);
+        shown = null;
+        map.setPins(null);
+        refresh();
+    }
+
+    private void showList(final List<Places.Place> list, final String saveKey) {
+        resultsList.removeAllViews();
+        shown = list;
+        map.setPins(list);
+        for (int i = 0; i < list.size(); i++) {
+            final Places.Place p = list.get(i);
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(px(14), px(10), px(16), px(10));
+            row.setBackgroundDrawable(dockPressed());
+            row.setClickable(true);
+            TextView n = text(String.valueOf(i + 1), 13, true, 0xFF0B0C0E);
+            n.setGravity(Gravity.CENTER);
+            n.setBackgroundDrawable(Ui.rect(0xFFFFB13B, 0, 0, px(13)));
+            row.addView(n, new LinearLayout.LayoutParams(px(26), px(26)));
+            LinearLayout col = new LinearLayout(a);
+            col.setOrientation(LinearLayout.VERTICAL);
+            col.addView(oneLine(p.name, 16, true, TEXT));
+            if (p.detail != null && !p.detail.isEmpty()) {
+                TextView dt = oneLine(p.detail, 13, false, DIM);
+                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+                dl.setMargins(0, px(3), 0, 0);
+                col.addView(dt, dl);
+            }
+            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+            cl.setMargins(px(12), 0, px(10), 0);
+            row.addView(col, cl);
+            if (!Double.isNaN(p.distance)) row.addView(text(Geo.fmtDistance(p.distance), 13, false, DIM));
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (saveKey != null) {
+                        String label = "home".equals(saveKey) ? "Casa" : "Trabalho";
+                        prefs.setPlace(saveKey, p);
+                        Toast.makeText(a, "Salvo como " + label + ". Segure o botão para trocar.", Toast.LENGTH_LONG).show();
+                        preview(new Places.Place(label, p.name, p.lat, p.lon));
+                    } else {
+                        preview(p);
+                    }
+                }
+            });
+            resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    /** Calcula a rota até o lugar e mostra a prévia (Iniciar / Waze / cancelar). */
+    void preview(final Places.Place p) {
+        if (NavState.navigating()) {
+            Toast.makeText(a, "Encerre a navegação atual primeiro", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        results.setVisibility(View.GONE);
+        shown = null;
+        map.setPins(null);
+        double[] from = position();
+        NavState.dest = p;
+        NavState.route = null;
+        NavState.nav = null;
+        NavState.arrived = false;
+        if (from == null) {
+            NavState.status = "Sem sinal do GPS: dá para mandar para o " + (prefs.navApp() == Prefs.NAV_WAZE ? "Waze" : "Maps");
+            NavState.changed();
+            return;
+        }
+        NavState.status = "Calculando rota…";
+        NavState.changed();
+        float brg = NavState.speedKmh >= 5 ? NavState.bearing : Float.NaN;
+        NavClient.route(from[0], from[1], p.lat, p.lon, brg, new NavClient.Callback<Route>() {
+            @Override public void done(Route r, String error) {
+                if (NavState.dest != p || NavState.nav != null) return;
+                NavState.route = r;
+                NavState.status = r == null ? error : null;
+                NavState.changed();
+                if (r != null) {
+                    refresh();
+                    map.showRoute(r);
+                }
+            }
+        });
+    }
+
+    private void startNav() {
+        Route r = NavState.route;
+        Places.Place d = NavState.dest;
+        if (r == null || d == null) return;
+        NavState.nav = new Nav(r, d.name);
+        NavState.arrived = false;
+        NavState.status = null;
+        NavService.start(a);
+        NavState.changed();
+        host.askBackgroundLocation();
+    }
+
+    private void endNav() {
+        NavService.stop(a);
+        map.setRoute(null);
+        drawnRoute = null;
+        refresh();
+    }
+
+    /** Manda o destino para o Waze ou o Google Maps (e encerra a navegação daqui, para não falar em dobro). */
+    private void handOff(Places.Place p) {
+        boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
+        Intent i;
+        if (waze) {
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?ll=" + p.lat + "," + p.lon + "&navigate=yes"));
+            if (installed(NavNotifications.WAZE)) i.setPackage(NavNotifications.WAZE);
+        } else {
+            i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + p.lat + "," + p.lon));
+            if (installed(NavNotifications.MAPS)) i.setPackage(NavNotifications.MAPS);
+            else i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + p.lat + "," + p.lon + "?q=" + p.lat + "," + p.lon));
+        }
+        try {
+            a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            if (NavState.navigating()) NavService.stop(a);
+            else NavState.clearRoute();
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(a, (waze ? "Waze" : "Google Maps") + " não está instalado", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private boolean installed(String pkg) {
+        try {
+            a.getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (android.content.pm.PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
+    private void openApp(String pkg) {
+        if (pkg == null) return;
+        Intent i = a.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i != null) a.startActivity(i);
+    }
+
+    // ------------------------------------------------------------ peças desenhadas
+
+    /** Moldura com cantos arredondados que corta o que está dentro (mapa, imagem). */
+    static final class RoundFrame extends FrameLayout {
+        private final float radius;
+        private final Path clip = new Path();
+        private final RectF rect = new RectF();
+        private final Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        RoundFrame(Context c, float radius, int fill) {
+            super(c);
+            this.radius = radius;
+            setBackgroundDrawable(Ui.rect(fill, 0, 0, Math.round(radius)));
+            border.setStyle(Paint.Style.STROKE);
+            border.setStrokeWidth(Math.max(1f, c.getResources().getDisplayMetrics().density * 0.75f));
+            border.setColor(0x0DFFFFFF);
+            setWillNotDraw(false);
+        }
+
+        @Override
+        protected void onSizeChanged(int w, int h, int ow, int oh) {
+            super.onSizeChanged(w, h, ow, oh);
+            rect.set(0, 0, w, h);
+            clip.reset();
+            clip.addRoundRect(rect, radius, radius, Path.Direction.CW);
+        }
+
+        @Override
+        protected void dispatchDraw(Canvas c) {
+            int save = c.save();
+            c.clipPath(clip);
+            super.dispatchDraw(c);
+            c.restoreToCount(save);
+            float h = border.getStrokeWidth() / 2f;
+            c.drawRoundRect(new RectF(h, h, getWidth() - h, getHeight() - h), radius, radius, border);
+        }
+    }
+
+    /** Barra fina de progresso da música. */
+    static final class Progress extends View {
+        private float f;
+        private final Paint track = new Paint(Paint.ANTI_ALIAS_FLAG), bar = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final RectF r = new RectF();
+
+        Progress(Context c) {
+            super(c);
+            track.setColor(0xFF2E3136);
+            bar.setColor(TEXT);
+        }
+
+        void set(float v) {
+            f = Math.max(0, Math.min(1, v));
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas c) {
+            float h = getHeight(), rad = h / 2f;
+            r.set(0, 0, getWidth(), h);
+            c.drawRoundRect(r, rad, rad, track);
+            r.set(0, 0, getWidth() * f, h);
+            c.drawRoundRect(r, rad, rad, bar);
+        }
+    }
+
+    /** Ícone do Glyph como Drawable (para ficar ao lado do texto). */
+    static final class GlyphDrawable extends Drawable {
+        private final Glyph g;
+        private final int size;
+
+        GlyphDrawable(Context c, int kind, int color, int size) {
+            g = new Glyph(c, kind, color);
+            this.size = size;
+            g.layout(0, 0, size, size);
+            setBounds(0, 0, size, size);
+        }
+
+        @Override public void draw(Canvas c) {
+            c.save();
+            c.translate(getBounds().left, getBounds().top);
+            g.draw(c);
+            c.restore();
+        }
+
+        @Override public int getIntrinsicWidth() { return size; }
+        @Override public int getIntrinsicHeight() { return size; }
+        @Override public void setAlpha(int alpha) {}
+        @Override public void setColorFilter(android.graphics.ColorFilter cf) {}
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
+    }
+}
