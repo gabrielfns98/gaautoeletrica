@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.5.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.5.apk)** (1074 KB)
+**[⬇ c4-lounge-launcher-v2.9.6.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.6.apk)** (1078 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.6:** no visual Painel, a barra de atalhos, o cartão de música e o botão do Waze/Maps mostram o ícone de verdade de cada app.
 
 **Novo na 2.9.5:** lugar que a busca não acha (oficina, loja pequena): procure no Waze/Maps pela lista, segure o dedo no mapa no lugar, ou no Maps/Waze toque em Compartilhar → Rota no C4 Lounge.
 

@@ -56,6 +56,8 @@ final class PanelHome {
         void openClock();
         View.OnLongClickListener sportLongPress();
         String musicAppName();
+        /** Ícone do app escolhido no atalho Música (null se não há). */
+        Drawable musicAppIcon();
     }
 
     static final int BG = 0xFF0B0C0E, CARD = 0xFF16181C, CHIP = 0xFF24272C, CHIP_ON = 0xFF33373D,
@@ -74,6 +76,10 @@ final class PanelHome {
     // Campos que a MainActivity atualiza (mesmos nomes dos outros visuais).
     TextView clock, date, speed, speedUnit, gpsStatus, obdValue, obdUnit, obdSub;
     final TextView[] dockLabels = new TextView[Slots.ALL.length];
+    private final ImageView[] dockIcons = new ImageView[Slots.ALL.length];
+    private final View[] dockGlyphs = new View[Slots.ALL.length];
+    private ImageView artAppIcon;
+    private String extIconFor;
 
     private TextView obdChip, gpsChip;
 
@@ -681,6 +687,10 @@ final class PanelHome {
         art.setContentDescription("Abrir o app de música");
         artGlyph = new Glyph(a, Glyph.MUSIC, FAINT);
         art.addView(artGlyph, new FrameLayout.LayoutParams(px(34), px(34), Gravity.CENTER));
+        artAppIcon = new ImageView(a);
+        artAppIcon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        artAppIcon.setVisibility(View.GONE);
+        art.addView(artAppIcon, new FrameLayout.LayoutParams(px(48), px(48), Gravity.CENTER));
         artImage = new ImageView(a);
         artImage.setScaleType(ImageView.ScaleType.CENTER_CROP);
         art.addView(artImage, new FrameLayout.LayoutParams(-1, -1));
@@ -823,7 +833,15 @@ final class PanelHome {
         }
         artImage.setImageBitmap(NavState.mediaArt);
         artImage.setVisibility(NavState.mediaArt != null ? View.VISIBLE : View.GONE);
-        artGlyph.setVisibility(NavState.mediaArt != null ? View.GONE : View.VISIBLE);
+        // Sem capa: o ícone do app que está tocando (ou do app de música escolhido).
+        Drawable appIc = null;
+        if (NavState.mediaArt == null) {
+            appIc = NavState.mediaPkg != null ? appIcon(NavState.mediaPkg) : null;
+            if (appIc == null) appIc = host.musicAppIcon();
+        }
+        artAppIcon.setImageDrawable(appIc);
+        artAppIcon.setVisibility(appIc != null ? View.VISIBLE : View.GONE);
+        artGlyph.setVisibility(NavState.mediaArt == null && appIc == null ? View.VISIBLE : View.GONE);
         playGlyph.setKind(NavState.mediaPlaying ? Glyph.PAUSE : Glyph.PLAY_ONLY);
         tickProgress();
     }
@@ -952,11 +970,21 @@ final class PanelHome {
         item.setClickable(true);
         item.setLongClickable(true);
         item.setContentDescription(slot.title);
-        item.addView(new Glyph(a, slot.glyph, SOFT), new LinearLayout.LayoutParams(px(24), px(24)));
+        // Ícone de verdade do app do atalho; o desenhado só quando não há app.
+        FrameLayout box = new FrameLayout(a);
+        View g = new Glyph(a, slot.glyph, SOFT);
+        box.addView(g, new FrameLayout.LayoutParams(px(24), px(24), Gravity.CENTER));
+        ImageView icon = new ImageView(a);
+        icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        icon.setVisibility(View.GONE);
+        box.addView(icon, new FrameLayout.LayoutParams(-1, -1));
+        item.addView(box, new LinearLayout.LayoutParams(px(36), px(36)));
+        dockIcons[i] = icon;
+        dockGlyphs[i] = g;
         TextView label = oneLine(slot.title, 11, false, DIM);
         label.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);
-        ll.setMargins(px(2), px(7), px(2), 0);
+        ll.setMargins(px(2), px(5), px(2), 0);
         item.addView(label, ll);
         dockLabels[i] = label;
         item.setOnClickListener(new View.OnClickListener() {
@@ -966,6 +994,48 @@ final class PanelHome {
             @Override public boolean onLongClick(View v) { host.pickApp(slot); return true; }
         });
         return item;
+    }
+
+    /** Atalho da barra de baixo: ícone e nome do app instalado (MainActivity.refreshTiles). */
+    void setDockApp(int i, Drawable icon, String name, boolean missing) {
+        if (dockIcons[i] == null) return;
+        dockIcons[i].setImageDrawable(icon);
+        dockIcons[i].setVisibility(icon != null ? View.VISIBLE : View.GONE);
+        dockGlyphs[i].setVisibility(icon != null ? View.GONE : View.VISIBLE);
+        dockLabels[i].setText(name);
+        dockLabels[i].setTextColor(missing ? Ui.alpha(accent, 0.9f) : DIM);
+        ((View) dockLabels[i].getParent()).setContentDescription(name);
+    }
+
+    /** Ícone de um app instalado (cópia própria: o mesmo ícone pode estar em dois lugares). */
+    private Drawable appIcon(String pkg) {
+        if (pkg == null) return null;
+        try {
+            Drawable d = a.getPackageManager().getApplicationIcon(pkg);
+            Drawable.ConstantState cs = d.getConstantState();
+            return cs != null ? cs.newDrawable(a.getResources()).mutate() : d;
+        } catch (android.content.pm.PackageManager.NameNotFoundException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** Ícone do Waze/Maps nos botões "Abrir no Waze" (troca quando muda o app de navegação). */
+    private void setExtIcons() {
+        String pkg = prefs.navApp() == Prefs.NAV_WAZE ? NavNotifications.WAZE : NavNotifications.MAPS;
+        if (pkg.equals(extIconFor)) return;
+        extIconFor = pkg;
+        TextView[] chips = {extChip, sheetExt};
+        for (TextView t : chips) {
+            if (t == null) continue;
+            Drawable d = appIcon(pkg);
+            if (d != null) {
+                d.setBounds(0, 0, px(22), px(22));
+                t.setCompoundDrawables(d, null, null, null);
+                t.setCompoundDrawablePadding(px(8));
+            } else {
+                t.setCompoundDrawables(null, null, null, null);
+            }
+        }
     }
 
     private View dockAction(int glyph, String text) {
@@ -1058,6 +1128,7 @@ final class PanelHome {
         boolean listOpen = results.getVisibility() == View.VISIBLE;
         quickRow.setVisibility(!navOn && route == null && !listOpen ? View.VISIBLE : View.GONE);
         extChip.setText("Abrir no " + extName);
+        setExtIcons();
 
         if (navOn) {
             if (nav.arrived) {

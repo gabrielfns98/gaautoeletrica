@@ -37,7 +37,8 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   volta); no Painel, arrastar em cima do mapa continua mexendo no mapa. Também dá pelo botão
   **VISUAL** no rodapé → "Visual".
   O **Painel** tem um mapa de verdade à esquerda, o carro em 3D com os dados do OBD2 e a música
-  tocando à direita e os atalhos numa barra embaixo (veja "Mapa e navegação" abaixo).
+  tocando à direita e os atalhos numa barra embaixo, com o ícone de verdade de cada app (veja
+  "Mapa e navegação" abaixo).
   O **Garagem**, o padrão, com a foto do carro no fundo,
   relógio, música, velocidade e consumo em cartões em volta e os 8 atalhos numa barra embaixo; e
   **Clássico**, com os blocos grandes. No Garagem, **VISUAL** → "Foto do carro" troca entre o

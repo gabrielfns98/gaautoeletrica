@@ -1096,19 +1096,22 @@ public class MainActivity extends Activity {
 
     // ---------------------------------------------------------------- atalhos
 
+    /** Cópia do ícone (o mesmo Drawable não pode estar em duas telas ao mesmo tempo). */
+    private android.graphics.drawable.Drawable copy(android.graphics.drawable.Drawable d) {
+        if (d == null) return null;
+        android.graphics.drawable.Drawable.ConstantState cs = d.getConstantState();
+        return cs != null ? cs.newDrawable(getResources()).mutate() : d;
+    }
+
     private void refreshTiles() {
         List<ResolveInfo> apps = Slots.launchables(getPackageManager());
         String[] labels = Slots.labels(getPackageManager(), apps);
         for (int i = 0; i < Slots.ALL.length; i++) {
             targets[i] = Slots.resolve(this, Slots.ALL[i], prefs, apps, labels);
             if (panel != null) {
-                TextView l = panel.dockLabels[i];
-                if (l == null) continue;
                 boolean chosen = targets[i] != null && targets[i].chosen;
                 String name = chosen ? String.valueOf(targets[i].label) : Slots.ALL[i].title;
-                l.setText(name);
-                l.setTextColor(targets[i] == null ? Ui.alpha(accent, 0.9f) : PanelHome.DIM);
-                ((View) l.getParent()).setContentDescription(name);
+                panel.setDockApp(i, targets[i] == null ? null : copy(targets[i].icon), name, targets[i] == null);
                 continue;
             }
             if (garage) {
@@ -1251,6 +1254,10 @@ public class MainActivity extends Activity {
         @Override public void mediaKey(int keyCode) { sendMediaKey(keyCode); }
         @Override public void openClock() { openClockApp(); }
         @Override public View.OnLongClickListener sportLongPress() { return sportLongPress; }
+        @Override public android.graphics.drawable.Drawable musicAppIcon() {
+            int m = slotIndex("music");
+            return m < 0 || targets[m] == null ? null : copy(targets[m].icon);
+        }
         @Override public String musicAppName() {
             int m = slotIndex("music");
             return m < 0 || targets[m] == null ? null : String.valueOf(targets[m].label);
