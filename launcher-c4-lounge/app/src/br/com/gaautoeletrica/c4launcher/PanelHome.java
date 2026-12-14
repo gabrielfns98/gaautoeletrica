@@ -723,6 +723,9 @@ final class PanelHome {
                 else openMusic();
             }
         });
+        info.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) { showMusicReport(); return true; }
+        });
         mediaSrc = oneLine("", 12, false, DIM);
         info.addView(mediaSrc);
         mediaTitle = oneLine("", 19, true, TEXT);
@@ -792,9 +795,17 @@ final class PanelHome {
     private void openMusic() {
         if (Build.VERSION.SDK_INT >= 21 && NavState.mediaPkg != null) {
             try {
-                MediaWatch.open(a);
-                return;
+                if (MediaWatch.open(a)) return;
             } catch (RuntimeException ignored) {
+            }
+            // Música pelo Bluetooth: abre o app Bluetooth da central.
+            Intent bi = a.getPackageManager().getLaunchIntentForPackage(NavState.mediaPkg);
+            if (bi != null) {
+                try {
+                    a.startActivity(bi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return;
+                } catch (ActivityNotFoundException ignored) {
+                }
             }
         }
         String last = host.lastMusicApp();
@@ -810,6 +821,21 @@ final class PanelHome {
         }
         int m = slot("music");
         if (m >= 0) host.openTile(m);
+    }
+
+    /** Segurar o nome da música: o que o launcher está vendo (para achar o app Bluetooth da central). */
+    private void showMusicReport() {
+        boolean access = Build.VERSION.SDK_INT < 21 || NavNotifications.enabled(a);
+        String msg = "Acesso a notificações: " + (access ? "liberado" : "DESLIGADO")
+                + (NavState.listenerConnected ? " · serviço ligado" : " · serviço não ligou") + "\n\n"
+                + "Players do Android:\n" + (Build.VERSION.SDK_INT >= 21 ? MediaWatch.report() : "—\n")
+                + "\nMúsica do Bluetooth e avisos:\n" + BtMusic.report()
+                + "\nCom a música tocando, tire uma foto desta tela e mande para quem configurou o launcher.";
+        new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("O que o cartão de música vê")
+                .setMessage(msg)
+                .setPositiveButton("OK", null)
+                .show();
     }
 
     private void askNotificationAccess() {

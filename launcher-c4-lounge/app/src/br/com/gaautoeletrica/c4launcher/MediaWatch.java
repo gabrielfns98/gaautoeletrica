@@ -203,7 +203,38 @@ final class MediaWatch {
     private static void choose() {
         int i = MediaPick.choose(entries);
         current = i < 0 ? null : entries.get(i);
+        // Música do celular pelo Bluetooth: vale quando nenhum player daqui está tocando.
+        if (BtMusic.active() && (current == null || (!current.playing && (BtMusic.playing || !current.hasTitle)))) {
+            current = null;
+            BtMusic.fill();
+            NavState.changed();
+            return;
+        }
         read();
+    }
+
+    static boolean isRunning() { return running; }
+
+    /** Chegou música pelo Bluetooth: decide de novo o que o cartão mostra. */
+    static void refresh() { choose(); }
+
+    /** Para a tela de diagnóstico: os players que o Android mostra agora. */
+    static String report() {
+        if (!running) return "leitura de players desligada (acesso a notificações)\n";
+        if (msm == null) return "sem a lista de players do Android (só avisos)\n";
+        StringBuilder b = new StringBuilder();
+        for (Entry e : entries) {
+            String t = null;
+            try {
+                MediaMetadata md = e.c.getMetadata();
+                if (md != null) t = first(md, MediaMetadata.METADATA_KEY_TITLE, MediaMetadata.METADATA_KEY_DISPLAY_TITLE);
+            } catch (RuntimeException ignored) {
+            }
+            if (t == null) t = e.nTitle;
+            b.append(e.c.getPackageName()).append(e.playing ? " · tocando" : " · parado")
+                    .append(t == null ? "" : ": " + t).append('\n');
+        }
+        return b.length() == 0 ? "nenhum player aberto\n" : b.toString();
     }
 
     private static void read() {
@@ -303,17 +334,18 @@ final class MediaWatch {
         }
     }
 
-    static void open(Context c) {
-        if (current == null) return;
+    static boolean open(Context c) {
+        if (current == null) return false;
         MediaController m = current.c;
         try {
             if (m.getSessionActivity() != null) {
                 m.getSessionActivity().send();
-                return;
+                return true;
             }
         } catch (android.app.PendingIntent.CanceledException ignored) {
         }
         android.content.Intent i = c.getPackageManager().getLaunchIntentForPackage(m.getPackageName());
         if (i != null) c.startActivity(i);
+        return i != null;
     }
 }

@@ -97,7 +97,15 @@ public class NavNotifications extends NotificationListenerService {
     private void media(StatusBarNotification sbn, boolean posted) {
         if (Build.VERSION.SDK_INT < 21) return;
         Notification n = sbn.getNotification();
-        if (n == null || n.extras == null || !n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return;
+        if (n == null || n.extras == null) return;
+        if (!n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) {
+            // Sem sessão de player: pode ser o app Bluetooth da central com a música do celular.
+            if (!getPackageName().equals(sbn.getPackageName()) && !WAZE.equals(sbn.getPackageName())
+                    && !MAPS.equals(sbn.getPackageName())) {
+                BtMusic.notification(sbn.getPackageName(), n, posted ? largeIcon(n) : null, posted);
+            }
+            return;
+        }
         MediaWatch.notification(n.extras, posted ? largeIcon(n) : null, posted);
     }
 
