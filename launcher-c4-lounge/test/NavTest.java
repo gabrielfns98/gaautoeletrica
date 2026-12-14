@@ -20,6 +20,14 @@ public class NavTest {
         return new String(Files.readAllBytes(Paths.get("fixtures", f)), StandardCharsets.UTF_8);
     }
 
+    static MediaPick.Player player(boolean playing, long lastPlay, boolean hasTitle) {
+        MediaPick.Player p = new MediaPick.Player();
+        p.playing = playing;
+        p.lastPlay = lastPlay;
+        p.hasTitle = hasTitle;
+        return p;
+    }
+
     public static void main(String[] a) throws Exception {
         System.out.println("== 15. JSON");
         Object j = Json.parse("{\"a\":[1,2.5,-3e2],\"b\":\"S\\u00e3o \\\"P\\\"\",\"c\":null,\"d\":true}");
@@ -153,6 +161,23 @@ public class NavTest {
         check(Places.parsePhoton(foreign).isEmpty(), "fora do Brasil fica de fora");
         Places.fillDistance(ph, -15.7942, -47.8822);
         check(ph.get(0).name.equals("Rua Augusta") && ph.get(0).distance > 800000, "distância sem mudar a ordem");
+
+        System.out.println("== 24. Qual player o cartão de música mostra");
+        List<MediaPick.Player> ps = new ArrayList<>();
+        check(MediaPick.choose(ps) == -1, "sem player, nada");
+        MediaPick.Player spotify = player(false, 0, true), central = player(false, 0, false), deezer = player(true, 500, true);
+        ps.add(central); ps.add(spotify); ps.add(deezer);
+        check(MediaPick.choose(ps) == 2, "o Deezer tocando vence o Spotify parado, mesmo sendo o último da lista");
+        MediaPick.Player loading = player(true, 900, false);
+        ps.add(loading);
+        check(MediaPick.choose(ps) == 3, "dois tocando: o que começou por último");
+        ps.remove(loading);
+        deezer.playing = false; deezer.lastPlay = 800;
+        spotify.lastPlay = 300;
+        check(MediaPick.choose(ps) == 2, "Deezer pausado continua no cartão (foi o último a tocar)");
+        List<MediaPick.Player> idle = new ArrayList<>();
+        idle.add(player(false, 0, false)); idle.add(player(false, 0, true));
+        check(MediaPick.choose(idle) == 1, "ninguém tocou: o que tem nome de música");
 
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
         if (fails > 0) System.exit(1);

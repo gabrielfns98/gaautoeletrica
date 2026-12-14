@@ -16,7 +16,7 @@ import android.service.notification.StatusBarNotification;
 
 /**
  * Lê (sem guardar nada) a notificação de navegação do Waze e do Google Maps, para a próxima
- * manobra aparecer no cartão do mapa, e abre caminho para ver a música tocando (MediaWatch).
+ * manobra aparecer no cartão do mapa, e a notificação de música de qualquer app (MediaWatch).
  * Só funciona depois que o usuário libera "Acesso a notificações" para o C4 Lounge.
  */
 public class NavNotifications extends NotificationListenerService {
@@ -93,7 +93,16 @@ public class NavNotifications extends NotificationListenerService {
             java.util.regex.Pattern.compile("\\d+([.,]\\d+)?\\s?(m|km|metros?|quil[ôo]metros?)\\b",
                     java.util.regex.Pattern.CASE_INSENSITIVE);
 
+    /** Notificação de música (Deezer, Spotify...): passa a sessão para o cartão de música. */
+    private void media(StatusBarNotification sbn, boolean posted) {
+        if (Build.VERSION.SDK_INT < 21) return;
+        Notification n = sbn.getNotification();
+        if (n == null || n.extras == null || !n.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) return;
+        MediaWatch.notification(n.extras, posted ? largeIcon(n) : null, posted);
+    }
+
     private void posted(StatusBarNotification sbn) {
+        media(sbn, true);
         String pkg = sbn.getPackageName();
         if (!WAZE.equals(pkg) && !MAPS.equals(pkg)) return;
         Notification n = sbn.getNotification();
@@ -118,6 +127,7 @@ public class NavNotifications extends NotificationListenerService {
     }
 
     private void removed(StatusBarNotification sbn) {
+        media(sbn, false);
         String pkg = sbn.getPackageName();
         if (pkg.equals(NavState.extPkg)) {
             Notification n = sbn.getNotification();

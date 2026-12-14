@@ -80,7 +80,9 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
 - **Espelho do Waze / Maps**: com o Waze ou o Google Maps navegando por trás, a instrução deles
   aparece no cartão do mapa. Precisa liberar **Acesso a notificações** para o C4 Lounge (o cartão
   de música oferece o atalho). Esse acesso também mostra **a música tocando** (nome, artista, capa,
-  tempo) e faz os botões ⏮ ⏯ ⏭ comandarem o app certo. Nada é guardado nem enviado.
+  tempo) de qualquer player (Deezer, Spotify, YouTube Music, rádio…) e faz os botões ⏮ ⏯ ⏭
+  comandarem o app certo. Com vários abertos, mostra o que está tocando; pausado, continua no
+  último que tocou. Nada é guardado nem enviado.
 - Permissões: localização (a mesma do velocímetro; a navegação continua com outro app na tela) e,
   opcional, acesso a notificações.
 - A busca aceita o endereço do jeito que se escreve no dia a dia ("R. Augusta, 500 - Consolação,
@@ -344,7 +346,8 @@ app/src/.../Nav, Route, Geo  navegação curva a curva e rotas do OSRM (Java pur
 app/src/.../Places, Json     busca (Photon e Nominatim), limpeza do endereço e leitor de JSON (Java puro, testados)
 app/src/.../NavService       navegação em primeiro plano: GPS, voz, recálculo
 app/src/.../NavClient        chamadas ao Photon, ao Nominatim e ao OSRM
-app/src/.../NavNotifications instrução do Waze/Maps e música (acesso a notificações; MediaWatch)
+app/src/.../NavNotifications instrução do Waze/Maps e música (acesso a notificações; MediaWatch,
+                             MediaPick escolhe o player)
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos
 app/src/.../Slots            regras de cada atalho (pacotes conhecidos e palavras-chave)
 app/src/.../Glyph            ícones desenhados em código
