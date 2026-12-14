@@ -49,6 +49,8 @@ final class PanelHome {
         void openApps();
         void showVisual();
         void openObd();
+        /** Abre o computador de bordo direto no ABASTECI (autonomia ainda desconhecida). */
+        void openRefuel();
         void speedTap();
         void mediaKey(int keyCode);
         void openClock();
@@ -93,7 +95,8 @@ final class PanelHome {
     private boolean navWasOn;
 
     // Carro
-    private TextView carStatus, statMotor, statBatt, statRange;
+    private TextView carStatus, statMotor, statBatt, statRange, statRangeLabel;
+    private boolean rangeUnknown;
 
     // Música
     private ImageView artImage;
@@ -584,6 +587,15 @@ final class PanelHome {
         statMotor = stat(stats, "Motor", false);
         statBatt = stat(stats, "Bateria", true);
         statRange = stat(stats, "Autonomia", true);
+        // Sem autonomia (o carro não informa o nível do tanque e ainda não houve um ABASTECI de
+        // tanque cheio): tocar aqui abre direto o ABASTECI.
+        View rangeCell = (View) statRange.getParent();
+        statRangeLabel = (TextView) ((ViewGroup) rangeCell).getChildAt(1);
+        rangeCell.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (rangeUnknown) host.openRefuel(); else host.openObd();
+            }
+        });
         View top = new View(a);
         top.setBackgroundColor(LINE);
         card.addView(stats, at(-1, px(76), Gravity.BOTTOM, 0, 0, 0, 0));
@@ -625,6 +637,8 @@ final class PanelHome {
         statMotor.setText(valueUnit(on && !Double.isNaN(r.coolant) ? String.valueOf(Math.round(r.coolant)) : "--", "°C"));
         statBatt.setText(valueUnit(on && !Double.isNaN(r.volts) ? Ui.num(r.volts, 1) : "--", "V"));
         statRange.setText(valueUnit(Double.isNaN(rangeKm) ? "--" : Ui.num(rangeKm, 0), "km"));
+        rangeUnknown = on && Double.isNaN(rangeKm);
+        statRangeLabel.setText(rangeUnknown ? "Encha e toque aqui" : "Autonomia");
         String st;
         int color = DIM;
         if (on) {

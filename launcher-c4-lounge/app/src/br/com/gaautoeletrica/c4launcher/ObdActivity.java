@@ -1126,6 +1126,7 @@ public class ObdActivity extends Activity {
                 if (isFinishing()) return;
                 if ("maint".equals(open)) showMaintenance();
                 else if ("trip".equals(open)) showLastSummary();
+                else if ("refuel".equals(open)) showRefuel();
             }
         }, 300);
     }

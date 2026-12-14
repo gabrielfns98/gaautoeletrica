@@ -1226,6 +1226,9 @@ public class MainActivity extends Activity {
         @Override public void openApps() { startActivity(new Intent(MainActivity.this, AppsActivity.class)); }
         @Override public void showVisual() { showVisualDialog(); }
         @Override public void openObd() { MainActivity.this.openObd(); }
+        @Override public void openRefuel() {
+            startActivity(new Intent(MainActivity.this, ObdActivity.class).putExtra(ObdActivity.EXTRA_OPEN, "refuel"));
+        }
         @Override public void speedTap() {
             if (Obd.connected || hasLocationPermission()) MainActivity.this.openObd();
             else onSpeedPermissionTap();
