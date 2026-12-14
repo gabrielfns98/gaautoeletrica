@@ -106,6 +106,7 @@ public class MainActivity extends Activity {
             panel.refresh(); // ex.: acabou de liberar o acesso a notificações
         }
         if (NavState.sharedText != null) openShared();
+        rangeAt = -100000; // recalcula a autonomia já (ex.: acabou de informar o tanque)
         startSpeed();
         Obd.addListener(obdRefresher);
         resumed = true;
@@ -1245,7 +1246,7 @@ public class MainActivity extends Activity {
         @Override public void showVisual() { showVisualDialog(); }
         @Override public void openObd() { MainActivity.this.openObd(); }
         @Override public void openRefuel() {
-            startActivity(new Intent(MainActivity.this, ObdActivity.class).putExtra(ObdActivity.EXTRA_OPEN, "refuel"));
+            startActivity(new Intent(MainActivity.this, ObdActivity.class).putExtra(ObdActivity.EXTRA_OPEN, "level"));
         }
         @Override public void speedTap() {
             if (Obd.connected || hasLocationPermission()) MainActivity.this.openObd();

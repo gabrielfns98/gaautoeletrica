@@ -166,8 +166,10 @@ corrigida pelas calibrações). Diferença abaixo de 2% = "tanto faz".
 **Autonomia:** quantos km ainda dá para rodar, no cartão de velocidade da tela inicial ("OBD2 · autonomia ≈ 320 km")
 e no cartão "Desde o abastecimento". Usa o nível do tanque do sensor (PID 2F) se o carro informar; senão, os litros
 no último abastecimento (tanque cheio = 60 L; parcial = o que havia + o que entrou) menos o gasto desde então.
-Por isso só aparece depois do primeiro **ABASTECI** com "Enchi o tanque" marcado. No visual Painel,
-enquanto ela não aparece, o quadro mostra "Encha e toque aqui" e abre direto o ABASTECI. Abaixo de 80 km aparece o aviso
+Por isso, no C4 (que não manda o nível pelo OBD2), aparece depois de um **ABASTECI** com "Enchi o tanque"
+marcado ou de **informar quanto tem no tanque**: toque em "No tanque" ou "Autonomia" no computador de bordo (ou,
+no Painel, no quadro "Toque e informe") e escolha Cheio, 3/4, meio, 1/4, reserva, ou digite a autonomia que o
+painel do carro mostra. Isso não zera as contas "desde o abastecimento". Abaixo de 80 km aparece o aviso
 de **reserva**, com o combustível que compensa. A calibração agora só é feita com o tanque cheio.
 
 **Alertas:** com o OBD2 conectado, aparecem em laranja no cartão de consumo e no computador de bordo:

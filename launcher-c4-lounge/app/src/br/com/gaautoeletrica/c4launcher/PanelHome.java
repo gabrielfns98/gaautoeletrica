@@ -49,7 +49,7 @@ final class PanelHome {
         void openApps();
         void showVisual();
         void openObd();
-        /** Abre o computador de bordo direto no ABASTECI (autonomia ainda desconhecida). */
+        /** Abre o computador de bordo perguntando quanto tem no tanque (autonomia desconhecida). */
         void openRefuel();
         void speedTap();
         void mediaKey(int keyCode);
@@ -647,7 +647,7 @@ final class PanelHome {
         statBatt.setText(valueUnit(on && !Double.isNaN(r.volts) ? Ui.num(r.volts, 1) : "--", "V"));
         statRange.setText(valueUnit(Double.isNaN(rangeKm) ? "--" : Ui.num(rangeKm, 0), "km"));
         rangeUnknown = on && Double.isNaN(rangeKm);
-        statRangeLabel.setText(rangeUnknown ? "Encha e toque aqui" : "Autonomia");
+        statRangeLabel.setText(rangeUnknown ? "Toque e informe" : "Autonomia");
         String st;
         int color = DIM;
         if (on) {

@@ -326,6 +326,14 @@ public class ObdActivity extends Activity {
         }));
         tankAvg = bigAverage(tank);
         tankRows = rows(tank, new String[]{"Distância", "Combustível", "Custo", "Custo por km", "No tanque", "Autonomia"});
+        // Tocar em "No tanque" ou "Autonomia": informar quanto tem agora (sem precisar encher).
+        for (int i = 4; i <= 5; i++) {
+            View tankRow = (View) tankRows[i].getParent();
+            tankRow.setClickable(true);
+            tankRow.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) { showLevel(); }
+            });
+        }
         row.addView(tank, cardLp(1f, 7, 0));
 
         // Sensores
@@ -531,7 +539,8 @@ public class ObdActivity extends Activity {
         FuelInfo fi = FuelInfo.get(prefs, store, r);
         String fuelName = Fuel.NAMES[tk.fuelType].split(" ")[0];
         tankRows[4].setText(Double.isNaN(fi.litersLeft) ? fuelName : fuelName + " · " + Ui.num(fi.litersLeft, 0) + " L");
-        tankRows[5].setText(Double.isNaN(fi.rangeKm) ? "encha e toque ABASTECI" : "≈ " + Ui.num(fi.rangeKm, 0) + " km");
+        tankRows[5].setText(Double.isNaN(fi.rangeKm) ? "toque para informar" : "≈ " + Ui.num(fi.rangeKm, 0) + " km");
+        tankRows[5].setTextColor(Double.isNaN(fi.rangeKm) ? accent : Ui.TEXT);
 
         gaugeValues[0].setText(r == null ? "--" : Ui.num(r.rpm, 0));
         gaugeValues[1].setText(r == null ? "--" : Ui.num(r.coolant, 0));
@@ -609,6 +618,59 @@ public class ObdActivity extends Activity {
                 })
                 .setNegativeButton("CANCELAR", null)
                 .show();
+    }
+
+    /**
+     * Quanto tem no tanque agora, olhando o painel do carro: o C4 não manda o nível do tanque
+     * pelo OBD2, e sem isso a autonomia só aparecia depois de encher o tanque. Não zera as contas
+     * "desde o abastecimento": guarda o início como o que tem agora mais o que já foi gasto.
+     */
+    private void showLevel() {
+        final String[] items = {"Cheio", "3/4", "Meio tanque", "1/4", "Na reserva (luz acesa)",
+                "Digitar a autonomia que o painel do carro mostra (km)"};
+        final double[] liters = {FuelPlan.TANK_L, FuelPlan.TANK_L * 0.75, FuelPlan.TANK_L * 0.5, FuelPlan.TANK_L * 0.25, 7};
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Quanto tem no tanque agora?")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        if (w < liters.length) setLevel(liters[w]);
+                        else askDashRange();
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    /** A autonomia que o computador de bordo do carro mostra vira litros pelo consumo medido aqui. */
+    private void askDashRange() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(28), px(12), px(28), 0);
+        box.addView(fieldLabel("Autonomia no painel do carro (km)"));
+        final EditText km = numberField("Ex.: 320", "");
+        box.addView(km);
+        new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Autonomia do painel")
+                .setView(box)
+                .setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        double k = parse(km.getText().toString());
+                        if (!(k > 0)) return;
+                        double kmL = FuelPlan.rangeKmL(store.tankSnapshot(), FuelPlan.measured(store.allTrips()));
+                        setLevel(Math.min(FuelPlan.TANK_L, k / kmL));
+                    }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
+    }
+
+    private void setLevel(double litersNow) {
+        double used = store.tankSnapshot().liters;
+        prefs.setTankStartLiters(Math.max(0, litersNow) + Math.max(0, used));
+        FuelInfo fi = FuelInfo.get(prefs, store, Obd.connected ? Obd.last : null);
+        Toast.makeText(this, Double.isNaN(fi.rangeKm) ? "Salvo"
+                : "Autonomia ≈ " + Ui.num(fi.rangeKm, 0) + " km. Ela desce conforme o carro gasta.", Toast.LENGTH_LONG).show();
+        refresh();
     }
 
     private void showRefuel() {
@@ -1127,6 +1189,7 @@ public class ObdActivity extends Activity {
                 if ("maint".equals(open)) showMaintenance();
                 else if ("trip".equals(open)) showLastSummary();
                 else if ("refuel".equals(open)) showRefuel();
+                else if ("level".equals(open)) showLevel();
             }
         }, 300);
     }
