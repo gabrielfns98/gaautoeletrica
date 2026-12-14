@@ -225,15 +225,8 @@ public class MainActivity extends Activity {
         brand.setGravity(Gravity.CENTER_VERTICAL);
         TextView model = Ui.text(this, "C4 LOUNGE", sp(17), Ui.bold(), Ui.TEXT);
         Ui.tracking(model, 0.22f);
+        model.setPadding(0, 0, px(8), 0); // folga para a última letra com o espaçamento
         brand.addView(model);
-        View bar = new View(this);
-        bar.setBackgroundColor(accent);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(px(2), px(16));
-        bl.setMargins(px(12), 0, px(12), 0);
-        brand.addView(bar, bl);
-        TextView version = Ui.text(this, "TENDANCE 2014", sp(14), Ui.light(), Ui.TEXT_DIM);
-        Ui.tracking(version, 0.18f);
-        brand.addView(version);
         col.addView(brand);
 
         col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
@@ -711,15 +704,8 @@ public class MainActivity extends Activity {
         brand.setGravity(Gravity.CENTER_VERTICAL);
         TextView model = Ui.text(this, "C4 LOUNGE", sp(16), Ui.bold(), Ui.TEXT);
         Ui.tracking(model, 0.22f);
+        model.setPadding(0, 0, px(8), 0); // folga para a última letra com o espaçamento
         brand.addView(model);
-        View bar = new View(this);
-        bar.setBackgroundColor(accent);
-        LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(px(2), px(15));
-        bl.setMargins(px(12), 0, px(12), 0);
-        brand.addView(bar, bl);
-        TextView version = Ui.text(this, "TENDANCE 2014", sp(13), Ui.light(), GLASS_TEXT_DIM);
-        Ui.tracking(version, 0.18f);
-        brand.addView(version);
         return brand;
     }
 
