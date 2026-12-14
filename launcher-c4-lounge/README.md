@@ -89,6 +89,10 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   São Paulo - SP, 01305-000"): tira CEP e UF, escreve "Av."/"R." por extenso e, se não achar,
   tenta versões mais curtas. Se a data da central estiver errada, a busca avisa (sem a data certa
   a conexão segura não abre).
+- Lugar que a busca não acha (o mapa aberto não tem todo comércio pequeno): a lista oferece
+  **procurar no Waze/Maps**; dá para **segurar o dedo no mapa** no lugar do destino; e, no Google
+  Maps ou no Waze, **Compartilhar → Rota no C4 Lounge** (ou colar o link na busca) traz o ponto
+  exato para cá.
 - Usa a internet só para: blocos do mapa (`tile.openstreetmap.org`), busca
   (`photon.komoot.io`, com `nominatim.openstreetmap.org` de reserva) e rotas
   (`router.project-osrm.org`), serviços gratuitos e sem conta. Não manda nada além do que a busca/rota precisa (o texto buscado e as coordenadas).
@@ -347,6 +351,7 @@ app/src/.../Nav, Route, Geo  navegação curva a curva e rotas do OSRM (Java pur
 app/src/.../Places, Json     busca (Photon e Nominatim), limpeza do endereço e leitor de JSON (Java puro, testados)
 app/src/.../NavService       navegação em primeiro plano: GPS, voz, recálculo
 app/src/.../NavClient        chamadas ao Photon, ao Nominatim e ao OSRM
+app/src/.../Links, Share…    lugar vindo de link/compartilhar do Maps e do Waze (Links é Java puro)
 app/src/.../NavNotifications instrução do Waze/Maps e música (acesso a notificações; MediaWatch,
                              MediaPick escolhe o player)
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos

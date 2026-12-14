@@ -179,6 +179,31 @@ public class NavTest {
         idle.add(player(false, 0, false)); idle.add(player(false, 0, true));
         check(MediaPick.choose(idle) == 1, "ninguém tocou: o que tem nome de música");
 
+        System.out.println("== 25. Lugar compartilhado pelo Maps/Waze");
+        Links.Shared ls = Links.parse("-15.7942, -47.8822");
+        check(ls != null && Math.abs(ls.lat + 15.7942) < 1e-9 && Math.abs(ls.lon + 47.8822) < 1e-9, "coordenadas digitadas");
+        check(Links.parse("Rua Augusta 500") == null && Links.parse("QI 5 10") == null && Links.parse("12 34") == null,
+                "endereço comum continua sendo busca");
+        ls = Links.parse("https://www.google.com/maps/place/Oficina+do+Z%C3%A9/@-15.80,-47.90,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d-15.8012345!4d-47.9012345!16s");
+        check(ls != null && Math.abs(ls.lat + 15.8012345) < 1e-9 && Math.abs(ls.lon + 47.9012345) < 1e-9, "link longo do Maps: o ponto do lugar, não o centro da tela");
+        check(ls != null && "Oficina do Zé".equals(ls.name), "nome do lugar no link: " + (ls == null ? null : ls.name));
+        ls = Links.parse("Oficina Mecânica da Cida\nQNA 12 Casa 5 - Taguatinga, Brasília - DF, 72110-120\nhttps://maps.app.goo.gl/AbC123xyz");
+        check(ls != null && !ls.hasPoint() && Links.isShortLink(ls.url), "link curto do Maps: precisa abrir");
+        check(ls != null && "Oficina Mecânica da Cida".equals(ls.name)
+                && "QNA 12 Casa 5 - Taguatinga, Brasília - DF, 72110-120".equals(ls.text), "nome e endereço do texto: " + (ls == null ? null : ls.name + " | " + ls.text));
+        double[] gh = Links.geohash("ezs42");
+        check(Math.abs(gh[0] - 42.60) < 0.03 && Math.abs(gh[1] + 5.60) < 0.03, "geohash (links do Waze)");
+        ls = Links.parse("Vamos para Oficina X: https://waze.com/ul/h6vjbr9k2q");
+        check(ls != null && ls.hasPoint() && ls.lat < -10 && ls.lat > -20 && ls.lon < -40 && ls.lon > -50 && "Oficina X".equals(ls.name),
+                "texto do Waze: " + (ls == null ? null : ls.name + " " + ls.lat + "," + ls.lon));
+        ls = Links.parse("https://waze.com/ul?ll=-23.55,-46.63&navigate=yes");
+        check(ls != null && ls.lat == -23.55 && ls.lon == -46.63, "link do Waze com ll=");
+        ls = Links.parse("geo:0,0?q=Rua+Augusta+500,+S%C3%A3o+Paulo");
+        check(ls != null && !ls.hasPoint() && "Rua Augusta 500, São Paulo".equals(ls.text), "geo: com endereço: " + (ls == null ? null : ls.text));
+        ls = Links.parse("geo:-15.8,-47.9?q=-15.8,-47.9(Oficina)");
+        check(ls != null && ls.lat == -15.8 && ls.lon == -47.9, "geo: com ponto");
+        check(!Links.isShortLink("https://www.google.com/maps/place/X") && Links.isShortLink("https://goo.gl/maps/abc"), "link curto ou não");
+
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
         if (fails > 0) System.exit(1);
     }

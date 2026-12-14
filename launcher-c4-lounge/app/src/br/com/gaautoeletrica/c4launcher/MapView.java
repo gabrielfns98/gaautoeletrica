@@ -28,6 +28,8 @@ final class MapView extends View {
     interface Listener {
         void onFollowChanged(boolean follow);
         void onPinTapped(int index);
+        /** Segurou o dedo num ponto do mapa (para ir até lá). */
+        void onLongPress(double lat, double lon);
     }
 
     static final int MIN_Z = 4, MAX_Z = 19;
@@ -40,6 +42,7 @@ final class MapView extends View {
     private int z;
     private double centerLat, centerLon;
     private float rotation; // graus; 0 = norte para cima
+    private float lastAx, lastAy; // onde ficou o centro do mapa no último desenho
     private boolean follow = true;
 
     // Carro (animado entre as leituras do GPS)
@@ -118,6 +121,13 @@ final class MapView extends View {
             @Override public boolean onDoubleTap(MotionEvent e) {
                 zoomBy(1);
                 return true;
+            }
+
+            @Override public void onLongPress(MotionEvent e) {
+                if (listener == null || pinching) return;
+                double[] p = toLatLon(e.getX(), e.getY());
+                performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+                listener.onLongPress(p[0], p[1]);
             }
 
             @Override public boolean onSingleTapConfirmed(MotionEvent e) {
@@ -310,6 +320,17 @@ final class MapView extends View {
         invalidate();
     }
 
+    /** Ponto da tela para latitude/longitude (com o mapa girado e o carro mais embaixo). */
+    double[] toLatLon(float sx, float sy) {
+        float dx = sx - lastAx, dy = sy - lastAy;
+        double r = Math.toRadians(rotation);
+        double ux = dx * Math.cos(r) - dy * Math.sin(r), uy = dx * Math.sin(r) + dy * Math.cos(r);
+        double scale = (1 << z) * tile;
+        double x = Geo.tileX(centerLon, 0) + ux / scale;
+        double y = Math.max(0.001, Math.min(0.999, Geo.tileY(centerLat, 0) + uy / scale));
+        return new double[]{Geo.latOf(y, 0), Geo.lonOf(x, 0)};
+    }
+
     private int pinAt(float x, float y) {
         float ax = getWidth() / 2f, ay = getHeight() / 2f;
         double scale = (1 << z) * tile;
@@ -367,6 +388,8 @@ final class MapView extends View {
 
         // Ponto da tela onde fica o centro do mapa: navegando, o carro desce para mostrar a frente.
         float ax = w / 2f, ay = navigating ? h * 0.68f : h / 2f;
+        lastAx = ax;
+        lastAy = ay;
         double scale = (1 << z) * tile;
         double cx = Geo.tileX(centerLon, 0) * scale, cy = Geo.tileY(centerLat, 0) * scale;
 

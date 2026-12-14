@@ -105,11 +105,26 @@ public class MainActivity extends Activity {
             NavNotifications.rebindIfNeeded(this);
             panel.refresh(); // ex.: acabou de liberar o acesso a notificações
         }
+        if (NavState.sharedText != null) openShared();
         startSpeed();
         Obd.addListener(obdRefresher);
         resumed = true;
         startObdIfNeeded(); // ex.: o adaptador acabou de ser pareado nos ajustes
         updateObdCard();
+    }
+
+    /** Lugar compartilhado pelo Maps/Waze: abre no mapa do Painel (troca para ele se preciso). */
+    private void openShared() {
+        final String text = NavState.sharedText;
+        NavState.sharedText = null;
+        if (panel == null) {
+            prefs.setTheme(Prefs.THEME_PANEL);
+            rebuild();
+        }
+        if (panel == null) return;
+        handler.post(new Runnable() {
+            @Override public void run() { if (panel != null) panel.openShared(text); }
+        });
     }
 
     /** Conecta sozinho ao adaptador salvo ou, se ainda não há um, procura um. */

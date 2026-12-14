@@ -46,6 +46,8 @@ final class NavState {
 
     // ---- música tocando (sessão de mídia do app)
     static String mediaPkg, mediaApp, mediaTitle, mediaArtist;
+    /** Lugar compartilhado pelo Maps/Waze esperando a tela inicial abrir (ShareActivity). */
+    static String sharedText;
     static Bitmap mediaArt;
     static boolean mediaPlaying;
     static long mediaDuration = -1, mediaPosition = -1, mediaPositionAt;

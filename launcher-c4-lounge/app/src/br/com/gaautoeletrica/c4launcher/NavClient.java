@@ -157,6 +157,70 @@ final class NavClient {
         });
     }
 
+    /** Nome da rua (ou do lugar) num ponto do mapa. null se não souber: fica "Ponto no mapa". */
+    static void reverse(final double lat, final double lon, final Callback<Places.Place> cb) {
+        pool.execute(new Runnable() {
+            @Override public void run() {
+                try {
+                    String u = PHOTON.replace("/api/", "/reverse") + String.format(Locale.US, "?lat=%.6f&lon=%.6f&limit=1", lat, lon);
+                    List<Places.Place> list = Places.parsePhoton(get(u));
+                    post(cb, list.isEmpty() ? null : list.get(0), null);
+                } catch (Exception e) {
+                    post(cb, null, errorText(e));
+                }
+            }
+        });
+    }
+
+    /**
+     * Abre um link curto do Google Maps (maps.app.goo.gl) seguindo os redirecionamentos até achar
+     * as coordenadas do lugar no endereço final (ou na própria página).
+     */
+    static void expand(final String url, final Callback<Links.Shared> cb) {
+        pool.execute(new Runnable() {
+            @Override public void run() {
+                Links.Shared s = new Links.Shared();
+                Exception last = null;
+                String u = url;
+                try {
+                    for (int i = 0; i < 8 && u != null; i++) {
+                        if (Links.point(s, u)) break;
+                        HttpURLConnection c = (HttpURLConnection) new URL(u).openConnection();
+                        try {
+                            c.setInstanceFollowRedirects(false);
+                            c.setConnectTimeout(10000);
+                            c.setReadTimeout(15000);
+                            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36");
+                            c.setRequestProperty("Accept-Language", "pt-BR,pt");
+                            int code = c.getResponseCode();
+                            String loc = c.getHeaderField("Location");
+                            if (code >= 300 && code < 400 && loc != null) {
+                                u = new URL(new URL(u), loc).toString();
+                                continue;
+                            }
+                            if (code == 200) {
+                                InputStream in = c.getInputStream();
+                                ByteArrayOutputStream bo = new ByteArrayOutputStream(65536);
+                                byte[] buf = new byte[8192];
+                                int r;
+                                while (bo.size() < 600000 && (r = in.read(buf)) > 0) bo.write(buf, 0, r);
+                                in.close();
+                                Links.point(s, bo.toString("UTF-8"));
+                            }
+                            u = null;
+                        } finally {
+                            c.disconnect();
+                        }
+                    }
+                } catch (Exception e) {
+                    last = e;
+                }
+                if (s.hasPoint()) post(cb, s, null);
+                else post(cb, null, last != null ? errorText(last) : "O link não trouxe o lugar");
+            }
+        });
+    }
+
     private static String viewbox(double lat, double lon, double d) {
         return String.format(Locale.US, "&viewbox=%.5f,%.5f,%.5f,%.5f", lon - d, lat + d, lon + d, lat - d);
     }

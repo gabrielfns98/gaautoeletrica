@@ -222,6 +222,7 @@ final class PanelHome {
             @Override public void onPinTapped(int i) {
                 if (shown != null && i < shown.size()) preview(shown.get(i));
             }
+            @Override public void onLongPress(double lat, double lon) { pointOnMap(lat, lon); }
         });
         card.addView(map, new FrameLayout.LayoutParams(-1, -1));
 
@@ -1141,7 +1142,7 @@ final class PanelHome {
     private void showSearch(final String saveKey) {
         final EditText e = new EditText(a);
         e.setSingleLine(true);
-        e.setHint(saveKey == null ? "Endereço, lugar ou estabelecimento" : "Endereço completo (rua, número, cidade)");
+        e.setHint(saveKey == null ? "Endereço, lugar, ou link do Maps/Waze" : "Endereço completo (rua, número, cidade)");
         e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
         e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20 * k);
         FrameLayout box = new FrameLayout(a);
@@ -1150,6 +1151,8 @@ final class PanelHome {
         String title = saveKey == null ? "Para onde?" : "Endereço de " + ("home".equals(saveKey) ? "Casa" : "Trabalho");
         final AlertDialog d = new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle(title)
+                .setMessage(saveKey == null ? "Não achou? Segure o dedo no mapa, no lugar do destino. "
+                        + "Ou, no Maps ou no Waze, toque em Compartilhar e escolha C4 Lounge." : null)
                 .setView(box)
                 .setPositiveButton("Buscar", null)
                 .setNegativeButton("Cancelar", null)
@@ -1184,7 +1187,17 @@ final class PanelHome {
         e.requestFocus();
     }
 
+    /** Texto compartilhado pelo Maps/Waze (ShareActivity) ou um link colado na busca. */
+    void openShared(String text) {
+        search(text, null);
+    }
+
     private void search(final String q, final String saveKey) {
+        final Links.Shared sh = Links.parse(q);
+        if (sh != null) {
+            openLink(sh, saveKey);
+            return;
+        }
         double[] p = position();
         if (p == null) p = prefs.lastLocation();
         openResults("Buscando \"" + q + "\"…");
@@ -1193,12 +1206,128 @@ final class PanelHome {
                 if (results.getVisibility() != View.VISIBLE) return; // fechou antes
                 if (list == null || list.isEmpty()) {
                     resultsTitle.setText(error);
+                    if (saveKey == null) addOtherWays(q, true);
                     return;
                 }
                 resultsTitle.setText(saveKey == null ? "Resultados" : "Escolha o endereço para salvar");
                 showList(list, saveKey);
+                if (saveKey == null) addOtherWays(q, false);
             }
         });
+    }
+
+    /** Link ou coordenadas: vai direto ao ponto; link curto do Google: abre primeiro. */
+    private void openLink(final Links.Shared sh, final String saveKey) {
+        if (sh.hasPoint()) {
+            String name = sh.name != null ? sh.name : "Local compartilhado";
+            choose(new Places.Place(name, sh.text == null || sh.text.equals(name) ? "" : sh.text, sh.lat, sh.lon), saveKey);
+            return;
+        }
+        if (Links.isShortLink(sh.url)) {
+            openResults("Abrindo o link do Google Maps…");
+            NavClient.expand(sh.url, new NavClient.Callback<Links.Shared>() {
+                @Override public void done(Links.Shared got, String error) {
+                    if (results.getVisibility() != View.VISIBLE) return;
+                    if (got != null) {
+                        if (sh.name != null) got.name = sh.name;
+                        got.text = sh.text;
+                        openLink(got, saveKey);
+                    } else if (sh.text != null) {
+                        search(sh.text, saveKey); // o endereço que veio junto com o link
+                    } else {
+                        resultsTitle.setText(error);
+                    }
+                }
+            });
+            return;
+        }
+        if (sh.text != null) {
+            search(sh.text, saveKey);
+            return;
+        }
+        openResults("Esse link não traz um lugar. Tente o endereço ou segure o dedo no mapa");
+    }
+
+    /** Escolheu um lugar: salva como Casa/Trabalho ou mostra a rota. */
+    private void choose(Places.Place p, String saveKey) {
+        if (saveKey != null) {
+            String label = "home".equals(saveKey) ? "Casa" : "Trabalho";
+            prefs.setPlace(saveKey, p);
+            Toast.makeText(a, "Salvo como " + label + ". Segure o botão para trocar.", Toast.LENGTH_LONG).show();
+            preview(new Places.Place(label, p.name, p.lat, p.lon));
+        } else {
+            preview(p);
+        }
+    }
+
+    /** Segurou o dedo no mapa: rota até esse ponto, com o nome da rua quando der. */
+    private void pointOnMap(final double lat, final double lon) {
+        if (NavState.navigating() && !NavState.arrived) {
+            Toast.makeText(a, "Encerre a navegação atual para escolher outro ponto", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Toast.makeText(a, "Ponto marcado. Calculando a rota…", Toast.LENGTH_SHORT).show();
+        NavClient.reverse(lat, lon, new NavClient.Callback<Places.Place>() {
+            @Override public void done(Places.Place near, String error) {
+                if (NavState.navigating() && !NavState.arrived) return;
+                // O mais próximo pode ser um lugar vizinho: fica como referência, não como nome.
+                String name = near == null ? "Ponto no mapa" : "Perto de " + near.name;
+                preview(new Places.Place(name, near == null ? "" : near.detail, lat, lon));
+            }
+        });
+    }
+
+    /**
+     * O mapa aberto não tem todo comércio (a oficina do bairro costuma estar só no Google e no
+     * Waze): oferece procurar lá e as outras formas de chegar no lugar.
+     */
+    private void addOtherWays(final String q, boolean empty) {
+        final boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(14), px(12), px(16), px(12));
+        row.setBackgroundDrawable(dockPressed());
+        row.setClickable(true);
+        FrameLayout ic = new FrameLayout(a);
+        ic.setBackgroundDrawable(Ui.rect(CHIP, 0, 0, px(13)));
+        ic.addView(new Glyph(a, Glyph.SEARCH, TEXT), new FrameLayout.LayoutParams(px(14), px(14), Gravity.CENTER));
+        row.addView(ic, new LinearLayout.LayoutParams(px(26), px(26)));
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(oneLine((empty ? "Procurar" : "Não é nenhum desses? Procurar") + " no " + (waze ? "Waze" : "Google Maps"), 16, true, TEXT));
+        TextView dt = text("Comércio pequeno costuma estar só lá. Ou segure o dedo no mapa, no lugar do destino.", 13, false, DIM);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+        dl.setMargins(0, px(3), 0, 0);
+        col.addView(dt, dl);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+        cl.setMargins(px(12), 0, 0, 0);
+        row.addView(col, cl);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { searchElsewhere(q, waze); }
+        });
+        resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
+    }
+
+    /** Abre a busca do Waze ou do Google Maps com o mesmo texto (o painel espelha a navegação deles). */
+    private void searchElsewhere(String q, boolean waze) {
+        double[] p = position();
+        if (p == null) p = prefs.lastLocation();
+        Intent i;
+        try {
+            String enc = java.net.URLEncoder.encode(q, "UTF-8");
+            if (waze) {
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?q=" + enc));
+                if (installed(NavNotifications.WAZE)) i.setPackage(NavNotifications.WAZE);
+            } else {
+                i = new Intent(Intent.ACTION_VIEW, Uri.parse("geo:" + p[0] + "," + p[1] + "?q=" + enc));
+                if (installed(NavNotifications.MAPS)) i.setPackage(NavNotifications.MAPS);
+            }
+            a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            closeResults();
+        } catch (ActivityNotFoundException | java.io.UnsupportedEncodingException e) {
+            Toast.makeText(a, (waze ? "Waze" : "Google Maps") + " não está instalado", Toast.LENGTH_LONG).show();
+        }
     }
 
     private void findFuel() {
@@ -1268,16 +1397,7 @@ final class PanelHome {
             row.addView(col, cl);
             if (!Double.isNaN(p.distance)) row.addView(text(Geo.fmtDistance(p.distance), 13, false, DIM));
             row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) {
-                    if (saveKey != null) {
-                        String label = "home".equals(saveKey) ? "Casa" : "Trabalho";
-                        prefs.setPlace(saveKey, p);
-                        Toast.makeText(a, "Salvo como " + label + ". Segure o botão para trocar.", Toast.LENGTH_LONG).show();
-                        preview(new Places.Place(label, p.name, p.lat, p.lon));
-                    } else {
-                        preview(p);
-                    }
-                }
+                @Override public void onClick(View v) { choose(p, saveKey); }
             });
             resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
