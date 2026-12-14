@@ -76,8 +76,22 @@ final class GarageBackdrop extends View {
         this.prefs = prefs;
         int m = mode;
         if (m == Prefs.CAR_RENDER) {
-            renderOff = decode(c, R.drawable.garage_render_off);
-            renderOn = decode(c, R.drawable.garage_render_on);
+            int color = prefs.carColor();
+            if (color > 0) {
+                // Outras cores: garage_render_on_<cor> / garage_render_off_<cor>.
+                String key = Prefs.CAR_COLORS[color];
+                android.content.res.Resources r = c.getResources();
+                int on = r.getIdentifier("garage_render_on_" + key, "drawable", c.getPackageName());
+                int off = r.getIdentifier("garage_render_off_" + key, "drawable", c.getPackageName());
+                if (on != 0 && off != 0) {
+                    renderOff = decode(c, off);
+                    renderOn = decode(c, on);
+                }
+            }
+            if (renderOff == null || renderOn == null) {
+                renderOff = decode(c, R.drawable.garage_render_off);
+                renderOn = decode(c, R.drawable.garage_render_on);
+            }
             if (renderOff == null || renderOn == null) {
                 renderOff = renderOn = null;
                 m = Prefs.CAR_SCENE;

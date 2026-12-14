@@ -617,6 +617,7 @@ public class MainActivity extends Activity {
                 "Ver a abertura agora",
                 "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
                 "Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar",
+                "Cor do carro (render 3D): " + Prefs.CAR_COLOR_NAMES[prefs.carColor()] + "  ·  trocar",
                 "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
@@ -650,9 +651,31 @@ public class MainActivity extends Activity {
                                 showVisualDialog();
                                 break;
                             case 5:
+                                chooseCarColor();
+                                break;
+                            case 6:
                                 nextNightLevel();
                                 break;
                         }
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    /** Cor do carro no render 3D (visuais Painel e Garagem). */
+    private void chooseCarColor() {
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Cor do carro")
+                .setSingleChoiceItems(Prefs.CAR_COLOR_NAMES, prefs.carColor(), new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        prefs.setCarColor(which);
+                        if (prefs.theme() == Prefs.THEME_GARAGE && prefs.carPhoto() != Prefs.CAR_RENDER) {
+                            prefs.setCarPhoto(Prefs.CAR_RENDER);
+                        }
+                        d.dismiss();
+                        rebuild();
+                        showVisualDialog();
                     }
                 })
                 .setNegativeButton("Fechar", null)

@@ -70,6 +70,17 @@ final class Prefs {
         return CAR_RENDER;
     }
 
+    /** Cores do carro em render 3D (o mesmo render pintado; "preto" é o original). */
+    static final String[] CAR_COLORS = {"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
+    static final String[] CAR_COLOR_NAMES = {"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
+
+    int carColor() {
+        int c = p.getInt("car_color", 0);
+        return c >= 0 && c < CAR_COLORS.length ? c : 0;
+    }
+
+    void setCarColor(int c) { p.edit().putInt("car_color", c).apply(); }
+
     /** Faróis do carro em render 3D: acesos ou apagados (toque no carro troca). */
     boolean headlights() { return p.getBoolean("headlights", true); }
 

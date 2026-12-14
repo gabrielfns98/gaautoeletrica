@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.17.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.17.apk)** (1086 KB)
+**[⬇ c4-lounge-launcher-v2.9.18.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.18.apk)** (1947 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.18:** cor do carro no render 3D: preto, prata, cinza grafite, branco, vermelho, azul ou marrom (VISUAL → Cor do carro). É o mesmo render pintado, com os faróis acendendo do mesmo jeito.
 
 **Novo na 2.9.17:** corrige o consumo que ficava muito pior depois de um "Abasteci" com tanque cheio: a calibração só é feita com dois tanques cheios seguidos e litros que batem com a estimativa (até 33% de diferença). Uma calibração de 140% ou mais (ou 70% ou menos) volta sozinha para 100%, e os litros do tanque atual são corrigidos.
 
