@@ -1306,9 +1306,12 @@ final class PanelHome {
         NavClient.search(q, p[0], p[1], new NavClient.Callback<List<Places.Place>>() {
             @Override public void done(List<Places.Place> list, String error) {
                 if (results.getVisibility() != View.VISIBLE) return; // fechou antes
+                Links.Shared got = received;
+                received = null;
                 if (list == null || list.isEmpty()) {
                     resultsTitle.setText(error);
                     if (saveKey == null) addOtherWays(q, true);
+                    showReceived(got);
                     return;
                 }
                 resultsTitle.setText(saveKey == null ? "Resultados" : "Escolha o endereço para salvar");
@@ -1325,8 +1328,9 @@ final class PanelHome {
             choose(new Places.Place(name, sh.text == null || sh.text.equals(name) ? "" : sh.text, sh.lat, sh.lon), saveKey);
             return;
         }
-        if (Links.isShortLink(sh.url)) {
-            openResults("Abrindo o link do Google Maps…");
+        if (Links.canOpen(sh.url)) {
+            // Link sem coordenadas (link curto do Google, lugar do Waze): abre e procura o ponto.
+            openResults("Abrindo o link…");
             NavClient.expand(sh.url, new NavClient.Callback<Links.Shared>() {
                 @Override public void done(Links.Shared got, String error) {
                     if (results.getVisibility() != View.VISIBLE) return;
@@ -1335,19 +1339,61 @@ final class PanelHome {
                         got.text = sh.text;
                         openLink(got, saveKey);
                     } else if (sh.text != null) {
+                        received = sh; // se a busca também não achar, mostra o que chegou
                         search(sh.text, saveKey); // o endereço que veio junto com o link
                     } else {
-                        resultsTitle.setText(error);
+                        resultsTitle.setText("O link não trouxe o lugar (" + error + ")");
+                        showReceived(sh);
                     }
                 }
             });
             return;
         }
         if (sh.text != null) {
+            received = sh;
             search(sh.text, saveKey);
             return;
         }
         openResults("Esse link não traz um lugar. Tente o endereço ou segure o dedo no mapa");
+        showReceived(sh);
+    }
+
+    /** Texto compartilhado que não deu lugar: aparece na lista (para saber o formato do app). */
+    private Links.Shared received;
+
+    private void showReceived(final Links.Shared sh) {
+        if (sh == null || sh.raw == null) return;
+        final boolean waze = sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).contains("waze.com");
+        if (sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).startsWith("http")) {
+            // O lugar do Waze às vezes vem só com o código dele: navega por lá mesmo.
+            LinearLayout row = new LinearLayout(a);
+            row.setOrientation(LinearLayout.VERTICAL);
+            row.setPadding(px(18), px(12), px(16), px(12));
+            row.setBackgroundDrawable(dockPressed());
+            row.setClickable(true);
+            row.addView(oneLine("Ir pelo " + (waze ? "Waze" : "app") + " até este lugar", 16, true, TEXT));
+            row.addView(text("O link não traz as coordenadas, então o trajeto fica só no "
+                    + (waze ? "Waze" : "app") + ". As instruções aparecem aqui no painel.", 13, false, DIM));
+            row.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(sh.url));
+                        if (waze && installed(NavNotifications.WAZE)) i.setPackage(NavNotifications.WAZE);
+                        a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        closeResults();
+                    } catch (ActivityNotFoundException e) {
+                        Toast.makeText(a, "Nenhum app abre esse link", Toast.LENGTH_LONG).show();
+                    }
+                }
+            });
+            resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+        TextView t = text("Recebido do app: " + sh.raw, 12, false, FAINT);
+        t.setMaxLines(6);
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setTextIsSelectable(true);
+        t.setPadding(px(18), px(8), px(18), px(10));
+        resultsList.addView(t, new LinearLayout.LayoutParams(-1, -2));
     }
 
     /** Escolheu um lugar: salva como Casa/Trabalho ou mostra a rota. */

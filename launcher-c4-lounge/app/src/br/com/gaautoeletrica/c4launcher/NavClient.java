@@ -205,7 +205,7 @@ final class NavClient {
                                 int r;
                                 while (bo.size() < 600000 && (r = in.read(buf)) > 0) bo.write(buf, 0, r);
                                 in.close();
-                                Links.point(s, bo.toString("UTF-8"));
+                                Links.pagePoint(s, bo.toString("UTF-8"));
                             }
                             u = null;
                         } finally {

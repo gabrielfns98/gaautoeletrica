@@ -24,6 +24,8 @@ final class Links {
         String url;
         /** O resto do texto (nome e endereço), para buscar quando não há coordenadas. */
         String text;
+        /** O texto inteiro como chegou (para mostrar quando não deu para achar o lugar). */
+        String raw;
 
         boolean hasPoint() { return !Double.isNaN(lat); }
     }
@@ -32,7 +34,7 @@ final class Links {
     private static final Pattern URL = Pattern.compile("(?i)\\b(?:https?://|geo:)\\S+");
     private static final Pattern PLACE_3D4D = Pattern.compile("!3d" + NUM + "!4d" + NUM);
     private static final Pattern PARAM = Pattern.compile(
-            "(?i)[?&;](?:q|ll|query|destination|daddr|center|sll)=(?:loc:)?" + NUM + "\\s*,\\s*" + NUM);
+            "(?i)[?&;](?:q|ll|query|destination|daddr|center|sll|to)=(?:loc:|ll\\.)?" + NUM + "\\s*,\\s*" + NUM);
     private static final Pattern AT = Pattern.compile("@" + NUM + "," + NUM);
     private static final Pattern GEO = Pattern.compile("(?i)^geo:" + NUM + "\\s*,\\s*" + NUM);
     private static final Pattern GEO_Q = Pattern.compile("(?i)^geo:[^?]*\\?(?:.*&)?q=([^&]+)");
@@ -41,7 +43,9 @@ final class Links {
     private static final String NUMD = "(-?\\d{1,3}\\.\\d+)";
     private static final Pattern PLAIN = Pattern.compile("^\\s*" + NUMD + "\\s*[,;\\s]\\s*" + NUMD + "\\s*$");
     private static final Pattern NAME_PREFIX = Pattern.compile(
-            "(?i)^(?:vamos para|vamos pra|bora para|bora pra|me encontre em|estou indo para|let's go to|meet me at)\\s+");
+            "(?i)^(?:use o waze para (?:chegar|ir) (?:a|ao|à|até|em|no|na)|vamos para|vamos pra|bora para|bora pra|"
+            + "me encontre (?:em|no|na)|encontre-me (?:em|no|na)|estou indo para|estou (?:em|no|na)|let's go to|meet me at|"
+            + "drive to|use waze to drive to)\\s+");
 
     /** null se o texto não é link nem coordenada (busca normal). */
     static Shared parse(String text) {
@@ -49,6 +53,7 @@ final class Links {
         String t = text.trim();
         if (t.isEmpty()) return null;
         Shared s = new Shared();
+        s.raw = t;
         Matcher plain = PLAIN.matcher(t);
         if (plain.matches() && set(s, plain.group(1), plain.group(2))) return s;
 
@@ -116,11 +121,44 @@ final class Links {
         return ok;
     }
 
+    private static final Pattern JSON_LATLON = Pattern.compile(
+            "(?i)\"lat(?:itude)?\"\\s*:\\s*\"?" + NUM + "\"?\\s*,\\s*\"(?:lon|lng|longitude)\"\\s*:\\s*\"?" + NUM);
+    private static final Pattern JSON_XY = Pattern.compile(
+            "(?i)\"x\"\\s*:\\s*" + NUMD + "\\s*,\\s*\"y\"\\s*:\\s*" + NUMD);
+    private static final Pattern META_LAT = Pattern.compile(
+            "(?i)(?:place:location:latitude|og:latitude|geo\\.position|ICBM)\"\\s+content=\"" + NUM + "[;,\\s]*(" + NUM.substring(1, NUM.length() - 1) + ")?");
+    private static final Pattern META_LON = Pattern.compile(
+            "(?i)(?:place:location:longitude|og:longitude)\"\\s+content=\"" + NUM);
+
+    /**
+     * Coordenadas numa página aberta a partir do link (Waze, Google): endereço com o ponto,
+     * etiquetas "latitude/longitude" ou o JSON do lugar ("lat":..,"lon":.. / "x":lon,"y":lat).
+     */
+    static boolean pagePoint(Shared s, String page) {
+        if (page == null) return false;
+        Matcher m = META_LAT.matcher(page);
+        if (m.find()) {
+            Matcher lo = META_LON.matcher(page);
+            if (lo.find() && set(s, m.group(1), lo.group(1))) return true;
+            if (m.group(2) != null && set(s, m.group(1), m.group(2))) return true;
+        }
+        m = JSON_LATLON.matcher(page);
+        if (m.find() && set(s, m.group(1), m.group(2))) return true;
+        m = JSON_XY.matcher(page);
+        if (m.find() && set(s, m.group(2), m.group(1))) return true;
+        return point(s, page);
+    }
+
     /** Link curto que só mostra o lugar depois de aberto (maps.app.goo.gl, goo.gl/maps). */
     static boolean isShortLink(String url) {
         if (url == null) return false;
         String u = url.toLowerCase(Locale.ROOT);
         return u.matches("^https?://(maps\\.app\\.goo\\.gl|goo\\.gl/maps|g\\.co/kgs|maps\\.google\\.com/\\?cid|share\\.google)/?.*");
+    }
+
+    /** Link de site que pode levar ao lugar quando aberto (Waze sem coordenadas, Google, etc.). */
+    static boolean canOpen(String url) {
+        return url != null && url.toLowerCase(Locale.ROOT).matches("^https?://.+");
     }
 
     private static boolean set(Shared s, String la, String lo) {

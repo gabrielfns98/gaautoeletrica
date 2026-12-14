@@ -203,6 +203,19 @@ public class NavTest {
         ls = Links.parse("geo:-15.8,-47.9?q=-15.8,-47.9(Oficina)");
         check(ls != null && ls.lat == -15.8 && ls.lon == -47.9, "geo: com ponto");
         check(!Links.isShortLink("https://www.google.com/maps/place/X") && Links.isShortLink("https://goo.gl/maps/abc"), "link curto ou não");
+        ls = Links.parse("https://www.waze.com/live-map?to=ll.-23.333824%2C-51.15936");
+        check(ls != null && ls.hasPoint() && Math.abs(ls.lat + 23.333824) < 1e-6 && Math.abs(ls.lon + 51.15936) < 1e-6, "Waze live-map to=ll.");
+        ls = Links.parse("Use o Waze para chegar em Oficina da Cida: https://ul.waze.com/ul?venue_id=176423049.1764361565.2066546&overview=yes");
+        check(ls != null && !ls.hasPoint() && Links.canOpen(ls.url) && "Oficina da Cida".equals(ls.name) && ls.raw.startsWith("Use o Waze"), "Waze venue: abre o link, nome sem o prefixo");
+        Links.Shared pg = new Links.Shared();
+        check(Links.pagePoint(pg, "<meta property=\"place:location:latitude\" content=\"-23.42\"><meta property=\"place:location:longitude\" content=\"-51.93\">") && pg.lat == -23.42 && pg.lon == -51.93, "página: meta latitude/longitude");
+        pg = new Links.Shared();
+        check(Links.pagePoint(pg, "{\"venue\":{\"lat\": -23.4201, \"lng\": -51.9333}}") && pg.lat == -23.4201 && pg.lon == -51.9333, "página: JSON lat/lng");
+        pg = new Links.Shared();
+        check(Links.pagePoint(pg, "{\"location\":{\"x\":-51.93,\"y\":-23.42}}") && pg.lat == -23.42 && pg.lon == -51.93, "página: JSON x/y do Waze");
+        pg = new Links.Shared();
+        check(!Links.pagePoint(pg, "<html>nada aqui {\"x\":1,\"y\":2}</html>") && !pg.hasPoint(), "página sem ponto");
+        check(Links.canOpen("https://waze.com/ul/abc") && !Links.canOpen("geo:1,2") && !Links.canOpen(null), "canOpen");
 
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
         if (fails > 0) System.exit(1);
