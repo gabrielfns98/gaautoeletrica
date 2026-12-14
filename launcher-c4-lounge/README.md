@@ -83,9 +83,13 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   tempo) e faz os botões ⏮ ⏯ ⏭ comandarem o app certo. Nada é guardado nem enviado.
 - Permissões: localização (a mesma do velocímetro; a navegação continua com outro app na tela) e,
   opcional, acesso a notificações.
+- A busca aceita o endereço do jeito que se escreve no dia a dia ("R. Augusta, 500 - Consolação,
+  São Paulo - SP, 01305-000"): tira CEP e UF, escreve "Av."/"R." por extenso e, se não achar,
+  tenta versões mais curtas. Se a data da central estiver errada, a busca avisa (sem a data certa
+  a conexão segura não abre).
 - Usa a internet só para: blocos do mapa (`tile.openstreetmap.org`), busca
-  (`nominatim.openstreetmap.org`) e rotas (`router.project-osrm.org`), serviços gratuitos e sem
-  conta. Não manda nada além do que a busca/rota precisa (o texto buscado e as coordenadas).
+  (`photon.komoot.io`, com `nominatim.openstreetmap.org` de reserva) e rotas
+  (`router.project-osrm.org`), serviços gratuitos e sem conta. Não manda nada além do que a busca/rota precisa (o texto buscado e as coordenadas).
 
 ## Computador de bordo (OBD2)
 
@@ -337,9 +341,9 @@ app/src/.../NightLight       brilho à noite
 app/src/.../PanelHome        visual Painel (cartões do mapa, carro, música e barra de apps)
 app/src/.../MapView, Tiles   mapa do OpenStreetMap: desenho, gestos, cache dos blocos
 app/src/.../Nav, Route, Geo  navegação curva a curva e rotas do OSRM (Java puro, testados)
-app/src/.../Places, Json     busca do Nominatim e leitor de JSON (Java puro, testados)
+app/src/.../Places, Json     busca (Photon e Nominatim), limpeza do endereço e leitor de JSON (Java puro, testados)
 app/src/.../NavService       navegação em primeiro plano: GPS, voz, recálculo
-app/src/.../NavClient        chamadas ao Nominatim e ao OSRM
+app/src/.../NavClient        chamadas ao Photon, ao Nominatim e ao OSRM
 app/src/.../NavNotifications instrução do Waze/Maps e música (acesso a notificações; MediaWatch)
 app/src/.../AppsActivity     lista de apps e seletor de app para os atalhos
 app/src/.../Slots            regras de cada atalho (pacotes conhecidos e palavras-chave)

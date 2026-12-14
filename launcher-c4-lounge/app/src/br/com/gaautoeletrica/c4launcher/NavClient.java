@@ -10,6 +10,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
@@ -27,26 +28,57 @@ final class NavClient {
     }
 
     private static final String NOMINATIM = "https://nominatim.openstreetmap.org/search";
+    private static final String PHOTON = "https://photon.komoot.io/api/";
     private static final String OSRM = "https://router.project-osrm.org/route/v1/driving/";
     private static final ExecutorService pool = Executors.newSingleThreadExecutor();
     private static final ExecutorService routePool = Executors.newSingleThreadExecutor();
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static long lastSearchAt;
 
-    /** Lugares com esse nome, os mais perto primeiro. */
+    /**
+     * Lugares com esse nome ou endereço, o mais relevante primeiro (com a distância até o carro).
+     * Tenta o Photon (aceita endereço copiado com CEP, erros de digitação e nomes de lugares) e,
+     * se não achar, o Nominatim com versões mais curtas do endereço.
+     */
     static void search(final String query, final double lat, final double lon, final Callback<List<Places.Place>> cb) {
         pool.execute(new Runnable() {
             @Override public void run() {
+                String q = Places.cleanQuery(query);
+                boolean pos = !Double.isNaN(lat);
+                List<Places.Place> list = null;
+                Exception last = null;
+                boolean answered = false; // algum servidor respondeu (mesmo sem achar nada)
                 try {
-                    StringBuilder u = new StringBuilder(NOMINATIM)
-                            .append("?format=jsonv2&addressdetails=1&limit=12&countrycodes=br&q=")
-                            .append(URLEncoder.encode(query, "UTF-8"));
-                    if (!Double.isNaN(lat)) u.append(viewbox(lat, lon, 0.6));
-                    List<Places.Place> list = Places.parseNominatim(nominatim(u.toString()));
-                    if (!Double.isNaN(lat)) Places.sortByDistance(list, lat, lon);
-                    post(cb, list, list.isEmpty() ? "Nada encontrado para \"" + query + "\"" : null);
+                    String u = PHOTON + "?limit=12&q=" + URLEncoder.encode(q, "UTF-8")
+                            + (pos ? String.format(Locale.US, "&lat=%.5f&lon=%.5f", lat, lon) : "");
+                    list = Places.parsePhoton(get(u));
+                    answered = true;
                 } catch (Exception e) {
-                    post(cb, null, errorText(e));
+                    last = e;
+                }
+                if (list == null || list.isEmpty()) {
+                    List<String> tries = new ArrayList<>();
+                    tries.add(q);
+                    tries.addAll(Places.simpler(q));
+                    for (String t : tries) {
+                        try {
+                            String u = NOMINATIM + "?format=jsonv2&addressdetails=1&limit=12&countrycodes=br&q="
+                                    + URLEncoder.encode(t, "UTF-8") + (pos ? viewbox(lat, lon, 0.6) : "");
+                            list = Places.parseNominatim(nominatim(u));
+                            answered = true;
+                            if (!list.isEmpty()) break;
+                        } catch (Exception e) {
+                            last = e;
+                        }
+                    }
+                }
+                if (list != null && !list.isEmpty()) {
+                    if (pos) Places.fillDistance(list, lat, lon);
+                    post(cb, list, null);
+                } else if (answered) {
+                    post(cb, null, "Nada encontrado. Tente só a rua e a cidade, ou o nome do lugar");
+                } else {
+                    post(cb, null, errorText(last));
                 }
             }
         });
@@ -56,21 +88,48 @@ final class NavClient {
     static void fuel(final double lat, final double lon, final Callback<List<Places.Place>> cb) {
         pool.execute(new Runnable() {
             @Override public void run() {
+                List<Places.Place> list = new ArrayList<>();
+                Exception last = null;
+                boolean answered = false;
                 try {
-                    List<Places.Place> list = null;
                     // Começa perto; se não achar nada, abre a área.
                     for (double d : new double[]{0.03, 0.08}) {
                         String u = NOMINATIM + "?format=jsonv2&addressdetails=1&limit=30&bounded=1&q=" +
                                 URLEncoder.encode("[fuel]", "UTF-8") + viewbox(lat, lon, d);
                         list = Places.parseNominatim(nominatim(u));
+                        answered = true;
                         if (list.size() >= 3) break;
                     }
-                    Places.sortByDistance(list, lat, lon);
-                    while (list.size() > 9) list.remove(list.size() - 1);
-                    post(cb, list, list.isEmpty() ? "Nenhum posto encontrado por perto" : null);
                 } catch (Exception e) {
-                    post(cb, null, errorText(e));
+                    last = e;
                 }
+                if (list.size() < 3) {
+                    // Plano B: Photon só com postos (amenity=fuel), perto do carro.
+                    try {
+                        String u = PHOTON + String.format(Locale.US,
+                                "?q=posto&osm_tag=amenity:fuel&limit=20&lat=%.5f&lon=%.5f", lat, lon);
+                        List<Places.Place> more = Places.parsePhoton(get(u));
+                        answered = true;
+                        for (Places.Place p : more) {
+                            if (Geo.distance(lat, lon, p.lat, p.lon) < 15000) list.add(p);
+                        }
+                    } catch (Exception e) {
+                        last = e;
+                    }
+                }
+                Places.sortByDistance(list, lat, lon);
+                // O mesmo posto pode vir dos dois servidores: tira os repetidos (a menos de 40 m).
+                for (int i = list.size() - 1; i > 0; i--) {
+                    for (int k = 0; k < i; k++) {
+                        if (Geo.distance(list.get(i).lat, list.get(i).lon, list.get(k).lat, list.get(k).lon) < 40) {
+                            list.remove(i);
+                            break;
+                        }
+                    }
+                }
+                while (list.size() > 9) list.remove(list.size() - 1);
+                if (!list.isEmpty()) post(cb, list, null);
+                else post(cb, null, answered ? "Nenhum posto encontrado por perto" : errorText(last));
             }
         });
     }
@@ -102,13 +161,28 @@ final class NavClient {
         return String.format(Locale.US, "&viewbox=%.5f,%.5f,%.5f,%.5f", lon - d, lat + d, lon + d, lat - d);
     }
 
+    /** Nominatim: no máximo 1 busca por segundo; se estiver ocupado (HTTP 429/629/503), espera e tenta de novo. */
     private static String nominatim(String url) throws IOException {
-        synchronized (NavClient.class) {
-            long wait = 1100 - (SystemClock.elapsedRealtime() - lastSearchAt);
-            if (wait > 0) SystemClock.sleep(wait);
-            lastSearchAt = SystemClock.elapsedRealtime();
+        IOException err = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            synchronized (NavClient.class) {
+                long wait = 1100 - (SystemClock.elapsedRealtime() - lastSearchAt);
+                if (wait > 0) SystemClock.sleep(wait);
+                lastSearchAt = SystemClock.elapsedRealtime();
+            }
+            try {
+                return get(url);
+            } catch (Busy e) {
+                err = e;
+                SystemClock.sleep(1500L * (attempt + 1));
+            }
         }
-        return get(url);
+        throw err;
+    }
+
+    /** Servidor ocupado ou limitando (HTTP 429, 503 ou o 629 do OpenStreetMap). */
+    static final class Busy extends IOException {
+        Busy(int code) { super("HTTP " + code); }
     }
 
     static String get(String url) throws IOException {
@@ -120,6 +194,7 @@ final class NavClient {
             c.setRequestProperty("Accept-Language", "pt-BR,pt");
             int code = c.getResponseCode();
             InputStream in = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (code == 429 || code == 503 || code == 629) throw new Busy(code);
             if (in == null) throw new IOException("HTTP " + code);
             ByteArrayOutputStream bo = new ByteArrayOutputStream(32768);
             byte[] buf = new byte[8192];
@@ -136,6 +211,15 @@ final class NavClient {
     }
 
     private static String errorText(Exception e) {
+        if (e instanceof Busy) return "O servidor de busca está ocupado. Tente de novo em alguns segundos";
+        if (e instanceof javax.net.ssl.SSLException || (e != null && e.getCause() instanceof java.security.cert.CertificateException)) {
+            // Certificado "ainda não válido" ou "vencido": quase sempre é a data da central errada.
+            java.util.Calendar cal = java.util.Calendar.getInstance();
+            if (cal.get(java.util.Calendar.YEAR) < 2025) {
+                return "A data da central está errada (" + cal.get(java.util.Calendar.YEAR) + "). Acerte a data e a hora para a busca funcionar";
+            }
+            return "Conexão segura recusada. Confira a data e a hora da central";
+        }
         if (e instanceof java.net.UnknownHostException || e instanceof java.net.ConnectException
                 || e instanceof java.net.SocketTimeoutException) {
             return "Sem internet: a busca e a rota precisam de conexão";

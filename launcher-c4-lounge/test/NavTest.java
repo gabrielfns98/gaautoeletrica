@@ -127,6 +127,33 @@ public class NavTest {
         check(fast.get(0).startsWith("Rota calculada"), "rápido: começa com o resumo");
         check(contains(fast, "Em 1 quilômetro") || contains(fast, "Em 600 metros"), "rápido: avisa mais cedo");
 
+        System.out.println("== 22. Endereço digitado do jeito comum");
+        String c1 = Places.cleanQuery("R. Augusta, 500 - Consolação, São Paulo - SP, 01305-000");
+        check(c1.equals("Rua Augusta, 500, Consolação, São Paulo"), "tira CEP e UF, abreviação por extenso: " + c1);
+        String c2 = Places.cleanQuery("Av Paulista nº 1000, São Paulo/SP, Brasil");
+        check(c2.equals("Avenida Paulista 1000, São Paulo"), "nº, /SP e Brasil: " + c2);
+        check(Places.cleanQuery("Taguatinga Shopping").equals("Taguatinga Shopping"), "nome de lugar fica igual");
+        check(Places.cleanQuery("BR-040 km 30").equals("BR-040 km 30"), "rodovia com hífen fica igual");
+        check(Places.cleanQuery("Rua das Flores, 123, Centro, Goiânia - GO").equals("Rua das Flores, 123, Centro, Goiânia"),
+                "Goiânia - GO");
+        List<String> simp = Places.simpler("Rua das Flores, 123, Centro, Goiânia");
+        check(simp.get(0).equals("Rua das Flores, 123, Goiânia") && simp.contains("Rua das Flores, Goiânia")
+                && simp.contains("Rua das Flores 123, Goiânia") && simp.get(simp.size() - 1).equals("Rua das Flores"),
+                "versões mais curtas: " + simp);
+        check(Places.simpler("Parque da Cidade").isEmpty(), "sem vírgula, nada para encurtar");
+
+        System.out.println("== 23. Photon (resposta real)");
+        List<Places.Place> ph = Places.parsePhoton(read("photon_augusta.json"));
+        check(ph.size() >= 3, "lê os resultados (" + ph.size() + ")");
+        check(ph.get(0).name.equals("Rua Augusta") && ph.get(0).detail.contains("São Paulo"), "rua: " + ph.get(0).name + " | " + ph.get(0).detail);
+        check(Math.abs(ph.get(0).lat + 23.5515558) < 1e-6 && Math.abs(ph.get(0).lon + 46.6510846) < 1e-6, "coordenadas na ordem certa");
+        check(ph.get(2).name.equals("Edifício Augusta Hype Living") && ph.get(2).detail.startsWith("Rua Augusta, 561"),
+                "lugar com endereço: " + ph.get(2).detail);
+        String foreign = "{\"features\":[{\"geometry\":{\"coordinates\":[-58.4,-34.6]},\"properties\":{\"name\":\"Av X\",\"countrycode\":\"AR\"}}]}";
+        check(Places.parsePhoton(foreign).isEmpty(), "fora do Brasil fica de fora");
+        Places.fillDistance(ph, -15.7942, -47.8822);
+        check(ph.get(0).name.equals("Rua Augusta") && ph.get(0).distance > 800000, "distância sem mudar a ordem");
+
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
         if (fails > 0) System.exit(1);
     }

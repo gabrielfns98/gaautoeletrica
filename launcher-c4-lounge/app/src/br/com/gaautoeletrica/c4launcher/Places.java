@@ -73,6 +73,93 @@ final class Places {
         return out;
     }
 
+    /** Lê a resposta do Photon (GeoJSON). Só lugares no Brasil, na ordem do servidor (relevância). */
+    static List<Place> parsePhoton(String json) {
+        List<Place> out = new ArrayList<>();
+        Object root = Json.parse(json);
+        for (Object f : Json.list(root, "features")) {
+            Map<String, Object> p = Json.obj(f, "properties");
+            if (p == null) continue;
+            String cc = Json.str(p, "countrycode");
+            if (cc != null && !cc.equalsIgnoreCase("BR")) continue;
+            List<Object> c = Json.list(Json.obj(f, "geometry"), "coordinates");
+            if (c.size() < 2 || !(c.get(0) instanceof Double) || !(c.get(1) instanceof Double)) continue;
+            double lon = (Double) c.get(0), lat = (Double) c.get(1);
+            String name = Json.str(p, "name");
+            String road = Json.str(p, "street");
+            String number = Json.str(p, "housenumber");
+            String area = first(p, "district", "locality");
+            String city = first(p, "city", "county");
+            String state = Json.str(p, "state");
+            String street = road == null ? null : number == null ? road : road + ", " + number;
+            String title, detail;
+            if (!empty(name)) {
+                // Rua sem número: o "name" já é a rua.
+                title = name.equals(road) && number != null ? street : name;
+                detail = join(name.equals(road) ? null : street, area, city);
+            } else if (street != null) {
+                title = street;
+                detail = join(area, city, null);
+            } else {
+                title = !empty(city) ? city : "Lugar";
+                detail = join(area, state, null);
+            }
+            if (empty(name) && "fuel".equals(Json.str(p, "osm_value"))) title = "Posto";
+            if (empty(detail) && !empty(state) && !title.equals(state)) detail = state;
+            out.add(new Place(title, detail == null ? "" : detail, lat, lon));
+        }
+        return out;
+    }
+
+    /** Preenche a distância até (lat, lon) sem mudar a ordem (a do servidor é a mais relevante). */
+    static void fillDistance(List<Place> list, double lat, double lon) {
+        for (Place p : list) p.distance = Geo.distance(lat, lon, p.lat, p.lon);
+    }
+
+    private static final String[][] ABBREV = {
+            {"(?i)\\bav\\.?\\s", "Avenida "}, {"(?i)\\br\\.\\s?", "Rua "}, {"(?i)\\bal\\.\\s?", "Alameda "},
+            {"(?i)\\btv\\.\\s?", "Travessa "}, {"(?i)\\bp[çc]\\.\\s?", "Praça "}, {"(?i)\\brod\\.\\s?", "Rodovia "},
+            {"(?i)\\bestr\\.\\s?", "Estrada "}, {"(?i)\\bdr\\.\\s?", "Doutor "}, {"(?i)\\bsta?\\.\\s?", "Santa "},
+    };
+
+    /**
+     * Arruma o endereço do jeito que se digita ou copia ("R. Augusta, 500 - Consolação, São Paulo - SP,
+     * 01305-000"): tira CEP, "nº", Brasil e a sigla do estado, e escreve as abreviações por extenso.
+     */
+    static String cleanQuery(String q) {
+        String t = " " + q.trim() + " ";
+        t = t.replaceAll("\\b\\d{5}-?\\d{3}\\b", " ");                 // CEP
+        t = t.replaceAll("(?i)\\b(cep|n[º°o]\\.?|número|numero)(?=\\s|\\d)", " ");
+        t = t.replaceAll("[º°]", " ");
+        t = t.replaceAll("(?i)[,\\s-]+brasil\\s*$", " ");
+        // " - SP", "/SP", ", SP" no fim ou antes de vírgula: o nome da cidade já basta.
+        t = t.replaceAll("(?i)\\s*[-/,]\\s*(AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO)\\b(?=\\s*(,|$))", " ");
+        t = t.replaceAll("\\s+-\\s+", ", ");                             // "500 - Consolação" → "500, Consolação"
+        for (String[] a : ABBREV) t = t.replaceAll(a[0], a[1]);
+        t = t.replaceAll("\\s*,[\\s,]*", ", ").replaceAll("\\s+", " ").trim();
+        t = t.replaceAll("^,\\s*|,\\s*$", "").trim();
+        return t.isEmpty() ? q.trim() : t;
+    }
+
+    /**
+     * Versões mais curtas do endereço para tentar quando a busca não acha nada:
+     * sem o bairro ("Rua X, 123, Bairro, Cidade" → "Rua X, 123, Cidade"), só rua e cidade, só a rua.
+     */
+    static List<String> simpler(String cleaned) {
+        List<String> out = new ArrayList<>();
+        String[] p = cleaned.split("\\s*,\\s*");
+        if (p.length >= 4) out.add(p[0] + ", " + p[1] + ", " + p[p.length - 1]);
+        if (p.length >= 3) out.add(p[0] + ", " + p[p.length - 1]);
+        if (p.length >= 2) {
+            // "Rua X, 123" → "Rua X 123" (o Nominatim acha melhor o número junto)
+            if (p[1].matches("\\d+[A-Za-z]?")) out.add(p[0] + " " + p[1] + (p.length > 2 ? ", " + p[p.length - 1] : ""));
+            out.add(p[0]);
+        }
+        List<String> uniq = new ArrayList<>();
+        for (String s : out) if (!s.equals(cleaned) && !uniq.contains(s)) uniq.add(s);
+        return uniq;
+    }
+
     /** Ordena pela distância até (lat, lon) e preenche Place.distance. */
     static void sortByDistance(List<Place> list, double lat, double lon) {
         for (Place p : list) p.distance = Geo.distance(lat, lon, p.lat, p.lon);
