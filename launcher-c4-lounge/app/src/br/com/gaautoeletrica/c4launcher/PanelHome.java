@@ -1507,11 +1507,9 @@ final class PanelHome {
 
     /** Calcula a rota até o lugar e mostra a prévia (Iniciar / Waze / cancelar). */
     void preview(final Places.Place p) {
-        if (NavState.navigating() && NavState.arrived) NavService.stop(a); // já chegou: pode ir para outro
-        if (NavState.navigating()) {
-            Toast.makeText(a, "Encerre a navegação atual primeiro", Toast.LENGTH_SHORT).show();
-            return;
-        }
+        // Escolher outro destino troca o atual (antes só avisava "Encerre a navegação atual" num
+        // aviso rápido, e parecia que nada acontecia: ex. um trajeto calado seguindo o Waze).
+        if (NavState.navigating()) NavService.stop(a);
         results.setVisibility(View.GONE);
         shown = null;
         map.setPins(null);
