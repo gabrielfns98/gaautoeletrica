@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.12.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.12.apk)** (1078 KB)
+**[⬇ c4-lounge-launcher-v2.9.13.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.13.apk)** (1082 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.13:** compartilhar só com texto (nome e endereço, sem link) também funciona: busca o endereço sem o nome do lugar quando precisa, e a lista mostra o texto recebido e a versão do launcher.
 
 **Novo na 2.9.12:** "Compartilhar" do Waze agora acha o lugar: o launcher abre o link do Waze para pegar as coordenadas. Se o Waze mandar só o código do lugar, aparece "Ir pelo Waze até este lugar" e o texto que chegou do app.
 

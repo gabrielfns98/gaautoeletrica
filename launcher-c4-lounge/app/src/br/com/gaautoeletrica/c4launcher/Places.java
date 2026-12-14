@@ -150,6 +150,12 @@ final class Places {
         String[] p = cleaned.split("\\s*,\\s*");
         if (p.length >= 4) out.add(p[0] + ", " + p[1] + ", " + p[p.length - 1]);
         if (p.length >= 3) out.add(p[0] + ", " + p[p.length - 1]);
+        if (p.length >= 3 && !p[0].matches(".*\\d.*") && !p[1].matches("\\d+[A-Za-z]?")) {
+            // "Nome do lugar, Rua X 123, Cidade" (texto compartilhado): só o endereço.
+            StringBuilder rest = new StringBuilder();
+            for (int i = 1; i < p.length; i++) rest.append(i > 1 ? ", " : "").append(p[i]);
+            out.add(rest.toString());
+        }
         if (p.length >= 2) {
             // "Rua X, 123" → "Rua X 123" (o Nominatim acha melhor o número junto)
             if (p[1].matches("\\d+[A-Za-z]?")) out.add(p[0] + " " + p[1] + (p.length > 2 ? ", " + p[p.length - 1] : ""));

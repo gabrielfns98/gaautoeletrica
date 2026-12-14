@@ -149,6 +149,8 @@ public class NavTest {
                 && simp.contains("Rua das Flores 123, Goiânia") && simp.get(simp.size() - 1).equals("Rua das Flores"),
                 "versões mais curtas: " + simp);
         check(Places.simpler("Parque da Cidade").isEmpty(), "sem vírgula, nada para encurtar");
+        check(Places.simpler("Oficina da Cida, Rua das Flores 123, Maringá").contains("Rua das Flores 123, Maringá"),
+                "nome do lugar + endereço: tenta só o endereço");
 
         System.out.println("== 23. Photon (resposta real)");
         List<Places.Place> ph = Places.parsePhoton(read("photon_augusta.json"));

@@ -1291,7 +1291,16 @@ final class PanelHome {
 
     /** Texto compartilhado pelo Maps/Waze (ShareActivity) ou um link colado na busca. */
     void openShared(String text) {
-        search(text, null);
+        if (text == null || text.trim().isEmpty()) return;
+        String t = text.trim();
+        if (Links.parse(t) == null) {
+            // Só texto (nome e endereço em linhas, sem link): busca tudo numa linha e, se não
+            // achar, mostra o que chegou do app.
+            received = new Links.Shared();
+            received.raw = t;
+            t = t.replaceAll("\\s*\\n\\s*", ", ");
+        }
+        search(t, null);
     }
 
     private void search(final String q, final String saveKey) {
@@ -1361,6 +1370,14 @@ final class PanelHome {
     /** Texto compartilhado que não deu lugar: aparece na lista (para saber o formato do app). */
     private Links.Shared received;
 
+    private String versionName() {
+        try {
+            return a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
     private void showReceived(final Links.Shared sh) {
         if (sh == null || sh.raw == null) return;
         final boolean waze = sh.url != null && sh.url.toLowerCase(java.util.Locale.ROOT).contains("waze.com");
@@ -1388,7 +1405,7 @@ final class PanelHome {
             });
             resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
         }
-        TextView t = text("Recebido do app: " + sh.raw, 12, false, FAINT);
+        TextView t = text("Recebido do app (launcher " + versionName() + "): " + sh.raw, 12, false, FAINT);
         t.setMaxLines(6);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setTextIsSelectable(true);
