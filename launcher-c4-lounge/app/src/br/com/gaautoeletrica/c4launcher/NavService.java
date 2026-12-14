@@ -31,6 +31,8 @@ public class NavService extends Service {
     private LocationManager lm;
     private final Handler handler = new Handler();
     private boolean listening, rerouting;
+    /** Último recálculo falhou (sem internet...): o aviso some quando o carro volta para a rota. */
+    private boolean rerouteFailed;
     private long rerouteAt;
     private String lastNote;
     private Prefs prefs;
@@ -103,6 +105,9 @@ public class NavService extends Service {
 
     private final LocationListener gps = new LocationListener() {
         @Override public void onLocationChanged(Location l) {
+            if ("GPS desligado".equals(NavState.status) || "Sem acesso ao GPS".equals(NavState.status)) {
+                NavState.status = null;
+            }
             float kmh = l.hasSpeed() ? l.getSpeed() * 3.6f : 0f;
             float brg = l.hasBearing() && kmh >= 5 ? l.getBearing() : Float.NaN;
             NavState.lat = l.getLatitude();
@@ -114,7 +119,10 @@ public class NavService extends Service {
             step(l.getLatitude(), l.getLongitude(), kmh, NavState.accuracy, brg);
         }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
-        @Override public void onProviderEnabled(String p) {}
+        @Override public void onProviderEnabled(String p) {
+            if ("GPS desligado".equals(NavState.status)) NavState.status = null;
+            NavState.changed();
+        }
         @Override public void onProviderDisabled(String p) {
             NavState.status = "GPS desligado";
             NavState.changed();
@@ -142,7 +150,10 @@ public class NavService extends Service {
             return;
         }
         if (nav.offRoute) reroute(lat, lon, brg);
-        if (!rerouting && NavState.status != null && !"GPS desligado".equals(NavState.status)) NavState.status = null;
+        else if (rerouteFailed && !rerouting) {
+            rerouteFailed = false; // voltou para a rota antiga
+            NavState.status = null;
+        }
         NavState.changed();
         updateNotification(nav);
     }
@@ -161,7 +172,9 @@ public class NavService extends Service {
                 if (NavState.dest != dest || NavState.nav == null) return; // cancelou no meio
                 if (r == null) {
                     NavState.status = error;
+                    rerouteFailed = true;
                 } else {
+                    rerouteFailed = false;
                     NavState.route = r;
                     NavState.nav = new Nav(r, dest.name, true);
                     NavState.status = null;

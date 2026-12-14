@@ -40,7 +40,9 @@ final class NavState {
     static Bitmap extIcon;
     static long extAt;
 
-    static boolean extActive() { return extPkg != null && System.currentTimeMillis() - extAt < 10 * 60000; }
+    static final long EXT_TIMEOUT = 5 * 60000;
+
+    static boolean extActive() { return extPkg != null && System.currentTimeMillis() - extAt < EXT_TIMEOUT; }
 
     // ---- música tocando (sessão de mídia do app)
     static String mediaPkg, mediaApp, mediaTitle, mediaArtist;

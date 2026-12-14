@@ -15,11 +15,27 @@ KS_PASS=${KS_PASS:-c4lounge}
 
 [ -f "$ANDROID_JAR" ] || { echo "android.jar não encontrado em $ANDROID_JAR"; exit 1; }
 
+# Os recursos e o manifesto usam a tabela da API 29 (para android:foregroundServiceType, que o
+# Android 10 exige para a navegação usar o GPS com outro app na frente). O código continua
+# compilado contra a API 23. Se a API 29 não estiver instalada, baixa uma vez para .cache/.
+RES_JAR="$SDK/platforms/android-29/android.jar"
+RES_SHA=d4ce0daae1695abc7497009c61237f774f52c6ffdc222784e03f60effb917532
+if [ ! -f "$RES_JAR" ]; then
+    RES_JAR=.cache/android-29.jar
+    if [ ! -f "$RES_JAR" ]; then
+        echo "» Baixando android.jar da API 29 (só na primeira vez)"
+        mkdir -p .cache
+        curl -fsSL -o "$RES_JAR.tmp" https://raw.githubusercontent.com/Sable/android-platforms/master/android-29/android.jar
+        echo "$RES_SHA  $RES_JAR.tmp" | sha256sum -c --quiet || { rm -f "$RES_JAR.tmp"; echo "android.jar da API 29 com hash errado"; exit 1; }
+        mv "$RES_JAR.tmp" "$RES_JAR"
+    fi
+fi
+
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$DIST"
 
 echo "» Recursos (aapt)"
 aapt package -f -m -J "$OUT/gen" -M "$APP/AndroidManifest.xml" -S "$APP/res" -A "$APP/assets" \
-    -I "$ANDROID_JAR" -F "$OUT/unsigned.apk" --min-sdk-version 19 --target-sdk-version 29 \
+    -I "$RES_JAR" -F "$OUT/unsigned.apk" --min-sdk-version 19 --target-sdk-version 29 \
     -0 ttf -0 mp4
 
 echo "» Java (javac)"

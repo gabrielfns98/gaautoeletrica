@@ -260,11 +260,6 @@ final class Prefs {
 
     void setNavVoice(boolean v) { p.edit().putBoolean("nav_voice", v).apply(); }
 
-    /** Já pediu "permitir o tempo todo" (localização em segundo plano, Android 10+). */
-    boolean askedBackgroundLocation() { return p.getBoolean("asked_bg_location", false); }
-
-    void setAskedBackgroundLocation() { p.edit().putBoolean("asked_bg_location", true).apply(); }
-
     /** Navegando, o mapa gira para a frente do carro (false = norte sempre para cima). */
     boolean mapHeadingUp() { return p.getBoolean("map_heading_up", true); }
 

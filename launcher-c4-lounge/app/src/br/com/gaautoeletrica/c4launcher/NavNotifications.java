@@ -8,6 +8,8 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
@@ -27,13 +29,34 @@ public class NavNotifications extends NotificationListenerService {
 
     static ComponentName component(Context c) { return new ComponentName(c, NavNotifications.class); }
 
+    /**
+     * Android 7+: depois de atualizar o app, o sistema às vezes não religa o serviço sozinho.
+     * Pede para religar (requestRebind, chamado por reflexão: compilamos com a API 23).
+     */
+    static void rebindIfNeeded(Context c) {
+        if (Build.VERSION.SDK_INT < 24 || NavState.listenerConnected || !enabled(c)) return;
+        try {
+            NotificationListenerService.class.getMethod("requestRebind", ComponentName.class).invoke(null, component(c));
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+        }
+    }
+
+    /** Nos Android 5 e 6 os avisos chegam fora da thread principal: tudo passa por aqui. */
+    private final Handler main = new Handler(Looper.getMainLooper());
+
     @Override
     public void onListenerConnected() {
+        main.post(new Runnable() {
+            @Override public void run() { connected(); }
+        });
+    }
+
+    private void connected() {
         NavState.listenerConnected = true;
         if (Build.VERSION.SDK_INT >= 21) MediaWatch.start(this);
         try {
             StatusBarNotification[] all = getActiveNotifications();
-            if (all != null) for (StatusBarNotification n : all) onNotificationPosted(n);
+            if (all != null) for (StatusBarNotification n : all) posted(n);
         } catch (RuntimeException ignored) {
         }
         NavState.changed();
@@ -41,13 +64,36 @@ public class NavNotifications extends NotificationListenerService {
 
     /** Android 7+ (sem @Override: compilamos com a API 23). */
     public void onListenerDisconnected() {
+        main.post(new Runnable() {
+            @Override public void run() { disconnected(); }
+        });
+    }
+
+    private void disconnected() {
         NavState.listenerConnected = false;
         if (Build.VERSION.SDK_INT >= 21) MediaWatch.stop();
         NavState.changed();
     }
 
     @Override
-    public void onNotificationPosted(StatusBarNotification sbn) {
+    public void onNotificationPosted(final StatusBarNotification sbn) {
+        main.post(new Runnable() {
+            @Override public void run() { posted(sbn); }
+        });
+    }
+
+    @Override
+    public void onNotificationRemoved(final StatusBarNotification sbn) {
+        main.post(new Runnable() {
+            @Override public void run() { removed(sbn); }
+        });
+    }
+
+    private static final java.util.regex.Pattern DISTANCE =
+            java.util.regex.Pattern.compile("\\d+([.,]\\d+)?\\s?(m|km|metros?|quil[ôo]metros?)\\b",
+                    java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private void posted(StatusBarNotification sbn) {
         String pkg = sbn.getPackageName();
         if (!WAZE.equals(pkg) && !MAPS.equals(pkg)) return;
         Notification n = sbn.getNotification();
@@ -58,6 +104,11 @@ public class NavNotifications extends NotificationListenerService {
         String body = text(x, Notification.EXTRA_TEXT);
         if (body == null) body = text(x, Notification.EXTRA_SUB_TEXT);
         if (title == null && body == null) return;
+        // Só a navegação: o aviso fixo de "Waze em execução" ou o compartilhar localização do Maps
+        // não contam. Navegação = categoria "navigation" ou uma distância no texto ("300 m").
+        String all = (title == null ? "" : title) + " " + (body == null ? "" : body);
+        boolean nav = (Build.VERSION.SDK_INT >= 21 && "navigation".equals(n.category)) || DISTANCE.matcher(all).find();
+        if (!nav) return;
         NavState.extPkg = pkg;
         NavState.extTitle = title;
         NavState.extText = body;
@@ -66,8 +117,7 @@ public class NavNotifications extends NotificationListenerService {
         NavState.changed();
     }
 
-    @Override
-    public void onNotificationRemoved(StatusBarNotification sbn) {
+    private void removed(StatusBarNotification sbn) {
         String pkg = sbn.getPackageName();
         if (pkg.equals(NavState.extPkg)) {
             Notification n = sbn.getNotification();

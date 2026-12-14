@@ -46,7 +46,7 @@ final class MapView extends View {
     private double carLat = Double.NaN, carLon = Double.NaN, fromLat, fromLon, toLat, toLon;
     private long animStart;
     private float carBearing, shownBearing;
-    private boolean moving;
+    private boolean moving, bearingKnown;
     private static final long ANIM_MS = 900;
 
     // Rota e pinos
@@ -72,6 +72,7 @@ final class MapView extends View {
     private final GestureDetector gestures;
     private final ScaleGestureDetector pinch;
     private float pinchAcc = 1f;
+    private boolean pinching;
     private final Runnable redraw = new Runnable() {
         @Override public void run() { invalidate(); }
     };
@@ -110,7 +111,6 @@ final class MapView extends View {
 
             @Override public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
                 setFollow(false);
-                rotation = 0;
                 panBy(dx, dy);
                 return true;
             }
@@ -127,6 +127,11 @@ final class MapView extends View {
             }
         });
         pinch = new ScaleGestureDetector(c, new ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            @Override public boolean onScaleBegin(ScaleGestureDetector d) {
+                pinchAcc = 1f;
+                return true;
+            }
+
             @Override public boolean onScale(ScaleGestureDetector d) {
                 pinchAcc *= d.getScaleFactor();
                 if (pinchAcc > 1.6f) { zoomBy(1); pinchAcc = 1f; }
@@ -189,7 +194,10 @@ final class MapView extends View {
             animStart = now;
         }
         moving = speedKmh >= 5 && !Float.isNaN(bearing);
-        if (moving) carBearing = bearing;
+        if (moving) {
+            carBearing = bearing;
+            bearingKnown = true; // parado no sinal, o mapa continua virado para onde ia
+        }
         invalidate();
     }
 
@@ -237,7 +245,7 @@ final class MapView extends View {
     }
 
     /** Enquadra a rota inteira (prévia antes de iniciar). */
-    void showRoute(Route r) {
+    void showRoute(Route r, int[] insets) {
         if (r == null || getWidth() == 0) return;
         double minX = 1, maxX = 0, minY = 1, maxY = 0;
         for (int i = 0; i < r.pts.length / 2; i++) {
@@ -245,10 +253,13 @@ final class MapView extends View {
             minX = Math.min(minX, x); maxX = Math.max(maxX, x);
             minY = Math.min(minY, y); maxY = Math.max(maxY, y);
         }
-        fitBox(minX, minY, maxX, maxY);
+        fitBox(minX, minY, maxX, maxY, insets);
     }
 
-    void setPins(List<Places.Place> list) {
+    void setPins(List<Places.Place> list) { setPins(list, null); }
+
+    /** insets: px livres na esquerda, em cima, na direita e embaixo (lista, botões por cima do mapa). */
+    void setPins(List<Places.Place> list, int[] insets) {
         pins.clear();
         if (list != null) {
             double minX = 1, maxX = 0, minY = 1, maxY = 0;
@@ -263,25 +274,34 @@ final class MapView extends View {
                 minX = Math.min(minX, cx); maxX = Math.max(maxX, cx);
                 minY = Math.min(minY, cy); maxY = Math.max(maxY, cy);
             }
-            if (!list.isEmpty()) fitBox(minX, minY, maxX, maxY);
+            if (!list.isEmpty()) fitBox(minX, minY, maxX, maxY, insets);
         }
         invalidate();
     }
 
-    private void fitBox(double minX, double minY, double maxX, double maxY) {
+    private void fitBox(double minX, double minY, double maxX, double maxY, int[] in) {
         setFollow(false);
         rotation = 0;
-        // Sobra espaço para a busca em cima e os botões embaixo.
-        double w = Math.max(1, getWidth() - 120 * density), h = Math.max(1, getHeight() - 200 * density);
+        if (in == null) in = new int[]{0, 0, 0, 0};
+        // Área livre (sem a lista e os botões por cima), com uma folga em volta.
+        float pad = 36 * density;
+        double w = Math.max(1, getWidth() - in[0] - in[2] - 2 * pad);
+        double h = Math.max(1, getHeight() - in[1] - in[3] - 2 * pad);
         int nz = MAX_Z - 2;
         while (nz > MIN_Z && ((maxX - minX) * (1 << nz) * tile > w || (maxY - minY) * (1 << nz) * tile > h)) nz--;
         z = nz;
-        centerLon = Geo.lonOf((minX + maxX) / 2, 0);
-        centerLat = Geo.latOf((minY + maxY) / 2, 0);
+        // O centro da caixa vai para o meio da área livre, não da view.
+        double scale = (1 << z) * tile;
+        double dx = (in[0] - in[2]) / 2.0, dy = (in[1] - in[3]) / 2.0;
+        centerLon = Geo.lonOf((minX + maxX) / 2 - dx / scale, 0);
+        centerLat = Geo.latOf(Math.max(0.001, Math.min(0.999, (minY + maxY) / 2 - dy / scale)), 0);
         invalidate();
     }
 
-    private void panBy(float dx, float dy) {
+    private void panBy(float sx, float sy) {
+        // O mapa pode estar girado: o arrasto na tela vira deslocamento no mapa.
+        double r = Math.toRadians(rotation);
+        float dx = (float) (sx * Math.cos(r) - sy * Math.sin(r)), dy = (float) (sx * Math.sin(r) + sy * Math.cos(r));
         double scale = (1 << z) * tile;
         double cx = Geo.tileX(centerLon, 0) + dx / scale, cy = Geo.tileY(centerLat, 0) + dy / scale;
         cy = Math.max(0.001, Math.min(0.999, cy));
@@ -305,8 +325,21 @@ final class MapView extends View {
     @Override
     public boolean onTouchEvent(MotionEvent e) {
         pinch.onTouchEvent(e);
-        if (!pinch.isInProgress()) gestures.onTouchEvent(e);
-        if (e.getActionMasked() == MotionEvent.ACTION_DOWN && getParent() != null) {
+        if (pinch.isInProgress()) {
+            if (!pinching) {
+                // Começou a pinça: o detector de toque esquece o toque (sem toque simples ou duplo).
+                pinching = true;
+                MotionEvent cancel = MotionEvent.obtain(e);
+                cancel.setAction(MotionEvent.ACTION_CANCEL);
+                gestures.onTouchEvent(cancel);
+                cancel.recycle();
+            }
+        } else if (!pinching) {
+            gestures.onTouchEvent(e);
+        }
+        int act = e.getActionMasked();
+        if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) pinching = false;
+        if (act == MotionEvent.ACTION_DOWN && getParent() != null) {
             getParent().requestDisallowInterceptTouchEvent(true);
         }
         return true;
@@ -323,7 +356,7 @@ final class MapView extends View {
             carLat = fromLat + (toLat - fromLat) * f;
             carLon = fromLon + (toLon - fromLon) * f;
         }
-        boolean headUp = navigating && follow && moving && headingUp;
+        boolean headUp = navigating && follow && bearingKnown && headingUp;
         float targetRot = headUp ? carBearing : 0f;
         rotation = approach(rotation, targetRot, 0.18f);
         shownBearing = approach(shownBearing, carBearing, 0.25f);
@@ -333,7 +366,7 @@ final class MapView extends View {
         }
 
         // Ponto da tela onde fica o centro do mapa: navegando, o carro desce para mostrar a frente.
-        float ax = w / 2f, ay = navigating && follow ? h * 0.68f : h / 2f;
+        float ax = w / 2f, ay = navigating ? h * 0.68f : h / 2f;
         double scale = (1 << z) * tile;
         double cx = Geo.tileX(centerLon, 0) * scale, cy = Geo.tileY(centerLat, 0) * scale;
 

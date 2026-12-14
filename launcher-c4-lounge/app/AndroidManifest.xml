@@ -9,8 +9,6 @@
     <!-- Velocímetro GPS -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
-    <!-- Navegação do mapa seguindo com outro app na frente (Android 10+: "permitir o tempo todo"). -->
-    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
 
     <!-- Computador de bordo OBD2: adaptador ELM327 Bluetooth ou Wi-Fi -->
     <uses-permission android:name="android.permission.BLUETOOTH" />
@@ -76,9 +74,11 @@
             android:name=".ObdService"
             android:exported="false" />
 
-        <!-- Navegação do cartão do mapa (visual Painel). -->
+        <!-- Navegação do cartão do mapa (visual Painel). O tipo "location" deixa o Android 10
+             entregar o GPS com outro app na frente (Waze, Spotify...). -->
         <service
             android:name=".NavService"
+            android:foregroundServiceType="location"
             android:exported="false" />
 
         <!-- Lê a instrução do Waze/Maps e a música tocando, depois que o usuário libera

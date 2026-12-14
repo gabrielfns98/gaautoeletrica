@@ -101,7 +101,10 @@ public class MainActivity extends Activity {
         updateClock();
         NightLight.apply(this);
         if (tilesDirty) refreshTiles();
-        if (panel != null) panel.refresh(); // ex.: acabou de liberar o acesso a notificações
+        if (panel != null) {
+            NavNotifications.rebindIfNeeded(this);
+            panel.refresh(); // ex.: acabou de liberar o acesso a notificações
+        }
         startSpeed();
         Obd.addListener(obdRefresher);
         resumed = true;
@@ -1198,15 +1201,6 @@ public class MainActivity extends Activity {
         @Override public void mediaKey(int keyCode) { sendMediaKey(keyCode); }
         @Override public void openClock() { openClockApp(); }
         @Override public View.OnLongClickListener sportLongPress() { return sportLongPress; }
-        @Override public void askBackgroundLocation() {
-            if (Build.VERSION.SDK_INT < 29 || prefs.askedBackgroundLocation()) return;
-            String bg = "android.permission.ACCESS_BACKGROUND_LOCATION";
-            if (checkSelfPermission(bg) == PackageManager.PERMISSION_GRANTED) return;
-            prefs.setAskedBackgroundLocation();
-            Toast.makeText(MainActivity.this, "Escolha \"Permitir o tempo todo\" para a navegação seguir com outro app na tela",
-                    Toast.LENGTH_LONG).show();
-            requestPermissions(new String[]{bg}, REQ_LOCATION);
-        }
         @Override public String musicAppName() {
             int m = slotIndex("music");
             return m < 0 || targets[m] == null ? null : String.valueOf(targets[m].label);

@@ -53,8 +53,6 @@ final class PanelHome {
         void mediaKey(int keyCode);
         void openClock();
         View.OnLongClickListener sportLongPress();
-        /** Android 10+: pede "permitir o tempo todo" para a navegação seguir com outro app na frente. */
-        void askBackgroundLocation();
         String musicAppName();
     }
 
@@ -1005,7 +1003,14 @@ final class PanelHome {
             NavState.fixAt = System.currentTimeMillis();
         }
         map.setCar(l.getLatitude(), l.getLongitude(), Float.isNaN(brg) ? NavState.bearing : brg, kmh);
+        // A prévia ficou esperando o GPS: calcula agora.
+        if (waitingFix && NavState.dest != null && NavState.route == null && !NavState.navigating()) {
+            waitingFix = false;
+            preview(NavState.dest);
+        }
     }
+
+    private boolean waitingFix;
 
     // ------------------------------------------------------------ estado da navegação na tela
 
@@ -1045,8 +1050,15 @@ final class PanelHome {
                 bannerText.setText(nav.destName);
                 bannerEta.setText("");
                 bannerFrom.setText("");
+            } else if (nav.next < 0) {
+                // Iniciou e o GPS ainda não respondeu.
+                bannerArrow.setArrow(Route.ARROW_STRAIGHT);
+                bannerDist.setText("");
+                bannerText.setText(NavState.status != null ? NavState.status : "Esperando o sinal do GPS…");
+                bannerEta.setText(Geo.fmtDuration(nav.route.duration) + "  ·  " + Geo.fmtDistance(nav.route.distance));
+                bannerFrom.setText(nav.destName);
             } else {
-                Route.Step st = nav.route.steps.get(Math.max(0, nav.next));
+                Route.Step st = nav.route.steps.get(nav.next);
                 bannerArrow.setArrow(st.arrow());
                 bannerDist.setText(nav.next < 0 ? "" : Geo.fmtDistance(nav.toNext));
                 String road = st.isArrive() ? "" : st.onRoad();
@@ -1059,6 +1071,9 @@ final class PanelHome {
             bannerArrow.setVisibility(View.VISIBLE);
             bannerIcon.setVisibility(View.GONE);
         } else if (ext) {
+            // Some sozinho se o Waze/Maps parar de atualizar (sem precisar de outro aviso).
+            handler.removeCallbacks(onNav);
+            handler.postDelayed(onNav, Math.max(1000, NavState.EXT_TIMEOUT - (System.currentTimeMillis() - NavState.extAt) + 500));
             boolean waze = NavNotifications.WAZE.equals(NavState.extPkg);
             bannerIcon.setImageBitmap(NavState.extIcon);
             bannerIcon.setVisibility(NavState.extIcon != null ? View.VISIBLE : View.GONE);
@@ -1210,7 +1225,8 @@ final class PanelHome {
     private void showList(final List<Places.Place> list, final String saveKey) {
         resultsList.removeAllViews();
         shown = list;
-        map.setPins(list);
+        // Os pinos ficam à direita da lista de resultados.
+        map.setPins(list, new int[]{px(436), px(64), px(60), px(16)});
         for (int i = 0; i < list.size(); i++) {
             final Places.Place p = list.get(i);
             LinearLayout row = new LinearLayout(a);
@@ -1254,6 +1270,7 @@ final class PanelHome {
 
     /** Calcula a rota até o lugar e mostra a prévia (Iniciar / Waze / cancelar). */
     void preview(final Places.Place p) {
+        if (NavState.navigating() && NavState.arrived) NavService.stop(a); // já chegou: pode ir para outro
         if (NavState.navigating()) {
             Toast.makeText(a, "Encerre a navegação atual primeiro", Toast.LENGTH_SHORT).show();
             return;
@@ -1266,8 +1283,9 @@ final class PanelHome {
         NavState.route = null;
         NavState.nav = null;
         NavState.arrived = false;
+        waitingFix = from == null;
         if (from == null) {
-            NavState.status = "Sem sinal do GPS: dá para mandar para o " + (prefs.navApp() == Prefs.NAV_WAZE ? "Waze" : "Maps");
+            NavState.status = "Esperando o GPS para calcular · ou mande para o " + (prefs.navApp() == Prefs.NAV_WAZE ? "Waze" : "Maps");
             NavState.changed();
             return;
         }
@@ -1282,7 +1300,8 @@ final class PanelHome {
                 NavState.changed();
                 if (r != null) {
                     refresh();
-                    map.showRoute(r);
+                    // Livre: embaixo da busca e acima da folha "Iniciar".
+                    map.showRoute(r, new int[]{0, px(80), px(60), px(175)});
                 }
             }
         });
@@ -1297,7 +1316,6 @@ final class PanelHome {
         NavState.status = null;
         NavService.start(a);
         NavState.changed();
-        host.askBackgroundLocation();
     }
 
     private void endNav() {

@@ -67,6 +67,7 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   **recalcula sozinho**. Continua funcionando com outro app na frente (notificação "Encerrar").
   Botões: **Encerrar**, voz liga/desliga e **Mapa: frente / norte** (girar o mapa para a frente do
   carro, ou norte sempre para cima, que deixa os nomes das ruas na posição normal).
+  O mapa é imagem: girando para a frente, os nomes das ruas giram junto.
 - **Casa** e **Trabalho**: no primeiro toque pede o endereço e salva; depois é um toque só.
   Toque longo troca o endereço.
 - **Postos**: postos de combustível perto de você, numerados no mapa e na lista.
@@ -77,8 +78,8 @@ pensado para tela **1280×720** na horizontal. Também se adapta a 1024×600 e o
   aparece no cartão do mapa. Precisa liberar **Acesso a notificações** para o C4 Lounge (o cartão
   de música oferece o atalho). Esse acesso também mostra **a música tocando** (nome, artista, capa,
   tempo) e faz os botões ⏮ ⏯ ⏭ comandarem o app certo. Nada é guardado nem enviado.
-- Permissões: localização (no Android 10, escolha **"Permitir o tempo todo"** para a navegação
-  seguir com outro app na tela) e, opcional, acesso a notificações.
+- Permissões: localização (a mesma do velocímetro; a navegação continua com outro app na tela) e,
+  opcional, acesso a notificações.
 - Usa a internet só para: blocos do mapa (`tile.openstreetmap.org`), busca
   (`nominatim.openstreetmap.org`) e rotas (`router.project-osrm.org`), serviços gratuitos e sem
   conta. Não manda nada além do que a busca/rota precisa (o texto buscado e as coordenadas).
@@ -298,6 +299,10 @@ sudo apt-get install -y aapt dalvik-exchange zipalign apksigner android-sdk-plat
 Isso gera `dist/c4-lounge-launcher.apk`. Na primeira vez o script cria a chave de assinatura em
 `keystore/c4launcher.jks` (fora do git). **Guarde esse arquivo**: o Android só instala uma atualização por cima
 se ela for assinada com a mesma chave. Com outra chave, é preciso desinstalar a versão antiga antes.
+
+O código é compilado contra a API 23, mas o manifesto usa a tabela de recursos da API 29 (para o
+`foregroundServiceType` da navegação). Se `android-29` não estiver no SDK, o script baixa o
+`android.jar` dela uma vez para `.cache/` e confere o hash.
 
 Para trocar o ícone, edite e rode `python3 tools/make_icon.py` (precisa do Pillow).
 
