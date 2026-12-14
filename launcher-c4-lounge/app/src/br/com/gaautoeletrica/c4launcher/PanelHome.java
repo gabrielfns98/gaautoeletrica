@@ -1418,7 +1418,7 @@ final class PanelHome {
         if (p == null) p = prefs.lastLocation();
         Intent i;
         try {
-            String enc = java.net.URLEncoder.encode(q, "UTF-8");
+            String enc = enc(q);
             if (waze) {
                 i = waze("q=" + enc);
             } else {
@@ -1427,7 +1427,7 @@ final class PanelHome {
             }
             a.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
             closeResults();
-        } catch (ActivityNotFoundException | java.io.UnsupportedEncodingException e) {
+        } catch (ActivityNotFoundException e) {
             Toast.makeText(a, (waze ? "Waze" : "Google Maps") + " não está instalado", Toast.LENGTH_LONG).show();
         }
     }
@@ -1594,7 +1594,7 @@ final class PanelHome {
         boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
         Intent i;
         if (waze) {
-            i = waze("ll=" + p.lat + "," + p.lon + "&navigate=yes");
+            i = waze(String.format(java.util.Locale.US, "ll=%.6f,%.6f&navigate=yes&zoom=17", p.lat, p.lon));
         } else {
             i = new Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=" + p.lat + "," + p.lon));
             if (installed(NavNotifications.MAPS)) i.setPackage(NavNotifications.MAPS);
@@ -1606,7 +1606,29 @@ final class PanelHome {
             Toast.makeText(a, (waze ? "Waze" : "Google Maps") + " não está instalado", Toast.LENGTH_LONG).show();
             return;
         }
-        followAlong(p, waze ? NavNotifications.WAZE : NavNotifications.MAPS);
+        String pkg = waze ? NavNotifications.WAZE : NavNotifications.MAPS;
+        if (waze) Toast.makeText(a, "Destino enviado ao Waze. Se ele mostrar a rota parada, toque em Ir.", Toast.LENGTH_LONG).show();
+        followAlong(p, pkg);
+        resendIfIgnored(i, p, pkg);
+    }
+
+    /**
+     * O Waze aberto "do zero" às vezes mostra só o mapa e esquece o destino do link. Com o acesso
+     * a notificações dá para saber se ele começou a navegar: se em 10 s não começou, manda o
+     * destino de novo (uma vez), já com o Waze aberto.
+     */
+    private void resendIfIgnored(final Intent i, final Places.Place p, final String pkg) {
+        if (!NavState.listenerConnected) return;
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (NavState.dest != p || !pkg.equals(NavState.guidedBy)) return; // encerrou ou trocou
+                if (NavState.extActive() && pkg.equals(NavState.extPkg)) return; // já está navegando
+                try {
+                    a.startActivity(new Intent(i).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                } catch (ActivityNotFoundException ignored) {
+                }
+            }
+        }, 10000);
     }
 
     /**
@@ -1614,12 +1636,24 @@ final class PanelHome {
      * sempre abre o app direto (nesta central não abriu), então fica só para quando não há Waze.
      */
     private Intent waze(String query) {
-        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("waze://?" + query));
+        // Formato oficial do Waze (https://waze.com/ul), entregue direto ao app; "waze://" se essa
+        // versão do Waze não aceitar o https; o https solto (navegador) se não há Waze.
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?" + query));
         i.setPackage(NavNotifications.WAZE);
         if (i.resolveActivity(a.getPackageManager()) != null) return i;
         i = new Intent(Intent.ACTION_VIEW, Uri.parse("waze://?" + query));
+        i.setPackage(NavNotifications.WAZE);
         if (i.resolveActivity(a.getPackageManager()) != null) return i;
         return new Intent(Intent.ACTION_VIEW, Uri.parse("https://waze.com/ul?" + query));
+    }
+
+    /** Texto para link: espaço vira %20 (o Waze não entende o "+" do URLEncoder). */
+    private static String enc(String s) {
+        try {
+            return java.net.URLEncoder.encode(s, "UTF-8").replace("+", "%20");
+        } catch (java.io.UnsupportedEncodingException e) {
+            return s;
+        }
     }
 
     private boolean installed(String pkg) {
