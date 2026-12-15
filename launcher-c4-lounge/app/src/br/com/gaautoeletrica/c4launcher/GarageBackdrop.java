@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.animation.ValueAnimator;
 import android.graphics.Path;
@@ -13,6 +14,7 @@ import android.graphics.PorterDuffXfermode;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
@@ -96,6 +98,7 @@ final class GarageBackdrop extends View {
                 renderOff = renderOn = null;
                 m = Prefs.CAR_SCENE;
             } else {
+                applyMods(c, prefs);
                 lightsOn = prefs.headlights();
                 level = lightsOn ? 1f : 0f;
                 glowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
@@ -133,6 +136,69 @@ final class GarageBackdrop extends View {
                 Ui.alpha(accent, 0.13f), Ui.alpha(accent, 0f), Shader.TileMode.CLAMP));
         floor.setShader(new RadialGradient(640, 570, 550,
                 0x1F78AAD2, 0x0078AAD2, Shader.TileMode.CLAMP));
+    }
+
+    /**
+     * Acessórios escolhidos em Visual → Personalizar o carro: camadas PNG (1280×720) desenhadas
+     * por cima do render apagado e do aceso, e o texto da placa.
+     */
+    private void applyMods(Context c, Prefs prefs) {
+        boolean cromo = prefs.carMod(0), rodas = prefs.carMod(1), vidro = prefs.carMod(2), led = prefs.carMod(3);
+        String plate = prefs.plateText();
+        if (!cromo && !rodas && !vidro && !led && plate.length() == 0) return;
+        Bitmap off = mutable(renderOff), on = mutable(renderOn);
+        if (off == null || on == null) return;   // sem memória: fica o render sem acessórios
+        renderOff = off;
+        renderOn = on;
+        Bitmap[] layers = {
+                rodas ? decode(c, R.drawable.car_mod_rodas_prata) : null,
+                vidro ? decode(c, R.drawable.car_mod_vidro) : null,
+        };
+        for (Bitmap l : layers) { layer(off, l); layer(on, l); }
+        if (cromo) {
+            layer(off, decode(c, R.drawable.car_mod_cromo_off));
+            layer(on, decode(c, R.drawable.car_mod_cromo_on));
+        }
+        if (led) layer(on, decode(c, R.drawable.car_mod_led));
+        if (plate.length() > 0) { plate(off, plate); plate(on, plate); }
+    }
+
+    private static Bitmap mutable(Bitmap b) {
+        if (b == null) return null;
+        if (b.isMutable()) return b;
+        try {
+            Bitmap m = b.copy(Bitmap.Config.ARGB_8888, true);
+            if (m != null) b.recycle();
+            return m;
+        } catch (OutOfMemoryError e) {
+            return null;
+        }
+    }
+
+    private static final Paint LAYER = new Paint(Paint.FILTER_BITMAP_FLAG);
+
+    private static void layer(Bitmap dst, Bitmap l) {
+        if (l == null) return;
+        new Canvas(dst).drawBitmap(l, null, new RectF(0, 0, dst.getWidth(), dst.getHeight()), LAYER);
+    }
+
+    /** Placa: área branca do render (em 1280×720) com o texto escolhido. */
+    static void plate(Bitmap dst, String text) {
+        float k = dst.getWidth() / 1280f;
+        Canvas cv = new Canvas(dst);
+        cv.scale(k, k);
+        Paint bgp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bgp.setShader(new LinearGradient(0, 445, 0, 470, 0xFFE2E3E8, 0xFFD6D7DC, Shader.TileMode.CLAMP));
+        cv.drawRect(498.5f, 445.5f, 608.5f, 470.5f, bgp);
+        Paint tp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        tp.setColor(0xFF2E2F33);
+        tp.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
+        tp.setTextAlign(Paint.Align.CENTER);
+        tp.setTextSize(22f);
+        float w = tp.measureText(text);
+        if (w > 100f) tp.setTextScaleX(100f / w);
+        // as maiúsculas ocupam ~0,72 do tamanho: centra pela altura delas
+        cv.drawText(text, 553.5f, 458f + 22f * 0.36f, tp);
     }
 
     private static Bitmap decode(Context c, int res) {

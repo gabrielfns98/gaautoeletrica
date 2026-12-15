@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.18.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.18.apk)** (1947 KB)
+**[⬇ c4-lounge-launcher-v2.9.19.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.19.apk)** (2071 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.19:** personalizar o carro (VISUAL → Personalizar o carro): cromados da frente pretos, rodas diamantadas ou pretas, vidros escuros, faixa de LED nos faróis de milha e texto da placa.
 
 **Novo na 2.9.18:** cor do carro no render 3D: preto, prata, cinza grafite, branco, vermelho, azul ou marrom (VISUAL → Cor do carro). É o mesmo render pintado, com os faróis acendendo do mesmo jeito.
 

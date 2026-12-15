@@ -81,6 +81,30 @@ final class Prefs {
 
     void setCarColor(int c) { p.edit().putInt("car_color", c).apply(); }
 
+    /** Acessórios do render 3D (camadas por cima de qualquer cor). */
+    static final String[] CAR_MODS = {"mod_cromo", "mod_rodas_prata", "mod_vidro", "mod_led"};
+    static final String[] CAR_MOD_NAMES = {
+            "Cromados da frente pretos (grade, chevrons, faróis de milha)",
+            "Rodas diamantadas (prata)  ·  desmarcado: pretas",
+            "Vidros escuros (insulfilm)",
+            "Faixa de LED nos faróis de milha (com os faróis acesos)"};
+
+    boolean carMod(int i) { return p.getBoolean(CAR_MODS[i], false); }
+
+    void setCarMod(int i, boolean on) { p.edit().putBoolean(CAR_MODS[i], on).apply(); }
+
+    /** Texto da placa do render ("" = C4 LOUNGE, como vem na imagem). */
+    String plateText() { return p.getString("plate_text", ""); }
+
+    void setPlateText(String t) { p.edit().putString("plate_text", cleanPlate(t)).apply(); }
+
+    /** Só letras, números, espaço e hífen; maiúsculas; até 9 caracteres. */
+    static String cleanPlate(String t) {
+        if (t == null) return "";
+        String u = t.toUpperCase(java.util.Locale.ROOT).replaceAll("[^A-Z0-9 \\-]", "").replaceAll("\\s+", " ").trim();
+        return u.length() > 9 ? u.substring(0, 9).trim() : u;
+    }
+
     /** Faróis do carro em render 3D: acesos ou apagados (toque no carro troca). */
     boolean headlights() { return p.getBoolean("headlights", true); }
 

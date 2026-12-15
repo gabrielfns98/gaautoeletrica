@@ -618,6 +618,7 @@ public class MainActivity extends Activity {
                 "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
                 "Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar",
                 "Cor do carro (render 3D): " + Prefs.CAR_COLOR_NAMES[prefs.carColor()] + "  ·  trocar",
+                "Personalizar o carro: cromados, rodas, vidros, LED e placa",
                 "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
@@ -654,6 +655,9 @@ public class MainActivity extends Activity {
                                 chooseCarColor();
                                 break;
                             case 6:
+                                customizeCar();
+                                break;
+                            case 7:
                                 nextNightLevel();
                                 break;
                         }
@@ -680,6 +684,77 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Fechar", null)
                 .show();
+    }
+
+    /** Acessórios do carro no render 3D: cada item liga ou desliga uma camada. */
+    private void customizeCar() {
+        final boolean[] on = new boolean[Prefs.CAR_MODS.length];
+        for (int i = 0; i < on.length; i++) on[i] = prefs.carMod(i);
+        String plate = prefs.plateText();
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Personalizar o carro")
+                .setMultiChoiceItems(Prefs.CAR_MOD_NAMES, on, new android.content.DialogInterface.OnMultiChoiceClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which, boolean checked) {
+                        on[which] = checked;
+                    }
+                })
+                .setPositiveButton("Aplicar", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        for (int i = 0; i < on.length; i++) prefs.setCarMod(i, on[i]);
+                        showCarRender();
+                    }
+                })
+                .setNeutralButton("Placa: " + (plate.length() == 0 ? "C4 LOUNGE" : plate),
+                        new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        for (int i = 0; i < on.length; i++) prefs.setCarMod(i, on[i]);
+                        editPlate();
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    /** Texto da placa do carro no render (vazio volta para C4 LOUNGE). */
+    private void editPlate() {
+        final android.widget.EditText in = new android.widget.EditText(this);
+        in.setSingleLine(true);
+        in.setText(prefs.plateText());
+        in.setHint("C4 LOUNGE");
+        in.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+        in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.AllCaps(),
+                new android.text.InputFilter.LengthFilter(9)});
+        int pad = Ui.dp(this, 20);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setPadding(pad, Ui.dp(this, 8), pad, 0);
+        box.addView(in);
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Texto da placa (até 9 letras e números)")
+                .setView(box)
+                .setPositiveButton("Salvar", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        prefs.setPlateText(in.getText().toString());
+                        showCarRender();
+                    }
+                })
+                .setNeutralButton("Voltar a C4 LOUNGE", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        prefs.setPlateText("");
+                        showCarRender();
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    /** Depois de mudar o carro: garante o render 3D na Garagem e refaz a tela. */
+    private void showCarRender() {
+        if (prefs.theme() == Prefs.THEME_GARAGE && prefs.carPhoto() != Prefs.CAR_RENDER) {
+            prefs.setCarPhoto(Prefs.CAR_RENDER);
+        }
+        rebuild();
+        customizeCar();
     }
 
     /** Troca o nível do brilho à noite e mostra por 4 s como fica. */
