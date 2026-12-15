@@ -1,0 +1,15 @@
+{
+  "level": 2,
+  "use": "office",
+  "core": "the 8 Claude Code projects by name, each one tap to open it",
+  "asked": "",
+  "theme": false,
+  "build": "news",
+  "things": ["keyboard keys", "folder tabs", "index cards in a drawer", "door name plates", "bookmark ribbons", "launch buttons"],
+  "ideas": [
+    {"name": "Keys of projects", "body": "a grid of square keys, each with a monogram letter and the name under it, keys in 4 muted tones on a warm white ground", "holds": "each key is one project, its letter and name; tap opens it", "detail": "no counts, no dates", "own": false, "ground": "#F6F3EE #D97757 #2E2A26 #8A817A, dark #1C1A18", "type": "rounded", "rows": "keys in a grid, 4 per row", "fit": 5, "calm": false},
+    {"name": "Folder tabs", "body": "stacked folder tabs with colored left edges, each tab a project name", "holds": "each tab is a project, color says nothing but its order", "detail": "no icons", "own": false, "ground": "#EFE9E1 #C4623F #3A3530 #9B9187, dark #201D1A", "type": "default", "rows": "tab with a colored edge, name, chevron", "fit": 4, "calm": false},
+    {"name": "Index drawer", "body": "a dark drawer with cards, each card a project with its first letter big at the left", "holds": "card per project, letter as the tab", "detail": "no texture", "own": false, "ground": "#1F2430 #E8DCC8 #D97757 #7B8496, dark #14171F", "type": "default", "rows": "card row with a big letter tab", "fit": 3, "calm": false},
+    {"name": "Plain list", "body": "white card, ink names, gray chevrons, 1 orange accent dot", "holds": "each row a project; tap opens it", "detail": "no letters, no color tiles", "own": false, "ground": "#FFFFFF #1A1A1A #8E8E93 #D97757, dark #1C1C1E", "type": "default", "rows": "name and chevron", "fit": 4, "calm": true}
+  ]
+}
