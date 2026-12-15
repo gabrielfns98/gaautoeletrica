@@ -96,6 +96,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideSystemBars();
+        askOverlayOnce();
         IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
         time.addAction(Intent.ACTION_TIME_CHANGED);
         time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -609,6 +610,27 @@ public class MainActivity extends Activity {
         setGpsStatus(gpsStatusText);
         updateObdCard();
         hideSystemBars();
+    }
+
+    /** A tela de manobra só abre sozinha na ré com "Sobrepor a outros apps" liberado. */
+    private void askOverlayOnce() {
+        if (prefs.overlayAsked() || !prefs.manobraAuto() || ReverseWatch.canPopUp(this)) return;
+        prefs.setOverlayAsked();
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Tela de manobra na ré")
+                .setMessage("Para a tela de manobra abrir sozinha quando você engatar a ré, permita "
+                        + "\"Sobrepor a outros apps\" para o C4 Lounge na próxima tela.\n\n"
+                        + "Se ela não conseguir a imagem da câmera de trás, fecha sozinha e fica a tela de ré da central.")
+                .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    android.net.Uri.parse("package:" + getPackageName())));
+                        } catch (RuntimeException ignored) {}
+                    }
+                })
+                .setNegativeButton("Agora não", null)
+                .show();
     }
 
     /** Visual da tela inicial, cor de destaque e abertura com a animação da Citroën. */

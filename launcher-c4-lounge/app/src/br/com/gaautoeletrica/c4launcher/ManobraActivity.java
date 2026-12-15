@@ -53,7 +53,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     private final View[] chrome = new View[6];
     private RearCam cams;
     private int camIdx = -1, frames, scanLeft, retries, backTries, episode = -1;
-    private boolean full, auto, permOk, resumed, userLeft;
+    private boolean full, auto, permOk, resumed, userLeft, hasImage;
     private final Handler h = new Handler();
     private final Runnable autoClose = new Runnable() {
         @Override public void run() { if (auto && !ReverseWatch.reverse()) finish(); }
@@ -268,6 +268,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         if (episode == ReverseWatch.episode) return;
         episode = ReverseWatch.episode;
         backTries = 0;
+        hasImage = false;
         userLeft = false;
     }
 
@@ -296,6 +297,11 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         if (camIdx < 0 || camIdx >= n) {
             int want = prefs.manobraCamera();
             camIdx = want >= 0 && want < n ? want : cams.preferred();
+        }
+        if (auto && ReverseWatch.reverse() && isFront(camIdx)) {
+            int k = 0;
+            while (k++ < n && isFront(camIdx)) camIdx = (camIdx + 1) % n;
+            if (isFront(camIdx)) { giveUp(); return; }
         }
         frames = 0;
         h.removeCallbacks(checkImage);
@@ -343,11 +349,14 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
             log(cams.name(camIdx) + ": " + frames + " quadros, " + (dark ? "imagem preta" : "com imagem")
                     + " (brilho " + lum + ")");
             if (dark) {
+                hasImage = false;
                 say(cams.name(camIdx) + " aberta, mas a imagem está preta."
                         + (ReverseWatch.reverse() ? "" : "\nA câmera de ré costuma ligar só com a ré engatada."));
                 tryNextIfScanning();
             } else {
                 scanLeft = 0;
+                hasImage = true;
+                h.removeCallbacks(giveUpTimer);
             }
         }
     };
@@ -370,11 +379,36 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
 
     /** Com a ré engatada, passa sozinho pelas câmeras até achar uma com imagem. */
     private void tryNextIfScanning() {
-        if (!ReverseWatch.reverse() || scanLeft <= 1 || cams.count() < 2) return;
-        scanLeft--;
-        camIdx = (camIdx + 1) % cams.count();
-        h.postDelayed(new Runnable() { @Override public void run() { if (resumed) open(); } }, 400);
+        if (!ReverseWatch.reverse()) return;
+        int n = cams.count();
+        while (scanLeft > 1 && n > 1) {
+            scanLeft--;
+            camIdx = (camIdx + 1) % n;
+            if (auto && isFront(camIdx)) continue; // na ré nunca mostrar a câmera da frente
+            h.postDelayed(new Runnable() { @Override public void run() { if (resumed) open(); } }, 400);
+            return;
+        }
+        if (auto) giveUp();
     }
+
+    private boolean isFront(int i) { return cams.name(i).contains("(frente)"); }
+
+    /**
+     * Abriu sozinha na ré mas não achou a imagem de trás: sai da frente para a pessoa ver a
+     * tela de ré da central. Nunca deixar a pessoa sem a câmera de ré.
+     */
+    private void giveUp() {
+        if (isFinishing()) return;
+        log("sem imagem de trás: devolvendo a tela de ré da central");
+        userLeft = true;
+        h.removeCallbacksAndMessages(null);
+        cams.close();
+        finish();
+    }
+
+    private final Runnable giveUpTimer = new Runnable() {
+        @Override public void run() { if (auto && ReverseWatch.reverse() && !hasImage) giveUp(); }
+    };
 
     private void say(String s) {
         msg.setText(s);
@@ -447,6 +481,10 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
             newEpisode();
             log("tela de manobra na frente");
             retries = 0;
+            if (auto && !hasImage) {
+                h.removeCallbacks(giveUpTimer);
+                h.postDelayed(giveUpTimer, 9000);
+            }
         }
         if (cams != null) cams.list();
         if (cams != null && !cams.isOpen()) open();

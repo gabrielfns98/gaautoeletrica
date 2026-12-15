@@ -340,9 +340,14 @@ final class Prefs {
 
     void setManobraCamera(int id) { p.edit().putInt("manobra_camera2", id).apply(); }
 
-    boolean manobraAuto() { return p.getBoolean("manobra_auto", false); }
+    boolean manobraAuto() { return p.getBoolean("manobra_auto", true); }
 
     void setManobraAuto(boolean on) { p.edit().putBoolean("manobra_auto", on).apply(); }
+
+    /** Já perguntou uma vez pela permissão "Sobrepor a outros apps". */
+    boolean overlayAsked() { return p.getBoolean("overlay_asked", false); }
+
+    void setOverlayAsked() { p.edit().putBoolean("overlay_asked", true).apply(); }
 
     /** -1 = o que a central diz; senão 0, 90, 180 ou 270 graus. */
     int manobraRotation() { return p.getInt("manobra_giro", -1); }
