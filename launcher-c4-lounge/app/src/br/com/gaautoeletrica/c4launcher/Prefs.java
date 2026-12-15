@@ -324,4 +324,23 @@ final class Prefs {
     int mapZoom() { return p.getInt("map_zoom", 16); }
 
     void setMapZoom(int z) { p.edit().putInt("map_zoom", z).apply(); }
+
+    // ------------------------------------------------------------ manobra (câmera de ré)
+
+    boolean manobraLines() { return p.getBoolean("manobra_linhas", true); }
+
+    void setManobraLines(boolean on) { p.edit().putBoolean("manobra_linhas", on).apply(); }
+
+    boolean manobraMirror() { return p.getBoolean("manobra_espelho", false); }
+
+    void setManobraMirror(boolean on) { p.edit().putBoolean("manobra_espelho", on).apply(); }
+
+    /** -1 = escolher sozinho (a primeira câmera "de trás"). */
+    int manobraCamera() { return p.getInt("manobra_camera", -1); }
+
+    void setManobraCamera(int id) { p.edit().putInt("manobra_camera", id).apply(); }
+
+    boolean manobraAuto() { return p.getBoolean("manobra_auto", false); }
+
+    void setManobraAuto(boolean on) { p.edit().putBoolean("manobra_auto", on).apply(); }
 }

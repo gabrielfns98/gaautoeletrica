@@ -141,6 +141,24 @@ final class Slots {
             // App escolhido foi desinstalado: cai para a busca automática.
         }
 
+        // Câmera de ré: abre a tela de manobra do próprio launcher (lá tem um botão para o
+        // app da central). Quem escolheu outro app com o toque longo continua com ele.
+        if ("camera".equals(slot.key)) {
+            Intent m = new Intent(c, ManobraActivity.class);
+            return new Target(m, null, "Manobra & câmera", null);
+        }
+        return auto(c, slot, apps, labels);
+    }
+
+    /** App da central para o atalho (pacotes conhecidos, nome, intent genérica). */
+    static Target central(Context c, Slot slot) {
+        List<ResolveInfo> apps = launchables(c.getPackageManager());
+        return auto(c, slot, apps, labels(c.getPackageManager(), apps));
+    }
+
+    private static Target auto(Context c, Slot slot, List<ResolveInfo> apps, String[] labels) {
+        PackageManager pm = c.getPackageManager();
+        String own = c.getPackageName();
         for (String pkg : slot.packages) {
             for (ResolveInfo ri : apps) {
                 if (ri.activityInfo.packageName.equals(pkg)) return fromResolve(pm, ri);

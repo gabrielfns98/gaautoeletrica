@@ -367,6 +367,14 @@ public class ObdEngineTest {
         String s5 = Speech.normalize("Reserva: ≈ 60 km de autonomia. Compensa abastecer com etanol");
         check(s5.equals("Reserva: cerca de 60 quilômetros de autonomia. Compensa abastecer com etanol"), "fala: " + s5);
 
+        // Linhas-guia da câmera: simétricas, fecham com a distância e sobem na tela.
+        float[] ga = new float[2], gb = new float[2], cL = new float[2], cR = new float[2];
+        Guide.project(-1, 0.55, cL); Guide.project(1, 0.55, cR);
+        check(Math.abs((cL[0] + cR[0]) / 2 - 360) < 0.01 && Math.abs(cL[1] - cR[1]) < 0.01, "guia simétrica");
+        Guide.project(-1, 0.30, ga); Guide.project(-1, 2.10, gb);
+        check(gb[0] > ga[0] && gb[1] < ga[1], "guia fecha e sobe com a distância");
+        check(ga[1] < 480 && ga[0] > 0 && gb[1] > 0, "guia dentro do quadro: " + ga[0] + "," + ga[1] + " / " + gb[1]);
+
         System.out.println(fails == 0 ? "TUDO OK" : fails + " FALHA(S)");
         System.exit(fails == 0 ? 0 : 1);
     }

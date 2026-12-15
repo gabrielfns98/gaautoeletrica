@@ -88,6 +88,7 @@ public class MainActivity extends Activity {
 
         buildUi();
         startObdIfNeeded();
+        ReverseWatch.ensure(this); // só lê a ré se "abrir sozinho" estiver ligado
         SplashActivity.maybeShowAfterBoot(this, prefs);
     }
 
@@ -626,7 +627,7 @@ public class MainActivity extends Activity {
                 "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
                 "Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
                         : ReverseProbe.hasResult() ? "  ·  ver resultado" : ""),
-                "Câmera de ré dentro do app: teste",
+                "Manobra & câmera de ré (abre a tela)",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
@@ -671,7 +672,7 @@ public class MainActivity extends Activity {
                                 reverseProbe();
                                 break;
                             case 9:
-                                startActivity(new Intent(MainActivity.this, CameraTestActivity.class));
+                                startActivity(new Intent(MainActivity.this, ManobraActivity.class));
                                 break;
                         }
                     }
