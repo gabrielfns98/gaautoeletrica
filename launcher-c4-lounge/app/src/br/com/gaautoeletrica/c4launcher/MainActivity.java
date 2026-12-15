@@ -626,6 +626,7 @@ public class MainActivity extends Activity {
                 "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
                 "Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
                         : ReverseProbe.hasResult() ? "  ·  ver resultado" : ""),
+                "Câmera de ré dentro do app: teste",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
@@ -668,6 +669,9 @@ public class MainActivity extends Activity {
                                 break;
                             case 8:
                                 reverseProbe();
+                                break;
+                            case 9:
+                                startActivity(new Intent(MainActivity.this, CameraTestActivity.class));
                                 break;
                         }
                     }

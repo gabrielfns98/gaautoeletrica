@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.23.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.23.apk)** (2075 KB)
+**[⬇ c4-lounge-launcher-v2.9.24.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.24.apk)** (2079 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.24:** teste da câmera de ré dentro do app (VISUAL → Câmera de ré dentro do app): mostra se a central deixa outros apps abrirem a imagem da câmera.
 
 **Novo na 2.9.23:** teste da tela de ré (VISUAL → Tela de ré): grava o que muda na central quando a ré é engatada, para saber se dá para fazer uma tela de manobra com os sensores. Só lê.
 
