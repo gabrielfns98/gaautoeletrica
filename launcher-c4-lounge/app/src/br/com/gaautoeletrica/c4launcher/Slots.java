@@ -143,7 +143,7 @@ final class Slots {
 
         // Câmera de ré: abre a tela de manobra do próprio launcher (lá tem um botão para o
         // app da central). Quem escolheu outro app com o toque longo continua com ele.
-        if ("camera".equals(slot.key)) {
+        if ("camera".equals(slot.key) && Edition.MANOBRA) {
             Intent m = new Intent(c, ManobraActivity.class);
             return new Target(m, null, "Manobra & câmera", null);
         }

@@ -2,14 +2,17 @@
 # Compila o APK sem Android Studio/Gradle, usando as ferramentas do Ubuntu/Debian:
 #   sudo apt-get install -y aapt dalvik-exchange zipalign apksigner android-sdk-platform-23 openjdk-17-jdk
 # Saída: dist/c4-lounge-launcher.apk
+#   ./build.sh venda  → dist/venda/c4-lounge-launcher.apk (sem a tela de câmera de ré)
 set -euo pipefail
 cd "$(dirname "$0")"
+EDICAO=${1:-teste}
 
 SDK=${ANDROID_SDK:-/usr/lib/android-sdk}
 ANDROID_JAR="$SDK/platforms/android-23/android.jar"
 APP=app
 OUT=build
 DIST=dist
+[ "$EDICAO" = venda ] && DIST=dist/venda
 KEYSTORE=${KEYSTORE:-keystore/c4launcher.jks}
 KS_PASS=${KS_PASS:-c4lounge}
 
@@ -33,13 +36,32 @@ fi
 
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$DIST"
 
+MANIFEST="$APP/AndroidManifest.xml"
+if [ "$EDICAO" = venda ]; then
+    echo "» Edição de venda: sem câmera de ré"
+    # Manifesto sem a tela de manobra e sem as permissões que só ela usa.
+    python3 - "$MANIFEST" "$OUT/AndroidManifest.xml" <<'PY'
+import re, sys
+s = open(sys.argv[1], encoding='utf-8').read()
+s = re.sub(r'\s*<!--[^>]*-->\s*<uses-permission android:name="android.permission.(CAMERA|SYSTEM_ALERT_WINDOW)" />', '', s)
+s = re.sub(r'\s*<uses-feature android:name="android.hardware.camera"[^>]*/>', '', s)
+s = re.sub(r'\s*<!-- Manobra[^>]*-->\s*<activity\s+android:name=".ManobraActivity"[^>]*/>', '', s)
+assert 'ManobraActivity' not in s and 'CAMERA' not in s and 'SYSTEM_ALERT_WINDOW' not in s
+open(sys.argv[2], 'w', encoding='utf-8').write(s)
+PY
+    MANIFEST="$OUT/AndroidManifest.xml"
+    sed 's/MANOBRA = true/MANOBRA = false/' "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
+    grep -q 'MANOBRA = false' "$OUT/gen/Edition.java"
+fi
+
 echo "» Recursos (aapt)"
-aapt package -f -m -J "$OUT/gen" -M "$APP/AndroidManifest.xml" -S "$APP/res" -A "$APP/assets" \
+aapt package -f -m -J "$OUT/gen" -M "$MANIFEST" -S "$APP/res" -A "$APP/assets" \
     -I "$RES_JAR" -F "$OUT/unsigned.apk" --min-sdk-version 19 --target-sdk-version 29 \
     -0 ttf -0 mp4
 
 echo "» Java (javac)"
 find "$APP/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
+[ "$EDICAO" = venda ] && sed -i '\#/c4launcher/Edition.java$#d' "$OUT/sources.txt" && grep -q "$OUT/gen/Edition.java" "$OUT/sources.txt"
 javac -nowarn -Xlint:-options -source 8 -target 8 -encoding UTF-8 -bootclasspath "$ANDROID_JAR" \
     -classpath "$ANDROID_JAR" -d "$OUT/classes" @"$OUT/sources.txt"
 

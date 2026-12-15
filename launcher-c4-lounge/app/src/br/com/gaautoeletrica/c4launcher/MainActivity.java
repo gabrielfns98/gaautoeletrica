@@ -88,7 +88,7 @@ public class MainActivity extends Activity {
 
         buildUi();
         startObdIfNeeded();
-        ReverseWatch.ensure(this); // só lê a ré se "abrir sozinho" estiver ligado
+        if (Edition.MANOBRA) ReverseWatch.ensure(this); // só lê a ré se "abrir sozinho" estiver ligado
         SplashActivity.maybeShowAfterBoot(this, prefs);
     }
 
@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         hideSystemBars();
-        askOverlayOnce();
+        if (Edition.MANOBRA) askOverlayOnce();
         IntentFilter time = new IntentFilter(Intent.ACTION_TIME_TICK);
         time.addAction(Intent.ACTION_TIME_CHANGED);
         time.addAction(Intent.ACTION_TIMEZONE_CHANGED);
@@ -651,6 +651,8 @@ public class MainActivity extends Activity {
                         : ReverseProbe.hasResult() ? "  ·  ver resultado" : ""),
                 "Manobra & câmera de ré (abre a tela)",
         };
+        // Edição de venda: sem os dois itens da câmera de ré (são os últimos da lista).
+        if (!Edition.MANOBRA) items = java.util.Arrays.copyOf(items, 8);
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {

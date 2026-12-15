@@ -2,3 +2,4 @@ build/
 keystore/
 *.idsig
 .cache/
+dist/venda/
