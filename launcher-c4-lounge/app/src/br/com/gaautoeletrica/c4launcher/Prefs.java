@@ -82,13 +82,12 @@ final class Prefs {
     void setCarColor(int c) { p.edit().putInt("car_color", c).apply(); }
 
     /** Acessórios do render 3D (camadas por cima de qualquer cor). */
-    static final String[] CAR_MODS = {"mod_cromo", "mod_rodas_prata", "mod_vidro", "mod_led", "mod_teto"};
+    static final String[] CAR_MODS = {"mod_cromo", "mod_rodas_prata", "mod_vidro", "mod_led"};
     static final String[] CAR_MOD_NAMES = {
             "Cromados da frente pretos (grade, chevrons, faróis de milha)",
             "Rodas diamantadas (prata)  ·  desmarcado: pretas",
             "Vidros escuros (insulfilm)",
-            "Faixa de LED nos faróis de milha (com os faróis acesos)",
-            "Teto solar (opcional da versão Exclusive)"};
+            "Faixa de LED nos faróis de milha (com os faróis acesos)"};
 
     boolean carMod(int i) { return p.getBoolean(CAR_MODS[i], false); }
 

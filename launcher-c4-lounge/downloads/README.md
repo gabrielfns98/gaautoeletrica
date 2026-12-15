@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.20.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.20.apk)** (2072 KB)
+**[⬇ c4-lounge-launcher-v2.9.21.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.21.apk)** (2071 KB)
 
 Como instalar pelo navegador da central:
 
@@ -15,7 +15,7 @@ Como instalar pelo navegador da central:
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
 
-**Novo na 2.9.20:** teto solar no render do carro (VISUAL → Personalizar o carro), como o opcional da versão Exclusive.
+**Novo na 2.9.21:** tirei a opção de teto solar do render (não ficou boa).
 
 **Novo na 2.9.19:** personalizar o carro (VISUAL → Personalizar o carro): cromados da frente pretos, rodas diamantadas ou pretas, vidros escuros, faixa de LED nos faróis de milha e texto da placa.
 
