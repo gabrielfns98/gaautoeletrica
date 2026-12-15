@@ -152,6 +152,34 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
   .bar .btn{display:none}
 }
 </style>
+<script>
+// Contador de visitas (Vercel Web Analytics). Abrir a página com ?sou-eu no fim
+// do endereço faz este aparelho parar de contar; ?contar volta a contar.
+(function () {
+  var q = location.search, off = false;
+  try {
+    if (/[?&]sou-eu\b/.test(q)) localStorage.setItem('naoContar', '1');
+    if (/[?&]contar\b/.test(q)) localStorage.removeItem('naoContar');
+    off = localStorage.getItem('naoContar') === '1';
+  } catch (e) {}
+  if (/[?&](sou-eu|contar)\b/.test(q)) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    var n = document.createElement('div');
+    n.textContent = off ? 'Pronto: as visitas deste aparelho não contam mais.' : 'Este aparelho voltou a contar visitas.';
+    n.style.cssText = 'position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:99;background:#1b2a44;color:#fff;' +
+      'padding:12px 18px;border-radius:12px;font:600 15px Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+    document.addEventListener('DOMContentLoaded', function () {
+      document.body.appendChild(n);
+      setTimeout(function () { n.remove(); }, 5000);
+    });
+  }
+  if (off) return;
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  var s = document.createElement('script');
+  s.defer = true; s.src = '/_vercel/insights/script.js';
+  document.head.appendChild(s);
+})();
+</script>
 </head>
 <body>
 
