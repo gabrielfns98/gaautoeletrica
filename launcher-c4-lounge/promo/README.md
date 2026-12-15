@@ -7,3 +7,4 @@
   Precisa de numpy, opencv-python-headless, Pillow e ffmpeg.
 
 Todas as imagens são do app (telas e renders do carro). A placa é "C4 LOUNGE", não a real.
+- `post-facebook.jpg`: imagem 1080x1350 (4:5) para post em grupo. Gerada por `gerar_post.py` (mesmos argumentos do comercial).
