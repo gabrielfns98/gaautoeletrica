@@ -37,6 +37,9 @@ import java.util.Locale;
 public class MainActivity extends Activity {
     static final int REQ_PICK = 1;
     private static final int REQ_LOCATION = 2;
+    private static final int REQ_DEFAULT_HOME = 3;
+    /** Já pediu nesta abertura do app; a janela do sistema está na frente. */
+    private boolean askedDefaultNow, askingDefault, manualDefaultAsk;
     private static final Locale PT_BR = new Locale("pt", "BR");
 
     private Prefs prefs;
@@ -111,6 +114,12 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 21 && NavNotifications.enabled(this)) MediaWatch.start(this);
             panel.refresh(); // ex.: acabou de liberar o acesso a notificações
         }
+        // Logo depois de instalar: oferece virar a tela inicial padrão (no máximo 3 vezes).
+        if (!askedDefaultNow && prefs.askedDefaultHome() < 3 && !DefaultHome.isDefault(this)) {
+            askedDefaultNow = true;
+            prefs.countAskedDefaultHome();
+            askingDefault = DefaultHome.ask(this, REQ_DEFAULT_HOME);
+        }
         if (NavState.sharedText != null) openShared();
         rangeAt = -100000; // recalcula a autonomia já (ex.: acabou de informar o tanque)
         startSpeed();
@@ -174,6 +183,19 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == REQ_DEFAULT_HOME) {
+            askingDefault = false;
+            boolean manual = manualDefaultAsk;
+            manualDefaultAsk = false;
+            if (DefaultHome.isDefault(this)) {
+                Toast.makeText(this, "Pronto: agora é a tela inicial", Toast.LENGTH_SHORT).show();
+            } else if (manual) {
+                // Pediu pelo menu e o Android não mostrou a janela (ex.: recusou antes): vai pelos ajustes.
+                Toast.makeText(this, "Escolha " + getString(R.string.app_name) + " em App de início", Toast.LENGTH_LONG).show();
+                DefaultHome.openSettings(this);
+            }
+            return;
+        }
         if (req == REQ_PICK && res == RESULT_OK && data != null) {
             String key = data.getStringExtra(AppsActivity.EXTRA_SLOT);
             if (key == null) return;
@@ -670,6 +692,7 @@ public class MainActivity extends Activity {
             items.add("Manobra & câmera de ré (abre a tela)"); acts.add(9);
         }
         if (Car.CREDITS != null) { items.add("Créditos das fotos do carro"); acts.add(10); }
+        if (!DefaultHome.isDefault(this)) { items.add("Tornar este app a tela inicial padrão"); acts.add(11); }
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
                 .setItems(items.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
@@ -716,6 +739,10 @@ public class MainActivity extends Activity {
                                 new android.app.AlertDialog.Builder(MainActivity.this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                                         .setTitle("Créditos das fotos").setMessage(Car.CREDITS)
                                         .setPositiveButton("OK", null).show();
+                                break;
+                            case 11:
+                                manualDefaultAsk = true;
+                                askingDefault = DefaultHome.ask(MainActivity.this, REQ_DEFAULT_HOME);
                                 break;
                             case 9:
                                 startActivity(new Intent(MainActivity.this, ManobraActivity.class));
@@ -1526,7 +1553,7 @@ public class MainActivity extends Activity {
         }
         if (!hasLocationPermission()) {
             setGpsStatus("Toque para ativar");
-            if (!prefs.askedLocation()) askLocationPermission();
+            if (!prefs.askedLocation() && !askingDefault) askLocationPermission();
             return;
         }
         if (!locationManager.isProviderEnabled(LocationManager.GPS_PROVIDER)) {

@@ -130,6 +130,11 @@ final class Prefs {
 
     void setAskedLocation() { p.edit().putBoolean("asked_location", true).apply(); }
 
+    /** Quantas vezes já pediu para ser a tela inicial padrão (pede no máximo 3 vezes sozinho). */
+    int askedDefaultHome() { return p.getInt("asked_default_home", 0); }
+
+    void countAskedDefaultHome() { p.edit().putInt("asked_default_home", askedDefaultHome() + 1).apply(); }
+
     // ------------------------------------------------------------ OBD2
 
     static final String BT = "bt", WIFI = "wifi", BLE = "ble";
