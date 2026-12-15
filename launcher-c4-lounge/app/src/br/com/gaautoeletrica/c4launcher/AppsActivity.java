@@ -78,7 +78,7 @@ public class AppsActivity extends Activity {
 
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
-        TextView kicker = Ui.text(this, slot == null ? "C4 LOUNGE" : "ESCOLHER APP PARA O ATALHO",
+        TextView kicker = Ui.text(this, slot == null ? Car.UPPER : "ESCOLHER APP PARA O ATALHO",
                 14 * k, Ui.bold(), accent);
         Ui.tracking(kicker, 0.2f);
         titles.addView(kicker);

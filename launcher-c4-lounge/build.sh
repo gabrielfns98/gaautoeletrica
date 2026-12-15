@@ -51,9 +51,10 @@ assert 'ManobraActivity' not in s and 'CAMERA' not in s and 'SYSTEM_ALERT_WINDOW
 open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
     MANIFEST="$OUT/AndroidManifest.xml"
-    sed 's/ = true;/ = false;/' "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
+    sed -e 's/MANOBRA = true;/MANOBRA = false;/' -e 's/FOTO_DO_DONO = true;/FOTO_DO_DONO = false;/' \
+        "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
     grep -q 'MANOBRA = false' "$OUT/gen/Edition.java" && grep -q 'FOTO_DO_DONO = false' "$OUT/gen/Edition.java"
-    ! grep -q ' = true;' "$OUT/gen/Edition.java"
+    grep -q 'C4 = true' "$OUT/gen/Edition.java"
     # Sem a foto do carro do dono (tem a placa real): troca por uma imagem vazia de 1 pixel.
     cp -r "$APP/res" "$OUT/res"
     python3 - "$OUT/res/drawable-nodpi" <<'PY'

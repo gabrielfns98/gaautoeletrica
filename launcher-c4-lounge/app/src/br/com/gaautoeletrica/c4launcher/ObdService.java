@@ -410,7 +410,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         if (a == null) throw new IOException("Esta central não tem Bluetooth Android padrão. Use um adaptador Wi-Fi");
         if (!a.isEnabled()) throw new IOException("Bluetooth da central desligado");
         if (noLocation) {
-            throw new IOException("Permita a Localização para o launcher (Ajustes do Android > Apps > C4 Lounge) "
+            throw new IOException("Permita a Localização para o launcher (Ajustes do Android > Apps > " + Car.NAME + ") "
                     + "para ele achar o OBD2, ou pareie o OBD2 no Bluetooth da central (senha 1234)");
         }
         if (n == 0) {

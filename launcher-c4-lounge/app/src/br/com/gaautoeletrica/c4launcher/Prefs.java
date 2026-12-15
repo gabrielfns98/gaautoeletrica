@@ -10,6 +10,7 @@ final class Prefs {
 
     Prefs(Context c) {
         p = c.getSharedPreferences("c4launcher", Context.MODE_PRIVATE);
+        FuelPlan.TANK_L = Car.TANK_L[carColor()];
     }
 
     ComponentName slot(String key) {
@@ -74,15 +75,16 @@ final class Prefs {
     }
 
     /** Cores do carro em render 3D (o mesmo render pintado; "preto" é o original). */
-    static final String[] CAR_COLORS = {"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
-    static final String[] CAR_COLOR_NAMES = {"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
 
     int carColor() {
         int c = p.getInt("car_color", 0);
-        return c >= 0 && c < CAR_COLORS.length ? c : 0;
+        return c >= 0 && c < Car.KEYS.length ? c : 0;
     }
 
-    void setCarColor(int c) { p.edit().putInt("car_color", c).apply(); }
+    void setCarColor(int c) {
+        p.edit().putInt("car_color", c).apply();
+        FuelPlan.TANK_L = Car.TANK_L[carColor()];
+    }
 
     /** Acessórios do render 3D (camadas por cima de qualquer cor). */
     static final String[] CAR_MODS = {"mod_cromo", "mod_rodas_prata", "mod_vidro", "mod_led"};
@@ -131,8 +133,6 @@ final class Prefs {
     // ------------------------------------------------------------ OBD2
 
     static final String BT = "bt", WIFI = "wifi", BLE = "ble";
-    static final String[] ENGINES = {"2.0 16V Flex (1997 cm³)", "1.6 THP (1598 cm³)"};
-    private static final double[] ENGINE_L = {1.997, 1.598};
 
     /** "bt", "wifi" ou null (nenhum adaptador escolhido). */
     String obdKind() { return p.getString("obd_kind", null); }
@@ -195,12 +195,12 @@ final class Prefs {
 
     int engine() {
         int e = p.getInt("engine", 0);
-        return e < 0 || e >= ENGINES.length ? 0 : e;
+        return e < 0 || e >= Car.ENGINES.length ? 0 : e;
     }
 
     void setEngine(int e) { p.edit().putInt("engine", e).apply(); }
 
-    double displacementL() { return ENGINE_L[engine()]; }
+    double displacementL() { return Car.ENGINE_L[engine()]; }
 
     /** Preço do litro; o modo automático usa o preço da gasolina. */
     double price(int fuel) {

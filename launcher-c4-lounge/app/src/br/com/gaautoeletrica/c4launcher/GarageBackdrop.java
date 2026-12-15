@@ -81,10 +81,12 @@ final class GarageBackdrop extends View {
             int color = prefs.carColor();
             if (color > 0) {
                 // Outras cores: garage_render_on_<cor> / garage_render_off_<cor>.
-                String key = Prefs.CAR_COLORS[color];
+                String key = Car.KEYS[color];
                 android.content.res.Resources r = c.getResources();
-                int on = r.getIdentifier("garage_render_on_" + key, "drawable", c.getPackageName());
-                int off = r.getIdentifier("garage_render_off_" + key, "drawable", c.getPackageName());
+                // Pacote da tabela de recursos (a edição do Onix muda o nome do app, não o dos recursos).
+                String pkg = r.getResourcePackageName(R.drawable.garage_render_on);
+                int on = r.getIdentifier("garage_render_on_" + key, "drawable", pkg);
+                int off = r.getIdentifier("garage_render_off_" + key, "drawable", pkg);
                 if (on != 0 && off != 0) {
                     renderOff = decode(c, off);
                     renderOn = decode(c, on);
@@ -98,11 +100,17 @@ final class GarageBackdrop extends View {
                 renderOff = renderOn = null;
                 m = Prefs.CAR_SCENE;
             } else {
-                applyMods(c, prefs);
-                lightsOn = prefs.headlights();
-                level = lightsOn ? 1f : 0f;
-                glowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
-                setContentDescription("Carro: toque para acender ou apagar os faróis");
+                if (Edition.C4) {
+                    applyMods(c, prefs);
+                    lightsOn = prefs.headlights();
+                    level = lightsOn ? 1f : 0f;
+                    glowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
+                    setContentDescription("Carro: toque para acender ou apagar os faróis");
+                } else {
+                    // Outros carros: uma imagem só, sem faróis para acender.
+                    renderOn = renderOff;
+                    setContentDescription(Car.NAME);
+                }
             }
         }
         if (!Edition.FOTO_DO_DONO && (m == Prefs.CAR_SCENE || m == Prefs.CAR_CUTOUT)) m = Prefs.CAR_NONE;
@@ -224,7 +232,7 @@ final class GarageBackdrop extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (renderOff == null) return super.onTouchEvent(e);
+        if (renderOff == null || !Edition.C4) return super.onTouchEvent(e);
         float s = renderRect(getWidth(), getHeight());
         float x = (e.getX() - photoRect.left) / s;
         float y = (e.getY() - photoRect.top) / s;

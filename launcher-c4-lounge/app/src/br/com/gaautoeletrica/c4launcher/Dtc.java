@@ -286,7 +286,7 @@ final class Dtc {
         if (sys == 'C') return "Chassi (ABS, controle de estabilidade ou direção)";
         if (sys == 'B') return "Carroceria (airbag, BSI, conforto)";
         if (sys == 'U') return "Rede de comunicação entre as centrais";
-        if (kind == '1' || kind == '3') return "Código próprio da Citroën/PSA (detalhes só com scanner da marca)";
+        if (kind == '1' || kind == '3') return "Código próprio da " + Car.MAKER_GROUP + " (detalhes só com scanner da marca)";
         switch (group) {
             case '0': case '1': case '2': return "Medição de ar e combustível";
             case '3': return "Ignição ou falha de combustão";

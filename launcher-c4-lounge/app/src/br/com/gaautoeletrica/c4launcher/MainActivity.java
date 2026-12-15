@@ -304,7 +304,7 @@ public class MainActivity extends Activity {
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.HORIZONTAL);
         brand.setGravity(Gravity.CENTER_VERTICAL);
-        TextView model = Ui.text(this, "C4 LOUNGE", sp(17), Ui.bold(), Ui.TEXT);
+        TextView model = Ui.text(this, Car.UPPER, sp(17), Ui.bold(), Ui.TEXT);
         Ui.tracking(model, 0.22f);
         model.setPadding(0, 0, px(8), 0); // folga para a última letra com o espaçamento
         brand.addView(model);
@@ -619,7 +619,7 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Tela de manobra na ré")
                 .setMessage("Para a tela de manobra abrir sozinha quando você engatar a ré, permita "
-                        + "\"Sobrepor a outros apps\" para o C4 Lounge na próxima tela.\n\n"
+                        + "\"Sobrepor a outros apps\" para o " + Car.NAME + " na próxima tela.\n\n"
                         + "Se ela não conseguir a imagem da câmera de trás, fecha sozinha e fica a tela de ré da central.")
                 .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
@@ -638,26 +638,29 @@ public class MainActivity extends Activity {
         final boolean on = prefs.bootSplash();
         final int theme = prefs.theme();
         String other = Prefs.THEME_NAMES[Prefs.nextTheme(theme)];
-        String[] items = {
-                "Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other,
-                "Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar",
-                "Ver a abertura agora",
-                "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
-                "Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar",
-                "Cor do carro (render 3D): " + Prefs.CAR_COLOR_NAMES[prefs.carColor()] + "  ·  trocar",
-                "Personalizar o carro: cromados, rodas, vidros, LED e placa",
-                "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
-                "Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
-                        : ReverseProbe.hasResult() ? "  ·  ver resultado" : ""),
-                "Manobra & câmera de ré (abre a tela)",
-        };
-        // Edição de venda: sem os dois itens da câmera de ré (são os últimos da lista).
-        if (!Edition.MANOBRA) items = java.util.Arrays.copyOf(items, 8);
+        final java.util.List<String> items = new java.util.ArrayList<>();
+        final java.util.List<Integer> acts = new java.util.ArrayList<>();
+        items.add("Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other); acts.add(0);
+        items.add("Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar"); acts.add(1);
+        if (Edition.C4) {
+            items.add("Ver a abertura agora"); acts.add(2);
+            items.add("Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar")); acts.add(3);
+        }
+        items.add("Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar"); acts.add(4);
+        items.add(Car.CHOICE_ITEM + ": " + Car.NAMES[prefs.carColor()] + "  ·  trocar"); acts.add(5);
+        if (Edition.C4) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
+        items.add("Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar"); acts.add(7);
+        // Edição de venda: sem os itens da câmera de ré.
+        if (Edition.MANOBRA) {
+            items.add("Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
+                    : ReverseProbe.hasResult() ? "  ·  ver resultado" : "")); acts.add(8);
+            items.add("Manobra & câmera de ré (abre a tela)"); acts.add(9);
+        }
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
-                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                .setItems(items.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
-                        switch (which) {
+                        switch (acts.get(which)) {
                             case 0:
                                 prefs.setTheme(Prefs.nextTheme(theme));
                                 rebuild();
@@ -708,8 +711,8 @@ public class MainActivity extends Activity {
     /** Cor do carro no render 3D (visuais Painel e Garagem). */
     private void chooseCarColor() {
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Cor do carro")
-                .setSingleChoiceItems(Prefs.CAR_COLOR_NAMES, prefs.carColor(), new android.content.DialogInterface.OnClickListener() {
+                .setTitle(Car.CHOICE_TITLE)
+                .setSingleChoiceItems(Car.NAMES, prefs.carColor(), new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
                         prefs.setCarColor(which);
                         if (prefs.theme() == Prefs.THEME_GARAGE && prefs.carPhoto() != Prefs.CAR_RENDER) {
@@ -855,7 +858,7 @@ public class MainActivity extends Activity {
         for (int i = 0; i < lv.length; i++) if (lv[i] == cur) next = lv[(i + 1) % lv.length];
         prefs.setNightLevel(next);
         if (next > 0 && !NightLight.canWrite(this)) {
-            Toast.makeText(this, "Permita \"Modificar configurações do sistema\" para o C4 Lounge e volte aqui",
+            Toast.makeText(this, "Permita \"Modificar configurações do sistema\" para o " + Car.NAME + " e volte aqui",
                     Toast.LENGTH_LONG).show();
             try {
                 startActivity(new Intent("android.settings.action.MANAGE_WRITE_SETTINGS",
@@ -972,7 +975,7 @@ public class MainActivity extends Activity {
         LinearLayout brand = new LinearLayout(this);
         brand.setOrientation(LinearLayout.HORIZONTAL);
         brand.setGravity(Gravity.CENTER_VERTICAL);
-        TextView model = Ui.text(this, "C4 LOUNGE", sp(16), Ui.bold(), Ui.TEXT);
+        TextView model = Ui.text(this, Car.UPPER, sp(16), Ui.bold(), Ui.TEXT);
         Ui.tracking(model, 0.22f);
         model.setPadding(0, 0, px(8), 0); // folga para a última letra com o espaçamento
         brand.addView(model);

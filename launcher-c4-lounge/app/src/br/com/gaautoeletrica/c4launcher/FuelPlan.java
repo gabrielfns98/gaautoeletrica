@@ -8,12 +8,12 @@ import java.util.List;
 final class FuelPlan {
     private FuelPlan() {}
 
-    /** Tanque do C4 Lounge. */
-    static final double TANK_L = 60;
+    /** Tanque do carro escolhido (Car.TANK_L); quem acerta é o Prefs. */
+    static double TANK_L = Car.TANK_L[0];
     /** Abaixo disso a média medida ainda não vale (poucos km). */
     static final double MIN_KM = 30;
-    /** Médias de referência do 2.0 Flex (uso misto) enquanto não há medição. */
-    static final double DEFAULT_GAS = 10.0, DEFAULT_ETH = 7.0;
+    /** Médias de referência do carro (uso misto) enquanto não há medição. */
+    static final double DEFAULT_GAS = Car.DEFAULT_GAS, DEFAULT_ETH = Car.DEFAULT_ETH;
     /** Reserva: avisa abaixo disto e para de avisar acima de RESERVE_OFF. */
     static final double RESERVE_KM = 80, RESERVE_OFF_KM = 100;
 

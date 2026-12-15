@@ -579,12 +579,12 @@ final class PanelHome {
 
         LinearLayout hd = new LinearLayout(a);
         hd.setOrientation(LinearLayout.VERTICAL);
-        hd.addView(text("C4 Lounge", 18, true, TEXT));
+        hd.addView(text(Car.NAME, 18, true, TEXT));
         carStatus = oneLine("", 13, false, DIM);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.setMargins(0, px(4), 0, 0);
         hd.addView(carStatus, sl);
-        if (car.isRender()) {
+        if (car.isRender() && Edition.C4) {
             TextView hint = text("Toque no carro para os faróis", 12, false, FAINT);
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
             hl.setMargins(0, px(10), 0, 0);
@@ -842,7 +842,7 @@ final class PanelHome {
         new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Música e Waze no painel")
                 .setMessage("Para mostrar a música que está tocando e as instruções do Waze/Maps aqui, "
-                        + "libere o C4 Lounge em \"Acesso a notificações\". O app só lê a música e a "
+                        + "libere o " + Car.NAME + " em \"Acesso a notificações\". O app só lê a música e a "
                         + "navegação; nada é guardado nem enviado.")
                 .setPositiveButton("Abrir ajustes", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
@@ -1294,7 +1294,7 @@ final class PanelHome {
         final AlertDialog d = new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle(title)
                 .setMessage(saveKey == null ? "Não achou? Segure o dedo no mapa, no lugar do destino. "
-                        + "Ou, no Maps ou no Waze, toque em Compartilhar e escolha C4 Lounge." : null)
+                        + "Ou, no Maps ou no Waze, toque em Compartilhar e escolha " + Car.NAME + "." : null)
                 .setView(box)
                 .setPositiveButton("Buscar", null)
                 .setNegativeButton("Cancelar", null)
@@ -1527,7 +1527,7 @@ final class PanelHome {
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(oneLine((empty ? "Procurar" : "Não é nenhum desses? Procurar") + " no " + (waze ? "Waze" : "Google Maps"), 16, true, TEXT));
-        TextView dt = text("Comércio pequeno costuma estar só lá. Achou? Toque em Compartilhar → Rota no C4 Lounge "
+        TextView dt = text("Comércio pequeno costuma estar só lá. Achou? Toque em Compartilhar → Rota no " + Car.NAME + " "
                 + "para ver o trajeto aqui também. Ou segure o dedo no mapa, no lugar do destino.", 13, false, DIM);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.setMargins(0, px(3), 0, 0);

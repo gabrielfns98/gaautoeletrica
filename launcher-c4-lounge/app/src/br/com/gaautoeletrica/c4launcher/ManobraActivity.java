@@ -682,7 +682,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         if (on) {
             ReverseWatch.ensure(this);
             if (!ReverseWatch.canPopUp(this) && Build.VERSION.SDK_INT >= 23) {
-                Toast.makeText(this, "Libere \"Sobrepor a outros apps\" para o C4 Lounge abrir sozinho",
+                Toast.makeText(this, "Libere \"Sobrepor a outros apps\" para o " + Car.NAME + " abrir sozinho",
                         Toast.LENGTH_LONG).show();
                 try {
                     startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,

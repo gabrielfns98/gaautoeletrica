@@ -832,7 +832,7 @@ public class ObdActivity extends Activity {
                 "Adaptador OBD2:  " + (prefs.obdConfigured() ? prefs.obdName()
                         : prefs.autoConnect() ? "procurando sozinho" : "não escolhido"),
                 "Combustível no tanque:  " + Fuel.NAMES[prefs.fuelType()],
-                "Motor:  " + Prefs.ENGINES[prefs.engine()],
+                "Motor:  " + Car.ENGINES[prefs.engine()],
                 "Preço da gasolina:  " + Ui.money(prefs.price(Fuel.GASOLINE)),
                 "Preço do etanol:  " + Ui.money(prefs.price(Fuel.ETHANOL)),
                 "Calibração:  gasolina " + Math.round(prefs.calibration(Fuel.GASOLINE) * 100) + "%  ·  etanol "
@@ -917,7 +917,7 @@ public class ObdActivity extends Activity {
     private void chooseEngine() {
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Motor do carro")
-                .setSingleChoiceItems(Prefs.ENGINES, prefs.engine(), new DialogInterface.OnClickListener() {
+                .setSingleChoiceItems(Car.ENGINES, prefs.engine(), new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         prefs.setEngine(which);
                         d.dismiss();
@@ -1150,7 +1150,7 @@ public class ObdActivity extends Activity {
         if (r.error != null) return b.append(r.error).toString();
         if (r.items.isEmpty()) {
             return b.append("Nenhum código de falha gravado.\n\nSe a luz de injeção estiver acesa mesmo assim, "
-                    + "pode ser um código próprio da Citroën que o OBD2 padrão não mostra.").toString();
+                    + "pode ser um código próprio da " + Car.MAKER + " que o OBD2 padrão não mostra.").toString();
         }
         for (Dtc.Item it : r.items) {
             b.append(it.code);
