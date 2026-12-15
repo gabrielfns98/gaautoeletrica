@@ -244,6 +244,11 @@ final class Prefs {
         return base + Math.max(0, store.totalKm() - p.getFloat("odo_at_total", 0f));
     }
 
+    /** Abastecimentos com km do painel e litros (consumo medido na bomba). */
+    PumpLog pumpLog() { return PumpLog.parse(p.getString("pump_log", "")); }
+
+    void setPumpLog(PumpLog log) { p.edit().putString("pump_log", log.serialize()).apply(); }
+
     void setOdometer(double panelKm, TripStore store) {
         p.edit().putFloat("odo_base", (float) panelKm).putFloat("odo_at_total", (float) store.totalKm()).apply();
     }

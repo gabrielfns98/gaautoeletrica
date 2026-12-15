@@ -51,6 +51,7 @@ final class PanelHome {
         void openObd();
         /** Abre o computador de bordo perguntando quanto tem no tanque (autonomia desconhecida). */
         void openRefuel();
+        void openConsumption();
         void speedTap();
         void mediaKey(int keyCode);
         void openClock();
@@ -968,7 +969,7 @@ final class PanelHome {
         right.setGravity(Gravity.RIGHT);
         right.setClickable(true);
         right.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { host.openObd(); }
+            @Override public void onClick(View v) { host.openConsumption(); }
         });
         obdValue = text("--", 30, true, TEXT);
         obdUnit = text("km/L", 14, true, DIM);

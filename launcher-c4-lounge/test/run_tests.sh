@@ -15,3 +15,6 @@ java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.ObdEngi
 # Navegação: respostas reais do OSRM/Nominatim (fixtures/) e uma viagem simulada.
 javac -nowarn -encoding UTF-8 -d "$OUT" $SRC/Json.java $SRC/Geo.java $SRC/Places.java $SRC/Route.java $SRC/Nav.java $SRC/MediaPick.java $SRC/Links.java NavTest.java
 java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.NavTest
+# Consumo pela bomba (sem OBD2).
+javac -nowarn -encoding UTF-8 -d "$OUT" $SRC/Fuel.java $SRC/PumpLog.java PumpLogTest.java
+java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.PumpLogTest

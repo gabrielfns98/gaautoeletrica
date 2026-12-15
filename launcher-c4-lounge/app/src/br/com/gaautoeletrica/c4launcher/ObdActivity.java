@@ -95,7 +95,7 @@ public class ObdActivity extends Activity {
         }
         Obd.addListener(refresher);
         handler.post(ticker);
-        if (!prefs.obdConfigured() && !prefs.autoConnect()) {
+        if (!prefs.obdConfigured() && !prefs.autoConnect() && !openedFor) {
             handler.postDelayed(new Runnable() {
                 @Override public void run() { if (!isFinishing() && !prefs.obdConfigured()) chooseAdapter(); }
             }, 400);
@@ -698,7 +698,12 @@ public class ObdActivity extends Activity {
         box.addView(costs);
 
         TextView help = new TextView(this);
-        help.setText("Escolha o que você colocou no tanque. Para deixar o consumo mais preciso, encha o tanque "
+        final boolean noObd = !prefs.obdConfigured();
+        help.setText(noObd
+                ? "Sem OBD2, o app mede o consumo na bomba: toda vez que abastecer, encha o tanque até o "
+                + "automático e informe os km do painel e os litros. A partir do segundo tanque cheio aparece "
+                + "a média real (km rodados ÷ litros que entraram)."
+                : "Escolha o que você colocou no tanque. Para deixar o consumo mais preciso, encha o tanque "
                 + "até o automático da bomba e informe os litros: o app compara com o que ele estimou e se ajusta. "
                 + "Funciona melhor se o abastecimento anterior também foi de tanque cheio.");
         help.setTextColor(Ui.TEXT_DIM);
@@ -727,7 +732,12 @@ public class ObdActivity extends Activity {
         full.setChecked(true);
         box.addView(full);
 
-        box.addView(fieldLabel("Litros abastecidos (opcional, para calibrar)"));
+        final PumpLog pump = prefs.pumpLog();
+        double lastOdo = pump.lastOdo();
+        box.addView(fieldLabel("Km no painel do carro (hodômetro)"));
+        final EditText odo = kmField(Double.isNaN(lastOdo) ? "Ex.: 85432" : "Último: " + Ui.num(lastOdo, 0) + " km", "");
+        box.addView(odo);
+        box.addView(fieldLabel(noObd ? "Litros abastecidos" : "Litros abastecidos (para calibrar e medir na bomba)"));
         final EditText liters = numberField("Ex.: 42,30", "");
         box.addView(liters);
         box.addView(fieldLabel("Preço por litro (R$)"));
@@ -755,6 +765,29 @@ public class ObdActivity extends Activity {
                         double[] cal = store.refuel(prefs, l, full.isChecked(), type, now);
                         double ratio = cal[0];
                         if (l > 0) store.addRefuel(now, l, l * prefs.price(type));
+                        // Consumo na bomba: km do painel + litros.
+                        double km = parseKm(odo.getText().toString());
+                        boolean kmOk = pump.odoOk(km);
+                        String pumpMsg = null;
+                        if (!Double.isNaN(km) && !kmOk) {
+                            pumpMsg = "O km do painel tem que ser maior que o do último abastecimento ("
+                                    + Ui.num(pump.lastOdo(), 0) + " km). Não usei esse km.";
+                        }
+                        if (l > 0 || kmOk) {
+                            PumpLog.Tank before2 = pump.lastTank();
+                            pump.add(new PumpLog.Fill(now, kmOk ? km : Double.NaN, Math.max(0, l), full.isChecked(), type));
+                            prefs.setPumpLog(pump);
+                            if (kmOk) prefs.setOdometer(km, store);
+                            PumpLog.Tank t = pump.lastTank();
+                            if (pumpMsg == null && t != null && t != before2 && (before2 == null || t.at != before2.at)) {
+                                pumpMsg = "Média deste tanque: " + Ui.num(t.kmPerLiter(), 1) + " km/L ("
+                                        + Ui.num(t.km, 0) + " km com " + Ui.num(t.liters, 1) + " L).";
+                            } else if (pumpMsg == null && noObd) {
+                                pumpMsg = !kmOk || l <= 0 ? "Abastecimento salvo. Para medir o consumo, informe os km do painel e os litros."
+                                        : !full.isChecked() ? "Abastecimento salvo. A média sai quando você encher o tanque e informar os km."
+                                        : "Abastecimento salvo. A média aparece no próximo tanque cheio.";
+                            }
+                        }
                         // Autonomia: tanque cheio = 60 L; senão o que havia mais o que entrou.
                         double prev = before.litersLeft;
                         prefs.setTankStartLiters(full.isChecked() ? FuelPlan.TANK_L
@@ -779,6 +812,7 @@ public class ObdActivity extends Activity {
                         } else {
                             msg = "Tanque zerado.";
                         }
+                        if (pumpMsg != null) msg = noObd ? pumpMsg : pumpMsg + "\n" + msg;
                         Toast.makeText(ObdActivity.this, msg, Toast.LENGTH_LONG).show();
                         refresh();
                     }
@@ -1188,11 +1222,14 @@ public class ObdActivity extends Activity {
     // ------------------------------------------------------------ mais
 
     static final String EXTRA_OPEN = "open";
+    /** Aberto direto num diálogo (ex.: Abasteci sem OBD2): não pergunta pelo adaptador. */
+    private boolean openedFor;
 
     /** Aberto por uma notificação (manutenção, resumo da viagem). */
     private void handleOpen(Intent i) {
         final String open = i == null ? null : i.getStringExtra(EXTRA_OPEN);
         if (open == null) return;
+        openedFor = true;
         i.removeExtra(EXTRA_OPEN);
         handler.postDelayed(new Runnable() {
             @Override public void run() {

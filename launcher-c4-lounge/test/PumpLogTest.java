@@ -1,0 +1,56 @@
+package br.com.gaautoeletrica.c4launcher;
+
+/** Consumo pela bomba (sem OBD2): km do painel e litros a cada abastecimento. */
+public class PumpLogTest {
+    static int fails = 0;
+
+    static void check(String name, boolean ok) {
+        System.out.println((ok ? "  OK   " : "  FALHOU ") + name);
+        if (!ok) fails++;
+    }
+
+    static boolean near(double a, double b) { return Math.abs(a - b) < 0.01; }
+
+    public static void main(String[] a) {
+        PumpLog log = new PumpLog();
+        check("vazio: sem média", log.lastTank() == null && log.average(5) == null);
+
+        log.add(new PumpLog.Fill(1, 10000, 40, true, Fuel.GASOLINE));
+        check("um tanque cheio só: ainda sem média", log.lastTank() == null);
+
+        log.add(new PumpLog.Fill(2, 10450, 38, true, Fuel.GASOLINE));
+        PumpLog.Tank t = log.lastTank();
+        check("dois tanques cheios: 450 km / 38 L = 11,84", t != null && near(t.kmPerLiter(), 450.0 / 38));
+
+        // Abastecimento parcial no meio, sem km: os litros entram na conta do próximo tanque cheio.
+        log.add(new PumpLog.Fill(3, Double.NaN, 15, false, Fuel.GASOLINE));
+        log.add(new PumpLog.Fill(4, 10900, 20, true, Fuel.GASOLINE));
+        t = log.lastTank();
+        check("parcial no meio: 450 km / 35 L", t != null && near(t.kmPerLiter(), 450.0 / 35));
+        double[] avg = log.average(5);
+        check("média de 2 tanques: 900 km / 73 L", avg != null && near(avg[0], 900.0 / 73) && avg[1] == 2);
+
+        // Parcial sem litros: não dá para fechar; o próximo par de tanques cheios volta a medir.
+        log.add(new PumpLog.Fill(5, Double.NaN, 0, false, Fuel.GASOLINE));
+        log.add(new PumpLog.Fill(6, 11300, 30, true, Fuel.GASOLINE));
+        check("sem os litros de um parcial: não mede esse tanque", log.tanks().size() == 2);
+        log.add(new PumpLog.Fill(7, 11700, 36, true, Fuel.ETHANOL));
+        check("e volta a medir no tanque seguinte", log.tanks().size() == 3 && near(log.lastTank().kmPerLiter(), 400.0 / 36));
+
+        check("km menor que o último é recusado", !log.odoOk(11000));
+        check("km maior é aceito", log.odoOk(12100));
+        check("salto absurdo é recusado", !log.odoOk(50000));
+
+        PumpLog back = PumpLog.parse(log.serialize());
+        check("salva e lê de volta", back.fills.size() == log.fills.size() && back.tanks().size() == 3
+                && near(back.lastTank().kmPerLiter(), log.lastTank().kmPerLiter()) && Double.isNaN(back.fills.get(2).odo));
+
+        PumpLog odd = new PumpLog();
+        odd.add(new PumpLog.Fill(1, 10000, 40, true, Fuel.GASOLINE));
+        odd.add(new PumpLog.Fill(2, 10010, 40, true, Fuel.GASOLINE));
+        check("média impossível (0,25 km/L) é ignorada", odd.lastTank() == null);
+
+        if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
+        System.out.println("BOMBA OK");
+    }
+}

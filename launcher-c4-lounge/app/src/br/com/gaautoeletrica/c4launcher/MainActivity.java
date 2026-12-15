@@ -354,7 +354,7 @@ public class MainActivity extends Activity {
         card.setPadding(px(20), px(12), px(20), px(12));
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openObd(); }
+            @Override public void onClick(View v) { openConsumption(); }
         });
         card.setOnLongClickListener(sportLongPress);
 
@@ -435,6 +435,12 @@ public class MainActivity extends Activity {
         startActivity(new Intent(this, ObdActivity.class));
     }
 
+    /** Cartão do consumo: sem OBD2 abre direto o Abasteci (consumo medido na bomba). */
+    private void openConsumption() {
+        if (prefs.obdConfigured() || prefs.autoConnect()) openObd();
+        else startActivity(new Intent(this, ObdActivity.class).putExtra(ObdActivity.EXTRA_OPEN, "refuel"));
+    }
+
     /** Segurar o cartão da velocidade abre o painel esportivo. */
     private final View.OnLongClickListener sportLongPress = new View.OnLongClickListener() {
         @Override public boolean onLongClick(View v) {
@@ -472,6 +478,13 @@ public class MainActivity extends Activity {
             obdSub.setText("Média desta viagem · " + Ui.num(t.km, 1) + " km"
                     + (idled ? " · " + Ui.duration(t.idleSec) + " parado" : ""));
             sampleAverage(avg);
+        } else if (!prefs.obdConfigured()) {
+            // Sem OBD2: a média medida na bomba (km do painel e litros em cada Abasteci).
+            double[] pump = prefs.pumpLog().average(3);
+            obdValue.setText(pump != null ? Ui.num(pump[0], 1) : "--");
+            obdUnit.setText("km/L");
+            obdSub.setText(pump != null ? "Média na bomba · " + (int) pump[1] + (pump[1] == 1 ? " tanque" : " tanques")
+                    : "Toque e informe o abastecimento");
         } else {
             obdValue.setText(Ui.num(avg, 1));
             obdUnit.setText("km/L");
@@ -1109,7 +1122,7 @@ public class MainActivity extends Activity {
         card.setPadding(px(22), px(16), px(20), px(16));
         card.setClickable(true);
         card.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { openObd(); }
+            @Override public void onClick(View v) { openConsumption(); }
         });
         card.addView(glassLabel("CONSUMO MÉDIO"));
         obdValue = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
@@ -1447,6 +1460,7 @@ public class MainActivity extends Activity {
         @Override public void openApps() { startActivity(new Intent(MainActivity.this, AppsActivity.class)); }
         @Override public void showVisual() { showVisualDialog(); }
         @Override public void openObd() { MainActivity.this.openObd(); }
+        @Override public void openConsumption() { MainActivity.this.openConsumption(); }
         @Override public void openRefuel() {
             startActivity(new Intent(MainActivity.this, ObdActivity.class).putExtra(ObdActivity.EXTRA_OPEN, "level"));
         }
