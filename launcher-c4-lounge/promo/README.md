@@ -1,9 +1,9 @@
-# Vídeo promocional
+# Comercial do launcher
 
-- `c4-lounge-launcher-promo.mp4`: vertical 1080x1920, 45 s, sem som (para Stories, Reels e WhatsApp).
+- `c4-lounge-launcher-comercial.mp4`: 16:9, 1920x1080, 38 s, sem som.
 - `capa.jpg`: imagem de capa.
-- `gerar_video.py`: gera o vídeo de novo a partir das telas em `telas/`.
-  Uso: `python3 promo/gerar_video.py . promo/c4-lounge-launcher-promo.mp4`
+- `gerar_comercial.py`: gera o vídeo a partir das telas em `telas/` e dos renders do carro.
+  Uso: `python3 promo/gerar_comercial.py . promo/carro_mascara.npy saida.mp4`
+  Precisa de numpy, opencv-python-headless, Pillow e ffmpeg.
 
-A central e o painel são desenhados pelo próprio script. Todas as imagens de tela são do app.
-Não há foto de painel de terceiros nem a placa real.
+Todas as imagens são do app (telas e renders do carro). A placa é "C4 LOUNGE", não a real.
