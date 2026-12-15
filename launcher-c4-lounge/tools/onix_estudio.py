@@ -25,8 +25,8 @@ CAR_CX, CAR_BOTTOM = 798, 586
 # já espelhado: sup.esq, sup.dir, inf.dir, inf.esq), largura na tela (de lado parece menor)
 CARROS = [
     ("g2", "g2.png", True, [(17, 283), (57, 287), (57, 321), (17, 319)], 880),
-    ("g2plus", "g2plus.png", False, [(22, 392), (91, 414), (89, 476), (22, 454)], 800),
-    ("g3plus", "g3plus.png", False, [(65, 321), (110, 337), (107, 394), (64, 377)], 820),
+    ("g2plus", "g2plus.png", False, [(22, 392), (91, 414), (89, 476), (22, 454)], 700),
+    ("g3plus", "g3plus.png", False, [(65, 321), (110, 337), (107, 394), (64, 377)], 740),
     ("g1", "g1.png", True, [(64, 368), (140, 371), (136, 416), (64, 410)], 800),
     ("g1b", "g1b.png", False, [(36, 458), (94, 458), (94, 498), (36, 498)], 820),
 ]
