@@ -1,5 +1,6 @@
 import sys
-src = open('film.py').read().split('if PREVIEW:')[0]
+import os
+src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gerar_comercial.py')).read().split('if PREVIEW:')[0]
 src = src.replace('W, H, FPS = 1920, 1080, 30', 'W, H, FPS = 1080, 1350, 30')
 sys.argv = ['x', sys.argv[1], sys.argv[2], sys.argv[3]]
 exec(src)
@@ -25,7 +26,7 @@ for i, it in enumerate(items):
     cv2.circle(f, (x + 10, y + 21), 7, (0.3, 0.6, 1.0), -1, cv2.LINE_AA)
     put_text(f, it, T30, x + 34, y, 9, 0, (0.88, 0.92, 0.98))
 # botão
-rgbt, at = text_img('Chama no privado', T_SUB, (1, 1, 1))
+rgbt, at = text_img('R$ 49,90 · Pix ou cartão', T_SUB, (1, 1, 1))
 bw, bh = at.shape[1] + 80, 88
 pill = np.zeros((bh, bw), np.uint8)
 cv2.rectangle(pill, (bh // 2, 0), (bw - bh // 2, bh), 255, -1)
