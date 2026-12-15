@@ -26,16 +26,7 @@ for i, it in enumerate(items):
     x, y = 90 + c * 470, 915 + r * 62
     cv2.circle(f, (x + 10, y + 21), 7, (0.3, 0.6, 1.0), -1, cv2.LINE_AA)
     put_text(f, it, T30, x + 34, y, 9, 0, (0.88, 0.92, 0.98))
-# botão
-rgbt, at = text_img('R$ 49,90 · Pix ou cartão', T_SUB, (1, 1, 1))
-bw, bh = at.shape[1] + 80, 88
-pill = np.zeros((bh, bw), np.uint8)
-cv2.rectangle(pill, (bh // 2, 0), (bw - bh // 2, bh), 255, -1)
-cv2.circle(pill, (bh // 2, bh // 2), bh // 2, 255, -1, cv2.LINE_AA); cv2.circle(pill, (bw - bh // 2, bh // 2), bh // 2, 255, -1, cv2.LINE_AA)
-bx, by = int(W / 2 - bw / 2), 1125
-over(f, np.ones((bh, bw, 3), np.float32) * np.array([0.24, 0.52, 1.0], np.float32), pill.astype(np.float32) / 255, bx, by)
-over(f, rgbt, at, bx + 40, by + 20)
-put_text(f, 'Testado em central Android 10, tela 1280×720. Consumo usa adaptador OBD2 Bluetooth.', T_FINE, W / 2, 1262, 9, 0, (0.5, 0.55, 0.65), align='center')
+put_text(f, 'Testado em central Android 10, tela 1280×720. Consumo usa adaptador OBD2 Bluetooth.', T_FINE, W / 2, 1200, 9, 0, (0.5, 0.55, 0.65), align='center')
 bloom(f)
 f = finish(f, 0, bars=False)
 Image.fromarray((np.clip(f, 0, 1) * 255).astype(np.uint8)).save(OUTP, quality=92)
