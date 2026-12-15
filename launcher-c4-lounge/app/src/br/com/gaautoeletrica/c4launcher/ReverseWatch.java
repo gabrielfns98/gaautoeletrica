@@ -100,16 +100,35 @@ final class ReverseWatch {
         }
     }
 
+    /** Conta as vezes que a ré entrou (para a tela saber que é uma ré nova). */
+    static volatile int episode;
+
     private static void changed(boolean on) {
+        if (on) {
+            episode++;
+            ManobraLog.start(source);
+        } else {
+            ManobraLog.add("ré desengatada");
+        }
         Listener[] ls;
         synchronized (ReverseWatch.class) { ls = listeners.toArray(new Listener[0]); }
+        if (on) ManobraLog.add(ls.length > 0 ? "tela de manobra estava aberta" : "tela de manobra estava fechada");
         for (Listener l : ls) l.onReverse(on);
-        if (on && ls.length == 0 && new Prefs(app).manobraAuto() && canPopUp(app)) {
-            Intent i = new Intent(app, ManobraActivity.class);
-            i.putExtra(ManobraActivity.EXTRA_AUTO, true);
-            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
-            try { app.startActivity(i); } catch (RuntimeException ignored) {}
+        if (on && ls.length == 0 && new Prefs(app).manobraAuto()) {
+            if (!canPopUp(app)) {
+                ManobraLog.add("não abri: falta liberar \"Sobrepor a outros apps\"");
+                return;
+            }
+            ManobraLog.add("abrindo a tela de manobra");
+            bringUp(app);
         }
+    }
+
+    static void bringUp(android.content.Context c) {
+        Intent i = new Intent(c, ManobraActivity.class);
+        i.putExtra(ManobraActivity.EXTRA_AUTO, true);
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT);
+        try { c.startActivity(i); } catch (RuntimeException e) { ManobraLog.add("o Android não deixou abrir: " + e.getClass().getSimpleName()); }
     }
 
     /** No Android 10 um app só abre uma tela sozinho com "Sobrepor a outros apps" liberado. */

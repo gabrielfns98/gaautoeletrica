@@ -16,7 +16,6 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.SurfaceTexture;
-import android.hardware.Camera;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -38,7 +37,8 @@ import android.widget.Toast;
  * de cima com as faixas dos sensores. Abre pelo atalho "Câmera de ré" e, se a central avisar
  * a ré e a pessoa ligar nos ajustes, sozinha ao engatar a ré.
  */
-public class ManobraActivity extends Activity implements TextureView.SurfaceTextureListener, ReverseWatch.Listener {
+public class ManobraActivity extends Activity implements TextureView.SurfaceTextureListener, ReverseWatch.Listener,
+        RearCam.Cb {
     static final String EXTRA_AUTO = "auto";
     private static final int REQ_CAM = 11;
     private static final int RED = 0xFFFF6950, TEXT = 0xFFE8EEF4, DIM = 0xFF788694;
@@ -51,9 +51,9 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     private TextView msg, status, linesChip, fullChip, camChip;
     private View statusDot;
     private final View[] chrome = new View[6];
-    private Camera cam;
-    private int camId = -1, nCams;
-    private boolean full, auto, permOk;
+    private RearCam cams;
+    private int camIdx = -1, frames, scanLeft, retries, backTries, episode = -1;
+    private boolean full, auto, permOk, resumed, userLeft;
     private final Handler h = new Handler();
     private final Runnable autoClose = new Runnable() {
         @Override public void run() { if (auto && !ReverseWatch.reverse()) finish(); }
@@ -68,6 +68,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         auto = getIntent().getBooleanExtra(EXTRA_AUTO, false);
         k = getResources().getDisplayMetrics().widthPixels / 1280f;
         build();
+        cams = new RearCam(this, this);
         permOk = Build.VERSION.SDK_INT < 23
                 || checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED;
         if (!permOk) {
@@ -245,10 +246,21 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         showReverse(on);
         h.removeCallbacks(autoClose);
         if (on) {
-            if (cam == null) open();
+            newEpisode();
+            // Ré nova: procura de novo a câmera com imagem, começando pela escolhida.
+            scanLeft = cams == null ? 0 : cams.count();
+            if (!cams.isOpen()) open();
+            else { h.removeCallbacks(checkImage); h.postDelayed(checkImage, 2500); }
         } else if (auto) {
             h.postDelayed(autoClose, 10_000);
         }
+    }
+
+    private void newEpisode() {
+        if (episode == ReverseWatch.episode) return;
+        episode = ReverseWatch.episode;
+        backTries = 0;
+        userLeft = false;
     }
 
     // ------------------------------------------------------------------ câmera
@@ -261,47 +273,102 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         else msg.setText("Sem a permissão da câmera a imagem não aparece aqui.\nUse APP DA CENTRAL.");
     }
 
-    private int pickCamera() {
-        try { nCams = Camera.getNumberOfCameras(); } catch (RuntimeException e) { nCams = 0; }
-        camChip.setVisibility(nCams > 1 ? View.VISIBLE : View.GONE);
-        if (nCams == 0) return -1;
-        int want = camId >= 0 ? camId : prefs.manobraCamera();
-        if (want >= 0 && want < nCams) return want;
-        for (int i = 0; i < nCams; i++) {
-            try {
-                Camera.CameraInfo ci = new Camera.CameraInfo();
-                Camera.getCameraInfo(i, ci);
-                if (ci.facing == Camera.CameraInfo.CAMERA_FACING_BACK) return i;
-            } catch (RuntimeException ignored) {}
-        }
-        return 0;
-    }
-
     private void open() {
-        if (!permOk) return;
-        close();
+        if (!permOk || cams == null) return;
         SurfaceTexture st = view.getSurfaceTexture();
         if (st == null) return; // abre quando o quadro estiver pronto
-        camId = pickCamera();
-        if (camId < 0) {
-            msg.setText("A central não mostra a câmera de ré para outros apps.\nUse APP DA CENTRAL.");
-            msg.setVisibility(View.VISIBLE);
+        int n = cams.count();
+        camChip.setVisibility(n > 1 ? View.VISIBLE : View.GONE);
+        if (n == 0) {
+            cams.close();
+            say("A central não mostra a câmera de ré para outros apps.\nUse APP DA CENTRAL.");
+            log("a central não mostra nenhuma câmera para os apps");
             return;
         }
-        try {
-            cam = Camera.open(camId);
-            cam.setPreviewTexture(st);
-            cam.startPreview();
-            msg.setText("Câmera " + (camId + 1) + " aberta. Se ficar preto, engate a ré.");
-            msg.setVisibility(View.VISIBLE);
-            mirror();
-        } catch (Exception e) {
-            close();
-            msg.setText("A central não deixou abrir a câmera " + (camId + 1) + ".\n"
-                    + (nCams > 1 ? "Toque em TROCAR CÂMERA ou use APP DA CENTRAL." : "Use APP DA CENTRAL.")
-                    + "\n(" + e.getClass().getSimpleName() + ")");
-            msg.setVisibility(View.VISIBLE);
+        if (camIdx < 0 || camIdx >= n) {
+            int want = prefs.manobraCamera();
+            camIdx = want >= 0 && want < n ? want : cams.preferred();
         }
+        frames = 0;
+        h.removeCallbacks(checkImage);
+        say("Abrindo a " + cams.name(camIdx) + "…");
+        cams.open(camIdx, st);
+    }
+
+    @Override public void log(String s) { if (ReverseWatch.reverse()) ManobraLog.add(s); }
+
+    @Override
+    public void opened(int idx) {
+        log(cams.name(idx) + ": aberta");
+        say(cams.name(idx) + " aberta. Se ficar preto, engate a ré.");
+        mirror();
+        h.removeCallbacks(checkImage);
+        h.postDelayed(checkImage, 2500);
+    }
+
+    @Override
+    public void failed(int idx, String why) {
+        log(cams.name(idx) + ": não abriu (" + why + ")");
+        say("A central não deixou abrir a " + cams.name(idx) + ".\n(" + why + ")\n"
+                + (cams.count() > 1 ? "Toque em TROCAR CÂMERA ou use APP DA CENTRAL." : "Use APP DA CENTRAL."));
+        tryNextIfScanning();
+    }
+
+    @Override
+    public void lost(int idx) {
+        log(cams.name(idx) + ": a central tomou a câmera");
+        say("A central pegou a câmera para a tela de ré dela.");
+        if (ReverseWatch.reverse() && resumed && retries++ < 3) {
+            h.postDelayed(new Runnable() { @Override public void run() { if (resumed) open(); } }, 1500);
+        }
+    }
+
+    /** 2,5 s depois de abrir: a imagem tem alguma coisa ou está preta? */
+    private final Runnable checkImage = new Runnable() {
+        @Override public void run() {
+            if (cams == null || !cams.isOpen()) return;
+            int lum = brightness();
+            boolean dark = lum < 12;
+            log(cams.name(camIdx) + ": " + frames + " quadros, " + (dark ? "imagem preta" : "com imagem")
+                    + " (brilho " + lum + ")");
+            if (dark) {
+                say(cams.name(camIdx) + " aberta, mas a imagem está preta."
+                        + (ReverseWatch.reverse() ? "" : "\nA câmera de ré costuma ligar só com a ré engatada."));
+                tryNextIfScanning();
+            } else {
+                scanLeft = 0;
+                if (prefs.manobraCamera() < 0) prefs.setManobraCamera(camIdx); // achou: guarda
+            }
+        }
+    };
+
+    private int brightness() {
+        try {
+            Bitmap b = view.getBitmap(32, 18);
+            if (b == null) return 0;
+            long sum = 0;
+            for (int y = 0; y < 18; y++) for (int x = 0; x < 32; x++) {
+                int c = b.getPixel(x, y);
+                sum += ((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255);
+            }
+            b.recycle();
+            return (int) (sum / (32 * 18 * 10));
+        } catch (RuntimeException e) {
+            return 0;
+        }
+    }
+
+    /** Com a ré engatada, passa sozinho pelas câmeras até achar uma com imagem. */
+    private void tryNextIfScanning() {
+        if (!ReverseWatch.reverse() || scanLeft <= 1 || cams.count() < 2) return;
+        scanLeft--;
+        camIdx = (camIdx + 1) % cams.count();
+        h.postDelayed(new Runnable() { @Override public void run() { if (resumed) open(); } }, 400);
+    }
+
+    private void say(String s) {
+        msg.setText(s);
+        msg.setVisibility(View.VISIBLE);
     }
 
     private void mirror() {
@@ -312,25 +379,20 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     }
 
     private void nextCamera() {
-        if (nCams < 2) return;
-        camId = (camId + 1) % nCams;
-        prefs.setManobraCamera(camId);
+        if (cams.count() < 2) return;
+        camIdx = (camIdx + 1) % cams.count();
+        prefs.setManobraCamera(camIdx);
         open();
     }
 
-    private void close() {
-        if (cam == null) return;
-        try { cam.stopPreview(); } catch (RuntimeException ignored) {}
-        try { cam.release(); } catch (RuntimeException ignored) {}
-        cam = null;
-    }
-
     private void openCentral() {
-        close();
+        userLeft = true;
+        cams.close();
         Slots.Slot slot = Slots.byKey("camera");
         Slots.Target t = slot == null ? null : Slots.central(this, slot);
         if (t == null) {
             Toast.makeText(this, "Não achei o app da câmera da central", Toast.LENGTH_SHORT).show();
+            userLeft = false;
             open();
             return;
         }
@@ -338,6 +400,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
             startActivity(t.intent);
         } catch (RuntimeException e) {
             Toast.makeText(this, "Não foi possível abrir " + t.label, Toast.LENGTH_SHORT).show();
+            userLeft = false;
             open();
         }
     }
@@ -345,34 +408,102 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     @Override
     protected void onResume() {
         super.onResume();
+        resumed = true;
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
                 | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
         ReverseWatch.add(this, this);
-        showReverse(ReverseWatch.reverse());
-        if (cam == null) open();
+        boolean rev = ReverseWatch.reverse();
+        showReverse(rev);
+        if (rev) {
+            newEpisode();
+            log("tela de manobra na frente");
+            retries = 0;
+        }
+        if (cams != null) cams.list();
+        if (cams != null && !cams.isOpen()) open();
+        if (!rev && ManobraLog.unseen()) showLog();
+    }
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        userLeft = true; // apertou Home: não brigar para voltar
     }
 
     @Override
     protected void onPause() {
         super.onPause();
+        resumed = false;
         ReverseWatch.remove(this);
         h.removeCallbacks(autoClose);
-        close(); // devolve a câmera para a central
+        h.removeCallbacks(checkImage);
+        boolean rev = ReverseWatch.reverse();
+        if (rev) log("tela de manobra saiu da frente" + (userLeft ? " (você saiu)" : " (outra tela por cima)"));
+        if (cams != null) cams.close(); // devolve a câmera para a central
+        if (rev && !userLeft && !isFinishing() && prefs.manobraAuto() && backTries < 3) {
+            backTries++;
+            h.postDelayed(bringBack, 1200);
+        }
+    }
+
+    /** A central pôs a tela de ré dela por cima: tenta voltar para a frente. */
+    private final Runnable bringBack = new Runnable() {
+        @Override public void run() {
+            if (resumed || !ReverseWatch.reverse()) return;
+            log("tentando voltar para a frente (" + backTries + "ª vez)");
+            ReverseWatch.bringUp(ManobraActivity.this);
+        }
+    };
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (ReverseWatch.reverse()) log(hasFocus ? "tela de manobra ganhou o foco" : "tela de manobra perdeu o foco");
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        h.removeCallbacksAndMessages(null);
     }
 
     @Override public void onSurfaceTextureAvailable(SurfaceTexture s, int w, int hh) { open(); }
 
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture s, int w, int hh) { mirror(); }
 
-    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { close(); return true; }
+    @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture s) { if (cams != null) cams.close(); return true; }
 
     @Override
     public void onSurfaceTextureUpdated(SurfaceTexture s) {
-        if (msg.getVisibility() == View.VISIBLE && cam != null) msg.setVisibility(View.GONE);
+        frames++;
+        if (frames == 3 && msg.getVisibility() == View.VISIBLE && cams.isOpen()) msg.setVisibility(View.GONE);
     }
 
     // ------------------------------------------------------------------ ajustes
+
+    private void showLog() {
+        TextView t = new TextView(this);
+        t.setText(ManobraLog.has() ? ManobraLog.take() : "(nenhuma ré anotada ainda)");
+        t.setTypeface(android.graphics.Typeface.MONOSPACE);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * k);
+        t.setTextColor(TEXT);
+        t.setTextIsSelectable(true);
+        int p = px(18);
+        t.setPadding(p, p, p, p);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(t);
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("O que aconteceu na última ré (" + versionName() + ")")
+                .setView(sv)
+                .setPositiveButton("Fechar", null)
+                .show();
+    }
+
+    private String versionName() {
+        try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
+        catch (Exception e) { return "?"; }
+    }
 
     private void settings() {
         int c = prefs.manobraCamera();
@@ -383,9 +514,10 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
                 : src.isEmpty() ? "olhando " + n + (n == 1 ? " lugar" : " lugares") + ", ainda não vi a ré"
                 : "visto em " + src;
         String[] items = {
-                "Câmera: " + (c < 0 ? "escolher sozinho" : "câmera " + (c + 1)) + "  ·  trocar",
+                "Câmera: " + (c < 0 ? "escolher sozinho" : cams.name(c)) + "  ·  trocar",
                 "Espelhar a imagem: " + (prefs.manobraMirror() ? "sim" : "não") + "  ·  trocar",
                 "Abrir sozinho ao engatar a ré (teste): " + (prefs.manobraAuto() ? "ligado" : "desligado"),
+                "Ver o que aconteceu na última ré",
                 "Sinal de ré: " + signal,
         };
         new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
@@ -400,6 +532,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
                                 settings();
                                 break;
                             case 2: toggleAuto(); break;
+                            case 3: showLog(); break;
                             default: settings(); break;
                         }
                     }
@@ -409,25 +542,17 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     }
 
     private void chooseCamera() {
-        int n;
-        try { n = Camera.getNumberOfCameras(); } catch (RuntimeException e) { n = 0; }
+        cams.list();
+        int n = cams.count();
         final String[] names = new String[n + 1];
         names[0] = "Escolher sozinho";
-        for (int i = 0; i < n; i++) {
-            String facing = "";
-            try {
-                Camera.CameraInfo ci = new Camera.CameraInfo();
-                Camera.getCameraInfo(i, ci);
-                facing = ci.facing == Camera.CameraInfo.CAMERA_FACING_FRONT ? " (frente)" : " (trás)";
-            } catch (RuntimeException ignored) {}
-            names[i + 1] = "Câmera " + (i + 1) + facing;
-        }
+        for (int i = 0; i < n; i++) names[i + 1] = cams.name(i);
         new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle(n == 0 ? "A central não mostra câmeras" : "Câmera")
                 .setSingleChoiceItems(names, prefs.manobraCamera() + 1, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         prefs.setManobraCamera(which - 1);
-                        camId = which - 1;
+                        camIdx = which - 1;
                         d.dismiss();
                         open();
                     }

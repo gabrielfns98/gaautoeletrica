@@ -327,7 +327,7 @@ final class Prefs {
 
     // ------------------------------------------------------------ manobra (câmera de ré)
 
-    boolean manobraLines() { return p.getBoolean("manobra_linhas", true); }
+    boolean manobraLines() { return p.getBoolean("manobra_linhas", false); } // a câmera já desenha as dela
 
     void setManobraLines(boolean on) { p.edit().putBoolean("manobra_linhas", on).apply(); }
 
