@@ -4,7 +4,7 @@ Toque no nome do arquivo para baixar direto.
 
 ## 1. Launcher (APK)
 
-**[⬇ c4-lounge-launcher-v2.9.26.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.26.apk)** (2276 KB)
+**[⬇ c4-lounge-launcher-v2.9.27.apk](https://github.com/gabrielfns98/gaautoeletrica/raw/refs/heads/claude/intelligent-wright-wkgsm9/launcher-c4-lounge/downloads/c4-lounge-launcher-v2.9.27.apk)** (2280 KB)
 
 Como instalar pelo navegador da central:
 
@@ -14,6 +14,8 @@ Como instalar pelo navegador da central:
 4. Aperte o botão **Home** e escolha **C4 Lounge** → **Sempre**.
 
 Na primeira vez, permita **Localização** (velocidade pelo GPS e mapa). Para ver o consumo, pareie o adaptador ELM327 (Bluetooth ou Wi‑Fi) e escolha ele em *Consumo → Adaptador*.
+
+**Novo na 2.9.27:** tela de manobra: cada câmera aparece também no "modo antigo", botão GIRAR para a imagem deitada, escolha do tamanho da imagem (Ajustes) e a etiqueta do quadro mostra qual câmera e tamanho estão abertos.
 
 **Novo na 2.9.26:** tela de manobra mais insistente: abre a câmera de outro jeito (Camera2), testa todas as câmeras sozinha com a ré engatada, tenta voltar para a frente quando a tela de ré da central aparece e anota o que aconteceu (*Ajustes → Ver o que aconteceu na última ré*). Linhas-guia do app agora vêm desligadas (a câmera já desenha as dela).
 

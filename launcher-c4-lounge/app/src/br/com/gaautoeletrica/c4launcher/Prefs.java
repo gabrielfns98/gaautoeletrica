@@ -336,11 +336,21 @@ final class Prefs {
     void setManobraMirror(boolean on) { p.edit().putBoolean("manobra_espelho", on).apply(); }
 
     /** -1 = escolher sozinho (a primeira câmera "de trás"). */
-    int manobraCamera() { return p.getInt("manobra_camera", -1); }
+    int manobraCamera() { return p.getInt("manobra_camera2", -1); }
 
-    void setManobraCamera(int id) { p.edit().putInt("manobra_camera", id).apply(); }
+    void setManobraCamera(int id) { p.edit().putInt("manobra_camera2", id).apply(); }
 
     boolean manobraAuto() { return p.getBoolean("manobra_auto", false); }
 
     void setManobraAuto(boolean on) { p.edit().putBoolean("manobra_auto", on).apply(); }
+
+    /** -1 = o que a central diz; senão 0, 90, 180 ou 270 graus. */
+    int manobraRotation() { return p.getInt("manobra_giro", -1); }
+
+    void setManobraRotation(int deg) { p.edit().putInt("manobra_giro", deg).apply(); }
+
+    /** "" = escolher sozinho; senão "720x480" etc. */
+    String manobraSize() { return p.getString("manobra_tamanho", ""); }
+
+    void setManobraSize(String s) { p.edit().putString("manobra_tamanho", s).apply(); }
 }

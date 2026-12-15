@@ -48,7 +48,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     private FrameLayout root, box;
     private TextureView view;
     private GuideView guide;
-    private TextView msg, status, linesChip, fullChip, camChip;
+    private TextView msg, status, linesChip, fullChip, camChip, tag, rotChip;
     private View statusDot;
     private final View[] chrome = new View[6];
     private RearCam cams;
@@ -137,10 +137,11 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         FrameLayout.LayoutParams ml = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
         ml.leftMargin = ml.rightMargin = px(60);
         box.addView(msg, ml);
-        TextView tag = text("TRASEIRA", 14, Ui.medium(), TEXT);
+        tag = text("TRASEIRA", 14, Ui.medium(), TEXT);
         tag.setGravity(Gravity.CENTER);
         tag.setBackgroundDrawable(Ui.rect(0xA0000000, 0, 0, px(12)));
-        FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(px(124), px(30), Gravity.TOP | Gravity.LEFT);
+        tag.setPadding(px(14), 0, px(14), 0);
+        FrameLayout.LayoutParams tl = new FrameLayout.LayoutParams(-2, px(30), Gravity.TOP | Gravity.LEFT);
         tl.leftMargin = tl.topMargin = px(16);
         box.addView(tag, tl);
         box.setOnClickListener(new View.OnClickListener() {
@@ -175,7 +176,14 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
             @Override public void onClick(View v) { nextCamera(); }
         });
         camChip.setVisibility(View.GONE);
-        for (TextView c : new TextView[]{linesChip, fullChip, central, camChip}) {
+        rotChip = chip("GIRAR", false);
+        rotChip.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                prefs.setManobraRotation((rotation() + 90) % 360);
+                mirror();
+            }
+        });
+        for (TextView c : new TextView[]{linesChip, fullChip, central, camChip, rotChip}) {
             LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, px(40));
             cl.rightMargin = px(14);
             chips.addView(c, cl);
@@ -292,6 +300,9 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         frames = 0;
         h.removeCallbacks(checkImage);
         say("Abrindo a " + cams.name(camIdx) + "…");
+        view.setAlpha(0f); // não deixar a imagem da câmera anterior parada na tela
+        cams.wantSize = prefs.manobraSize();
+        cams.usedW = cams.usedH = 0;
         cams.open(camIdx, st);
     }
 
@@ -337,7 +348,6 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
                 tryNextIfScanning();
             } else {
                 scanLeft = 0;
-                if (prefs.manobraCamera() < 0) prefs.setManobraCamera(camIdx); // achou: guarda
             }
         }
     };
@@ -371,11 +381,29 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         msg.setVisibility(View.VISIBLE);
     }
 
+    private int rotation() {
+        int r = prefs.manobraRotation();
+        if (r < 0) r = cams == null || camIdx < 0 ? 0 : cams.sensorRotation(camIdx);
+        return ((r % 360) + 360) % 360;
+    }
+
+    /** Gira (se a câmera vier deitada), espelha e estica a imagem para encher o quadro. */
     private void mirror() {
+        float w = view.getWidth(), hh = view.getHeight();
+        if (w <= 0 || hh <= 0) return;
+        float cx = w / 2, cy = hh / 2;
+        int r = rotation();
         Matrix m = new Matrix();
-        if (prefs.manobraMirror()) m.setScale(-1, 1, view.getWidth() / 2f, 0);
+        if (r != 0) {
+            m.postRotate(r, cx, cy);
+            if (r == 90 || r == 270) m.postScale(w / hh, hh / w, cx, cy);
+        }
+        if (prefs.manobraMirror()) m.postScale(-1, 1, cx, cy);
         view.setTransform(m);
         view.invalidate();
+        String size = cams == null || cams.usedW == 0 ? "" : " · " + cams.usedW + "×" + cams.usedH;
+        if (tag != null) tag.setText(cams == null || camIdx < 0 ? "TRASEIRA"
+                : "CÂM " + (camIdx + 1) + size + (r == 0 ? "" : " · " + r + "°"));
     }
 
     private void nextCamera() {
@@ -477,7 +505,10 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
     @Override
     public void onSurfaceTextureUpdated(SurfaceTexture s) {
         frames++;
-        if (frames == 3 && msg.getVisibility() == View.VISIBLE && cams.isOpen()) msg.setVisibility(View.GONE);
+        if (frames == 3 && cams.isOpen()) {
+            view.setAlpha(1f);
+            msg.setVisibility(View.GONE);
+        }
     }
 
     // ------------------------------------------------------------------ ajustes
@@ -517,6 +548,10 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
                 "Câmera: " + (c < 0 ? "escolher sozinho" : cams.name(c)) + "  ·  trocar",
                 "Espelhar a imagem: " + (prefs.manobraMirror() ? "sim" : "não") + "  ·  trocar",
                 "Abrir sozinho ao engatar a ré (teste): " + (prefs.manobraAuto() ? "ligado" : "desligado"),
+                "Girar a imagem: " + (prefs.manobraRotation() < 0 ? "automático (" + rotation() + "°)"
+                        : prefs.manobraRotation() + "°") + "  ·  trocar",
+                "Tamanho da imagem: " + (prefs.manobraSize().isEmpty() ? "automático" : prefs.manobraSize().replace('x', '×'))
+                        + "  ·  trocar",
                 "Ver o que aconteceu na última ré",
                 "Sinal de ré: " + signal,
         };
@@ -532,9 +567,51 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
                                 settings();
                                 break;
                             case 2: toggleAuto(); break;
-                            case 3: showLog(); break;
+                            case 3: chooseRotation(); break;
+                            case 4: chooseSize(); break;
+                            case 5: showLog(); break;
                             default: settings(); break;
                         }
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    private void chooseRotation() {
+        final int[] vals = {-1, 0, 90, 180, 270};
+        String[] names = {"Automático (o que a central diz)", "Sem girar", "90°", "180°", "270°"};
+        int cur = 0;
+        for (int i = 0; i < vals.length; i++) if (vals[i] == prefs.manobraRotation()) cur = i;
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Girar a imagem")
+                .setSingleChoiceItems(names, cur, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.setManobraRotation(vals[which]);
+                        d.dismiss();
+                        mirror();
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    private void chooseSize() {
+        final String[] sizes = cams.sizes(camIdx);
+        final String[] names = new String[sizes.length + 1];
+        names[0] = "Automático";
+        int cur = 0;
+        for (int i = 0; i < sizes.length; i++) {
+            names[i + 1] = sizes[i].replace('x', '×');
+            if (sizes[i].equals(prefs.manobraSize())) cur = i + 1;
+        }
+        new AlertDialog.Builder(this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(sizes.length == 0 ? "A câmera não informou os tamanhos" : "Tamanho da imagem")
+                .setSingleChoiceItems(names, cur, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.setManobraSize(which == 0 ? "" : sizes[which - 1]);
+                        d.dismiss();
+                        open();
                     }
                 })
                 .setNegativeButton("Fechar", null)
