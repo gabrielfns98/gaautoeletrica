@@ -656,6 +656,7 @@ public class MainActivity extends Activity {
                     : ReverseProbe.hasResult() ? "  ·  ver resultado" : "")); acts.add(8);
             items.add("Manobra & câmera de ré (abre a tela)"); acts.add(9);
         }
+        if (Car.CREDITS != null) { items.add("Créditos das fotos do carro"); acts.add(10); }
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
                 .setItems(items.toArray(new String[0]), new android.content.DialogInterface.OnClickListener() {
@@ -697,6 +698,11 @@ public class MainActivity extends Activity {
                                 break;
                             case 8:
                                 reverseProbe();
+                                break;
+                            case 10:
+                                new android.app.AlertDialog.Builder(MainActivity.this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                                        .setTitle("Créditos das fotos").setMessage(Car.CREDITS)
+                                        .setPositiveButton("OK", null).show();
                                 break;
                             case 9:
                                 startActivity(new Intent(MainActivity.this, ManobraActivity.class));
@@ -798,7 +804,7 @@ public class MainActivity extends Activity {
                         showCarRender();
                     }
                 })
-                .setNeutralButton("Placa: " + (plate.length() == 0 ? "C4 LOUNGE" : plate),
+                .setNeutralButton("Placa: " + (plate.length() == 0 ? Car.UPPER : plate),
                         new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         for (int i = 0; i < on.length; i++) prefs.setCarMod(i, on[i]);
@@ -814,7 +820,7 @@ public class MainActivity extends Activity {
         final android.widget.EditText in = new android.widget.EditText(this);
         in.setSingleLine(true);
         in.setText(prefs.plateText());
-        in.setHint("C4 LOUNGE");
+        in.setHint(Car.UPPER);
         in.setInputType(android.text.InputType.TYPE_CLASS_TEXT
                 | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
         in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.AllCaps(),
@@ -832,7 +838,7 @@ public class MainActivity extends Activity {
                         showCarRender();
                     }
                 })
-                .setNeutralButton("Voltar a C4 LOUNGE", new android.content.DialogInterface.OnClickListener() {
+                .setNeutralButton("Voltar a " + Car.UPPER, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         prefs.setPlateText("");
                         showCarRender();

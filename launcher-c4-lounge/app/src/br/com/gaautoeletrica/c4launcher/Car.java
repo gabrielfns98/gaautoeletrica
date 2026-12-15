@@ -28,4 +28,6 @@ final class Car {
     /** Motores que o usuário pode escolher e as cilindradas em litros. */
     static final String[] ENGINES = {"2.0 16V Flex (1997 cm³)", "1.6 THP (1598 cm³)"};
     static final double[] ENGINE_L = {1.997, 1.598};
+    /** Autoria das fotos do carro, quando a licença pede (null: render próprio). */
+    static final String CREDITS = null;
 }

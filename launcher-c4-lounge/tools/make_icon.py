@@ -1,5 +1,10 @@
-"""Gera o ícone do launcher (mipmap-*/ic_launcher.png). Uso: python3 tools/make_icon.py"""
+"""Gera o ícone do launcher (mipmap-*/ic_launcher.png).
+
+    python3 tools/make_icon.py                         → ícone do C4 em app/res
+    python3 tools/make_icon.py ONIX "" <pasta res>     → ícone de outra edição (sem o de notificação)
+"""
 import os
+import sys
 from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,20 +23,27 @@ box = [190, 190, S - 190, S - 190]
 d.arc(box, start=135, end=405, fill=(40, 50, 61), width=46)
 d.arc(box, start=135, end=320, fill=ACCENT, width=46)
 
-font = ImageFont.truetype(FONT, 300)
-text = "C4"
+text = sys.argv[1] if len(sys.argv) > 1 else "C4"
+t2 = sys.argv[2] if len(sys.argv) > 2 else "LOUNGE"
+RES = sys.argv[3] if len(sys.argv) > 3 else os.path.join(APP, "res")
+size = 300
+while d.textlength(text, font=ImageFont.truetype(FONT, size)) > (560 if t2 else 470):
+    size -= 10
+font = ImageFont.truetype(FONT, size)
 w = d.textlength(text, font=font)
-d.text(((S - w) / 2, 330), text, font=font, fill=(242, 245, 248))
-small = ImageFont.truetype(FONT, 84)
-t2 = "LOUNGE"
-w2 = d.textlength(t2, font=small)
-d.text(((S - w2) / 2, 690), t2, font=small, fill=ACCENT)
+d.text(((S - w) / 2, 330 + (300 - size) * 0.55 + (0 if t2 else 40)), text, font=font, fill=(242, 245, 248))
+if t2:
+    small = ImageFont.truetype(FONT, 84)
+    w2 = d.textlength(t2, font=small)
+    d.text(((S - w2) / 2, 690), t2, font=small, fill=ACCENT)
 
 for name, px in {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}.items():
-    out = os.path.join(APP, "res", f"mipmap-{name}")
+    out = os.path.join(RES, f"mipmap-{name}")
     os.makedirs(out, exist_ok=True)
     img.resize((px, px), Image.LANCZOS).save(os.path.join(out, "ic_launcher.png"), optimize=True)
 print("ok")
+if len(sys.argv) > 3:
+    sys.exit(0)
 
 # Ícone da notificação do OBD2: branco sobre transparente (o Android pinta)
 for name, px in {"mdpi": 24, "hdpi": 36, "xhdpi": 48, "xxhdpi": 72, "xxxhdpi": 96}.items():

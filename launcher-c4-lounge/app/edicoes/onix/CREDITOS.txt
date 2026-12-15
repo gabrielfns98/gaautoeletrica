@@ -1,0 +1,17 @@
+Fotos usadas nas imagens do carro da edição Onix (tools/onix_estudio.py).
+Cada foto foi recortada (rembg, birefnet-general), teve a luz ajustada e a placa trocada por "ONIX".
+As imagens montadas seguem a licença da foto original.
+
+g2      Onix 2020 a 2024 (hatch) — "Chevrolet Onix 1.0T Premier 2023", Just a Man, CC BY 4.0
+        https://commons.wikimedia.org/wiki/File:Chevrolet_Onix_1.0T_Premier_2023.jpg (espelhada)
+g2plus  Onix Plus 2020 a 2024 — "2021 Chevrolet Onix Plus 1.2 LT", Just a Man, CC BY 4.0
+        https://commons.wikimedia.org/wiki/File:2021_Chevrolet_Onix_Plus_1.2_LT.jpg
+g3plus  Onix Plus 2025 — "2025 Chevrolet Onix Plus 1.0T LT (1)", Just a Man, CC BY 4.0
+        https://commons.wikimedia.org/wiki/File:2025_Chevrolet_Onix_Plus_1.0T_LT_(1).jpg
+g1      Onix 2013 a 2016 — "Chevrolet Onix 20150814-DSC05650", Matti Blume, CC BY-SA 4.0
+        https://commons.wikimedia.org/wiki/File:Chevrolet_Onix_20150814-DSC05650.JPG (espelhada)
+g1b     Onix 2017 a 2019 — "Chevrolet Onix 1.4 LTZ 2019", RL GNZLZ, CC BY-SA 2.0
+        https://www.flickr.com/photos/37691369@N08/32047666687
+
+Licenças: https://creativecommons.org/licenses/by/4.0/  https://creativecommons.org/licenses/by-sa/4.0/
+          https://creativecommons.org/licenses/by-sa/2.0/
