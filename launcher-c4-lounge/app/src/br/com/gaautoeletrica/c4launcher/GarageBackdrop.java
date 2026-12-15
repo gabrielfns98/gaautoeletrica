@@ -143,9 +143,10 @@ final class GarageBackdrop extends View {
      * por cima do render apagado e do aceso, e o texto da placa.
      */
     private void applyMods(Context c, Prefs prefs) {
-        boolean cromo = prefs.carMod(0), rodas = prefs.carMod(1), vidro = prefs.carMod(2), led = prefs.carMod(3);
+        boolean cromo = prefs.carMod(0), rodas = prefs.carMod(1), vidro = prefs.carMod(2), led = prefs.carMod(3),
+                teto = prefs.carMod(4);
         String plate = prefs.plateText();
-        if (!cromo && !rodas && !vidro && !led && plate.length() == 0) return;
+        if (!cromo && !rodas && !vidro && !led && !teto && plate.length() == 0) return;
         Bitmap off = mutable(renderOff), on = mutable(renderOn);
         if (off == null || on == null) return;   // sem memória: fica o render sem acessórios
         renderOff = off;
@@ -153,6 +154,7 @@ final class GarageBackdrop extends View {
         Bitmap[] layers = {
                 rodas ? decode(c, R.drawable.car_mod_rodas_prata) : null,
                 vidro ? decode(c, R.drawable.car_mod_vidro) : null,
+                teto ? decode(c, R.drawable.car_mod_teto) : null,
         };
         for (Bitmap l : layers) { layer(off, l); layer(on, l); }
         if (cromo) {

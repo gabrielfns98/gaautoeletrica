@@ -8,6 +8,7 @@ peças que não foram pintadas: cromados, vidros, rodas e faróis de milha.
   car_mod_rodas_prata.png    rodas diamantadas (o render vem com as rodas pretas)
   car_mod_vidro.png          vidro escuro (insulfilm)
   car_mod_led.png            faixa de LED nos faróis de milha (só com os faróis acesos)
+  car_mod_teto.png           teto solar (vidro escuro na frente do teto, acima do para-brisa)
 """
 import sys, json, os
 import numpy as np
@@ -136,6 +137,25 @@ def main(src, maskp, lightsp, offp, onp, outdir):
     alpha = np.clip(c * 1.0 + halo * 1.6, 0, 1)
     rgb = np.ones((H, W, 3), np.float32) * np.array([0.92, 0.96, 1.0], np.float32)
     save(rgb, alpha, os.path.join(outdir, "car_mod_led.png"))
+
+    # --- teto solar: neste ângulo o teto aparece de lado, numa faixa de ~8 px acima do
+    # para-brisa (a largura do carro é a horizontal, o comprimento sobe na imagem).
+    # O vidro fica na frente do teto, centrado, ocupando ~60% da largura.
+    big = 8
+    tm = Image.new("L", (W * big, H * big), 0)
+    td = ImageDraw.Draw(tm)
+    quad = [(793, 204.2), (904, 203.2), (899, 198.6), (802, 199.6)]
+    td.polygon([(x * big, y * big) for x, y in quad], fill=255)
+    tm = tm.resize((W, H), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.35))
+    t = np.asarray(tm).astype(np.float32) / 255
+    # vidro escuro, com o reflexo do céu mais claro na parte de trás (em cima)
+    v = np.clip((204.2 - yy) / 5.6, 0, 1)
+    glass = (0.05 + 0.20 * v ** 2.2)[..., None] * np.array([0.92, 1.0, 1.1], np.float32)
+    # borracha da moldura: contorno escuro em volta do vidro
+    edge = np.asarray(tm.filter(ImageFilter.MaxFilter(3))).astype(np.float32) / 255
+    alpha = np.maximum(t, edge * 0.55)
+    rgb = glass * (t / np.maximum(alpha, 1e-3))[..., None] + 0.02 * (1 - t / np.maximum(alpha, 1e-3))[..., None]
+    save(rgb, alpha, os.path.join(outdir, "car_mod_teto.png"))
     print("ok", s, ox, oy)
 
 

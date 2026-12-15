@@ -618,7 +618,7 @@ public class MainActivity extends Activity {
                 "Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar"),
                 "Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar",
                 "Cor do carro (render 3D): " + Prefs.CAR_COLOR_NAMES[prefs.carColor()] + "  ·  trocar",
-                "Personalizar o carro: cromados, rodas, vidros, LED e placa",
+                "Personalizar o carro: cromados, rodas, vidros, LED, teto solar e placa",
                 "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
