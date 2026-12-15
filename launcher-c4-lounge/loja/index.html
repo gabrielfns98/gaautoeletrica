@@ -76,6 +76,11 @@ section{padding:70px 0}
 .txt h3{font-size:clamp(26px,3.4vw,36px);font-weight:800;letter-spacing:-.015em;line-height:1.15;margin:10px 0 12px}
 .txt p{color:var(--mut)}
 .txt .note{margin-top:14px;font-size:14px;color:var(--dim);border-left:2px solid var(--line);padding-left:12px}
+.how{list-style:none;counter-reset:h;margin-top:18px;display:grid;gap:10px}
+.how li{counter-increment:h;position:relative;padding:12px 14px 12px 52px;background:var(--card);border:1px solid var(--line);border-radius:12px;color:var(--mut);font-size:15px}
+.how li:before{content:counter(h);position:absolute;left:14px;top:50%;transform:translateY(-50%);width:26px;height:26px;border-radius:50%;
+  display:grid;place-items:center;background:rgba(61,133,255,.16);color:var(--acc2);font-weight:800;font-size:13px}
+.how b,details b{color:var(--tx);font-weight:600}
 
 /* carro */
 .cars{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
@@ -195,7 +200,13 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
           <div class="txt">
             <div class="n">NAVEGAÇÃO</div>
             <h3>A rota do Waze e do Maps no mapa da tela inicial</h3>
-            <p>Você traça a rota no Waze ou no Google Maps e a tela inicial mostra o caminho, a próxima curva, a distância e o horário de chegada. Dá para trocar de música sem sair da rota.</p>
+            <p>A tela inicial mostra o caminho, a próxima curva, a distância e o horário de chegada. Dá para trocar de música sem sair da rota.</p>
+            <ol class="how">
+              <li>No Waze, escolha o destino e comece a rota.</li>
+              <li>Toque em <b>Compartilhar</b> (o ícone de enviar).</li>
+              <li>Na lista de apps, escolha <b>Rota no C4 Lounge</b>.</li>
+            </ol>
+            <p class="note">No Google Maps é igual: escolha o destino, toque em Compartilhar e escolha Rota no C4 Lounge.</p>
           </div>
         </div>
 
@@ -330,7 +341,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
         </details>
         <details>
           <summary>Funciona com o Waze e o Google Maps?</summary>
-          <p>Sim. Você usa o Waze ou o Maps normalmente e a rota aparece no mapa da tela inicial, com a próxima curva e o horário de chegada.</p>
+          <p>Sim. Escolha o destino no Waze ou no Google Maps, toque em <b>Compartilhar</b> e escolha <b>Rota no C4 Lounge</b> na lista de apps. A rota aparece no mapa da tela inicial, com a próxima curva e o horário de chegada. Você só precisa fazer isso uma vez por viagem.</p>
         </details>
         <details>
           <summary>E se não funcionar na minha central?</summary>
