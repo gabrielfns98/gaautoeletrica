@@ -404,7 +404,8 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
 <script>
 // Link do checkout (Kiwify, Hotmart, Mercado Pago...). Enquanto estiver vazio,
 // os botões levam até a seção de preço desta página.
-var CHECKOUT = 'https://pay.kiwify.com.br/llzmfbx';
+// Passa por /comprar para contar o clique; de lá segue para a Kiwify.
+var CHECKOUT = '/comprar/';
 if (CHECKOUT) {
   document.querySelectorAll('.js-buy').forEach(function (a) {
     a.href = CHECKOUT; a.rel = 'noopener';
