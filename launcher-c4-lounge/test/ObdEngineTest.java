@@ -24,6 +24,19 @@ public class ObdEngineTest {
         check(Double.isNaN(Fuel.calibrationRatio(45, 15)), "calibração: tanque anterior não estava cheio, não mexe");
         check(Double.isNaN(Fuel.calibrationRatio(40, 3)), "calibração: estimativa pequena demais");
         check(Fuel.suspiciousCalibration(1.6) && !Fuel.suspiciousCalibration(1.1), "calibração de 160% é suspeita");
+        double idleAir = Fuel.airFromMap(33, 750, 45, 1.997);
+        double idleLph = Fuel.litersPerHour(idleAir, gas[0], gas[1], 0, 1, 1);
+        System.out.printf("marcha lenta: VE %.2f, %.2f L/h%n", Fuel.ve(33), idleLph);
+        check(idleLph > 0.8 && idleLph < 1.25, String.format("marcha lenta do 2.0 perto de 1 L/h (%.2f)", idleLph));
+        check(Fuel.ve(55) == Fuel.VE && Fuel.ve(20) == Fuel.VE_IDLE, "VE: 0,80 andando, 0,65 em marcha lenta");
+        Accum ac = new Accum(0, Fuel.GASOLINE);
+        ac.add(1800, 0, 1.0, 1);      // meia hora parado: 0,5 L
+        ac.add(1800, 30, 4.0, 2);     // meia hora a 30 km/h: 15 km, 2 L
+        check(Math.abs(ac.idleLiters - 0.5) < 1e-9 && Math.abs(ac.kmPerLiter() - 6.0) < 1e-9
+                && Math.abs(ac.kmPerLiterMoving() - 7.5) < 1e-9, "tempo parado: média 6,0, sem ele 7,5 km/L");
+        Accum ac2 = Accum.parse(ac.serialize());
+        check(ac2 != null && Math.abs(ac2.idleLiters - 0.5) < 1e-9, "litros parado salvos e lidos de volta");
+        check(Accum.parse("1;2;3;4;5;0;6;7;8;9;10;11;12").idleLiters == 0, "viagem salva antes da 2.9.22 abre");
 
         // 2) Protocolo contra o simulador
         Socket s = new Socket("127.0.0.1", Integer.parseInt(a[0]));

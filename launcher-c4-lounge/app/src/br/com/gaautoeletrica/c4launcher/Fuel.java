@@ -13,8 +13,21 @@ final class Fuel {
     static final int GASOLINE = 0, ETHANOL = 1, AUTO = 2;
     static final String[] NAMES = {"Gasolina", "Etanol", "Automático (sensor do carro)"};
 
-    /** Eficiência volumétrica média assumida para o cálculo por MAP. */
+    /** Eficiência volumétrica assumida para o cálculo por MAP, com o motor em carga. */
     static final double VE = 0.80;
+    /** Em marcha lenta (vácuo alto) o cilindro enche menos: gás de escape que fica dentro. */
+    static final double VE_IDLE = 0.65;
+
+    /**
+     * Eficiência volumétrica pela pressão do coletor: 0,65 em marcha lenta (até 30 kPa),
+     * subindo até 0,80 a partir de 50 kPa (cidade andando e estrada continuam como antes).
+     * Com 0,80 fixo, o carro parado ligado gastava ~1,35 L/h no cálculo; um 2.0 gasta ~1 L/h.
+     */
+    static double ve(double mapKpa) {
+        double t = Math.max(0, Math.min(1, (mapKpa - 30) / 20.0));
+        t = t * t * (3 - 2 * t);
+        return VE_IDLE + (VE - VE_IDLE) * t;
+    }
 
     // Gasolina pura / etanol hidratado: relação ar-combustível estequiométrica e densidade (g/L).
     private static final double AFR_GAS = 14.7, DENS_GAS = 740;
@@ -58,7 +71,7 @@ final class Fuel {
     /** Ar admitido em g/s pelo método speed-density. */
     static double airFromMap(double mapKpa, double rpm, double iatC, double displacementL) {
         double tK = iatC + 273.15;
-        return mapKpa * 1000.0 * (displacementL / 1000.0) * VE * (rpm / 120.0) / (287.05 * tK) * 1000.0;
+        return mapKpa * 1000.0 * (displacementL / 1000.0) * ve(mapKpa) * (rpm / 120.0) / (287.05 * tK) * 1000.0;
     }
 
     /**

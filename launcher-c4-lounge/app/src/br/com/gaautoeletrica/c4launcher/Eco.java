@@ -103,6 +103,12 @@ final class Eco {
         b.append("Freadas fortes: ").append(a.hardBrake).append('\n');
         b.append("Rotação acima de ").append((int) HIGH_RPM).append(" rpm: ").append(pct(a.highRpmSec, a.drivingSec)).append(" do tempo rodando\n");
         b.append("Parado com o motor ligado: ").append(pct(a.idleSec, a.idleSec + a.drivingSec)).append(" do tempo\n");
+        double moving = a.kmPerLiterMoving();
+        if (a.idleLiters >= 0.01 && moving > 0 && moving < 99) {
+            Locale br = new Locale("pt", "BR");
+            b.append("Gasto parado: ").append(String.format(br, "%.2f L", a.idleLiters))
+                    .append(" · sem ele, a média seria ").append(String.format(br, "%.1f km/L", moving)).append('\n');
+        }
         b.append("Acima de ").append((int) SPEEDING).append(" km/h: ").append(pct(a.speedingSec, a.drivingSec)).append(" do tempo rodando\n");
         b.append("Velocidade máxima: ").append((int) Math.round(a.maxSpeed)).append(" km/h");
         return b.toString();

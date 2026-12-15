@@ -3,6 +3,8 @@ package br.com.gaautoeletrica.c4launcher;
 /** Acumulador de distância e combustível (uma viagem ou um tanque). Java puro. */
 final class Accum {
     double km, liters, seconds;
+    /** Litros gastos parado com o motor ligado (abaixo de 3 km/h). */
+    double idleLiters;
     long startedAt, lastAt;
     int fuelType;
     /** Para a nota de direção: tempos (s) e contagens desta viagem. */
@@ -18,7 +20,10 @@ final class Accum {
     void add(double dtSeconds, double speedKmh, double litersPerHour, long now) {
         if (!(dtSeconds > 0)) return;
         if (speedKmh > 0) km += speedKmh * dtSeconds / 3600.0;
-        if (litersPerHour > 0) liters += litersPerHour * dtSeconds / 3600.0;
+        if (litersPerHour > 0) {
+            liters += litersPerHour * dtSeconds / 3600.0;
+            if (speedKmh < 3) idleLiters += litersPerHour * dtSeconds / 3600.0;
+        }
         seconds += dtSeconds;
         lastAt = now;
     }
@@ -41,6 +46,12 @@ final class Accum {
         }
     }
 
+    /** km/L sem contar o combustível gasto parado; NaN se não houver dados. */
+    double kmPerLiterMoving() {
+        double l = liters - idleLiters;
+        return l >= 0.02 && km >= 0.05 ? km / l : Double.NaN;
+    }
+
     /** km/L médio; NaN enquanto não houver dados suficientes. */
     double kmPerLiter() {
         return liters >= 0.02 && km >= 0.05 ? km / liters : Double.NaN;
@@ -49,7 +60,7 @@ final class Accum {
     String serialize() {
         return km + ";" + liters + ";" + seconds + ";" + startedAt + ";" + lastAt + ";" + fuelType
                 + ";" + drivingSec + ";" + idleSec + ";" + highRpmSec + ";" + speedingSec + ";" + maxSpeed
-                + ";" + hardAccel + ";" + hardBrake;
+                + ";" + hardAccel + ";" + hardBrake + ";" + idleLiters;
     }
 
     static Accum parse(String s) {
@@ -70,6 +81,7 @@ final class Accum {
                 a.hardAccel = Integer.parseInt(p[11]);
                 a.hardBrake = Integer.parseInt(p[12]);
             }
+            if (p.length >= 14) a.idleLiters = Double.parseDouble(p[13]); // desde a 2.9.22
             return a;
         } catch (RuntimeException e) {
             return null;

@@ -464,7 +464,11 @@ public class MainActivity extends Activity {
             // O instantâneo continua no computador de bordo.
             obdValue.setText(avg > 0 && avg < 99 ? Ui.num(avg, 1) : "--");
             obdUnit.setText("km/L");
-            obdSub.setText("Média desta viagem · " + Ui.num(store.trip.km, 1) + " km");
+            Accum t = store.trip;
+            // Muito tempo parado ligado puxa a média para baixo: mostra quanto foi.
+            boolean idled = t.idleSec >= 300 && t.idleSec > 0.25 * t.seconds;
+            obdSub.setText("Média desta viagem · " + Ui.num(t.km, 1) + " km"
+                    + (idled ? " · " + Ui.duration(t.idleSec) + " parado" : ""));
             sampleAverage(avg);
         } else {
             obdValue.setText(Ui.num(avg, 1));

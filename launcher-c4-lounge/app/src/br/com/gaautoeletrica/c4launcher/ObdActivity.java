@@ -521,8 +521,10 @@ public class ObdActivity extends Activity {
         Accum t = store.trip, tk = store.tank;
         tripAvg.setText(Ui.num(t.kmPerLiter(), 1));
         tripRows[0].setText(Ui.num(t.km, 1) + " km");
-        tripRows[1].setText(Ui.num(t.liters, 2) + " L");
-        tripRows[2].setText(Ui.duration(t.seconds));
+        boolean idled = t.idleSec >= 60 && t.idleLiters >= 0.01;
+        tripRows[1].setText(Ui.num(t.liters, 2) + " L"
+                + (idled ? "  (" + Ui.num(t.idleLiters, 2) + " L parado)" : ""));
+        tripRows[2].setText(Ui.duration(t.seconds) + (idled ? "  (" + Ui.duration(t.idleSec) + " parado)" : ""));
         double tripCost = t.liters * prefs.price(t.fuelType);
         tripRows[3].setText(t.seconds > 60 ? Ui.num(t.km / (t.seconds / 3600.0), 0) + " km/h" : "--");
         tripRows[4].setText(Ui.money(tripCost));
