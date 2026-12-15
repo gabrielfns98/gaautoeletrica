@@ -624,6 +624,8 @@ public class MainActivity extends Activity {
                 "Cor do carro (render 3D): " + Prefs.CAR_COLOR_NAMES[prefs.carColor()] + "  ·  trocar",
                 "Personalizar o carro: cromados, rodas, vidros, LED e placa",
                 "Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar",
+                "Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
+                        : ReverseProbe.hasResult() ? "  ·  ver resultado" : ""),
         };
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Visual")
@@ -664,6 +666,9 @@ public class MainActivity extends Activity {
                             case 7:
                                 nextNightLevel();
                                 break;
+                            case 8:
+                                reverseProbe();
+                                break;
                         }
                     }
                 })
@@ -688,6 +693,59 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Fechar", null)
                 .show();
+    }
+
+    /** Teste da ré: grava o que muda na central quando a ré é engatada (só lê). */
+    private void reverseProbe() {
+        if (ReverseProbe.running() || ReverseProbe.hasResult()) {
+            ReverseProbe.stop(this);
+            android.widget.TextView tv = new android.widget.TextView(this);
+            tv.setText(ReverseProbe.report());
+            tv.setTextIsSelectable(true);
+            tv.setTextSize(13);
+            tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+            int pad = Ui.dp(this, 16);
+            tv.setPadding(pad, pad, pad, pad);
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.addView(tv);
+            new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                    .setTitle("Resultado do teste da ré (" + versionName() + ")")
+                    .setView(sv)
+                    .setPositiveButton("Fechar", null)
+                    .setNeutralButton("Gravar de novo", new android.content.DialogInterface.OnClickListener() {
+                        @Override public void onClick(android.content.DialogInterface d, int w) { startReverseProbe(); }
+                    })
+                    .show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Teste da tela de ré")
+                .setMessage("Serve para descobrir se o app consegue saber quando a ré é engatada e ler os sensores "
+                        + "de estacionamento. Só lê; não mexe em nada.\n\n"
+                        + "1. Com o carro ligado e parado, toque em COMEÇAR.\n"
+                        + "2. Engate a ré por uns 10 segundos, com algo perto do para-choque de trás "
+                        + "(as barrinhas mudando).\n"
+                        + "3. Volte para P, aperte Home e abra de novo Visual → Tela de ré.\n"
+                        + "4. Tire foto do resultado (role até o fim) e me mande.\n\n"
+                        + "Ele grava por até 2 minutos.")
+                .setPositiveButton("COMEÇAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { startReverseProbe(); }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private String versionName() {
+        try {
+            return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "?";
+        }
+    }
+
+    private void startReverseProbe() {
+        ReverseProbe.start(this);
+        Toast.makeText(this, "Gravando por 2 minutos: engate a ré agora", Toast.LENGTH_LONG).show();
     }
 
     /** Acessórios do carro no render 3D: cada item liga ou desliga uma camada. */
