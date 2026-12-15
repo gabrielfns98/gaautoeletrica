@@ -36,6 +36,7 @@ LIGHTS = [(800 - CX0, 380 - CY0, 1.0), (420 - CX0, 386 - CY0, 0.8), (790 - CX0, 
 
 SCR = {
  'painel': imread('telas/previa-estilos/painel-atual-2.9.17.png'),
+ 'garagem': imread('telas/previa-estilos/garagem-render.png'),
  'nav': imread('telas/previa-estilos/painel-navegando.png'),
  'obd': cv2.resize(imread('telas/04-computador-de-bordo.png'), (2560, 1440), interpolation=cv2.INTER_CUBIC),
  'hist': cv2.resize(imread('telas/05-historico.png'), (2560, 1440), interpolation=cv2.INTER_CUBIC),

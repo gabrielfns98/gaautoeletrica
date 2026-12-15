@@ -7,7 +7,7 @@ exec(src)
 OUTP = sys.argv[3]
 f = BG_DEV.copy() + BOKEH[:H, :W] * 0.45
 # central em 3D
-rgb, a = screen_with('painel', level=0, sheen=0.35)
+rgb, a = screen_with('garagem', level=0, sheen=0.35)
 q = project(a.shape[1], a.shape[0], 0, -60, 4900, -14, 6)
 f *= (1 - 0.65 * np.clip((yy - 880) / 60, 0, 1) * np.clip((1110 - yy) / 60, 0, 1))[..., None]
 warp_panel(f, rgb, a, q, reflect=0.0, glow=0.6)
@@ -18,7 +18,7 @@ put_text(f, 'Tela inicial nova', T64, W / 2, 120, 9, 0, align='center')
 put_text(f, 'para a central Android', T64, W / 2, 205, 9, 0, align='center')
 # lista de funções em duas colunas
 items = ['Waze e Maps no mapa', 'Consumo em km/L (OBD2)', 'Histórico de viagens', 'Música do celular',
-         'Seu carro em 3D, na sua cor', 'Dois visuais e atalhos']
+         'Seu carro em 3D, na sua cor', 'Três visuais e atalhos']
 T30 = font('Inter-SemiBold.otf', 30)
 for i, it in enumerate(items):
     c, r = i % 2, i // 2
