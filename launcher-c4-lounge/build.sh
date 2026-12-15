@@ -37,6 +37,7 @@ fi
 rm -rf "$OUT" && mkdir -p "$OUT/gen" "$OUT/classes" "$DIST"
 
 MANIFEST="$APP/AndroidManifest.xml"
+RES="$APP/res"
 if [ "$EDICAO" = venda ]; then
     echo "» Edição de venda: sem câmera de ré"
     # Manifesto sem a tela de manobra e sem as permissões que só ela usa.
@@ -50,12 +51,29 @@ assert 'ManobraActivity' not in s and 'CAMERA' not in s and 'SYSTEM_ALERT_WINDOW
 open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
     MANIFEST="$OUT/AndroidManifest.xml"
-    sed 's/MANOBRA = true/MANOBRA = false/' "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
-    grep -q 'MANOBRA = false' "$OUT/gen/Edition.java"
+    sed 's/ = true;/ = false;/' "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
+    grep -q 'MANOBRA = false' "$OUT/gen/Edition.java" && grep -q 'FOTO_DO_DONO = false' "$OUT/gen/Edition.java"
+    ! grep -q ' = true;' "$OUT/gen/Edition.java"
+    # Sem a foto do carro do dono (tem a placa real): troca por uma imagem vazia de 1 pixel.
+    cp -r "$APP/res" "$OUT/res"
+    python3 - "$OUT/res/drawable-nodpi" <<'PY'
+import sys, zlib, struct
+def png(path):
+    raw = b'\x00\x00\x00\x00\x00'
+    c = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + c(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 6, 0, 0, 0))
+                          + c(b'IDAT', zlib.compress(raw)) + c(b'IEND', b''))
+import os
+d = sys.argv[1]
+os.remove(os.path.join(d, 'garage_photo.jpg'))
+png(os.path.join(d, 'garage_photo.png'))
+png(os.path.join(d, 'garage_car.png'))
+PY
+    RES="$OUT/res"
 fi
 
 echo "» Recursos (aapt)"
-aapt package -f -m -J "$OUT/gen" -M "$MANIFEST" -S "$APP/res" -A "$APP/assets" \
+aapt package -f -m -J "$OUT/gen" -M "$MANIFEST" -S "$RES" -A "$APP/assets" \
     -I "$RES_JAR" -F "$OUT/unsigned.apk" --min-sdk-version 19 --target-sdk-version 29 \
     -0 ttf -0 mp4
 

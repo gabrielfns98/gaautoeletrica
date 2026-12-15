@@ -60,12 +60,15 @@ final class Prefs {
 
     int carPhoto() {
         int c = p.getInt("car_photo", CAR_RENDER);
+        if (!Edition.FOTO_DO_DONO && (c == CAR_SCENE || c == CAR_CUTOUT)) return CAR_RENDER;
         return c >= 0 && c < CAR_NAMES.length ? c : CAR_RENDER;
     }
 
     void setCarPhoto(int c) { p.edit().putInt("car_photo", c).apply(); }
 
     static int nextCarPhoto(int c) {
+        // Edição de venda: só render 3D e sem foto (a foto do dono não vai no APK).
+        if (!Edition.FOTO_DO_DONO) return c == CAR_RENDER ? CAR_NONE : CAR_RENDER;
         for (int i = 0; i < CAR_CYCLE.length; i++) if (CAR_CYCLE[i] == c) return CAR_CYCLE[(i + 1) % CAR_CYCLE.length];
         return CAR_RENDER;
     }

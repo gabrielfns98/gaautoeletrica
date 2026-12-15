@@ -105,6 +105,7 @@ final class GarageBackdrop extends View {
                 setContentDescription("Carro: toque para acender ou apagar os faróis");
             }
         }
+        if (!Edition.FOTO_DO_DONO && (m == Prefs.CAR_SCENE || m == Prefs.CAR_CUTOUT)) m = Prefs.CAR_NONE;
         if (m == Prefs.CAR_SCENE) {
             photo = decode(c, R.drawable.garage_photo);
             if (photo == null) m = Prefs.CAR_CUTOUT;
