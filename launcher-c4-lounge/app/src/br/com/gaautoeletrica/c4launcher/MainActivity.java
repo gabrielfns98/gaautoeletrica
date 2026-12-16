@@ -49,6 +49,8 @@ public class MainActivity extends Activity {
     private int accent;
 
     private TextView clock, date, speed, speedUnit, gpsStatus, obdValue, obdUnit, obdSub;
+    /** Título em cima de cada um dos dois dados (null no visual que não tem título). */
+    private TextView speedLabel, obdLabel;
     private final android.widget.ImageView[] tileIcons = new android.widget.ImageView[Slots.ALL.length];
     private final Glyph[] tileGlyphs = new Glyph[Slots.ALL.length];
     private final TextView[] tileSubtitles = new TextView[Slots.ALL.length];
@@ -246,6 +248,8 @@ public class MainActivity extends Activity {
         }
         garage = prefs.theme() == Prefs.THEME_GARAGE;
         garageSpark = null;
+        speedLabel = null;
+        obdLabel = null;
         musicIcon = null;
         musicGlyphBox = null;
         musicName = null;
@@ -430,7 +434,10 @@ public class MainActivity extends Activity {
         right.setOrientation(LinearLayout.VERTICAL);
         TextView label = Ui.text(this, "CONSUMO MÉDIO", sp(12), Ui.bold(), Ui.TEXT_DIM);
         Ui.tracking(label, 0.16f);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
         right.addView(label);
+        obdLabel = label;
         LinearLayout val = new LinearLayout(this);
         val.setOrientation(LinearLayout.HORIZONTAL);
         val.setGravity(Gravity.BOTTOM);
@@ -497,37 +504,97 @@ public class MainActivity extends Activity {
         return maintLine;
     }
 
-    /** Atualiza o lado do consumo e a velocidade quando o OBD2 muda. */
+    /** Atualiza os dois lugares de dados (velocidade, consumo ou o que o dono escolheu) quando o OBD2 muda. */
     private void updateObdCard() {
         if (obdValue == null) return;
+        refreshRange();
+        if (Obd.connected) sampleAverage(TripStore.get(this).trip.kmPerLiter());
+        renderSlot(1);
+        applyAlert();
+        if (resumed) ObdActivity.maybeShowSummary(this, false);
+        if (garageSpark != null) {
+            // O gráfico é da média em km/L: só aparece quando o cartão mostra o consumo.
+            garageSpark.setVisibility(prefs.homeData(1) == HomeData.AVG ? View.VISIBLE : View.INVISIBLE);
+            garageSpark.setValues(avgTrend());
+        }
+        renderSlot(0);
+        if (panel != null) panel.updateCar(Obd.connected ? rangeKm : Double.NaN);
+    }
+
+    /** Um dos dois lugares de dados da tela inicial (0: onde fica a velocidade, 1: onde fica o consumo). */
+    private void renderSlot(int slot) {
+        boolean first = slot == 0;
+        TextView v = first ? speed : obdValue, u = first ? speedUnit : obdUnit, sub = first ? gpsStatus : obdSub;
+        TextView l = first ? speedLabel : obdLabel;
+        if (v == null || u == null || sub == null) return;
+        int kind = prefs.homeData(slot);
+        if (l != null) l.setText(HomeData.LABELS[kind]);
+        u.setText(HomeData.UNITS[kind]);
+        if (kind == HomeData.SPEED) showSpeed(v, u, sub);
+        else if (kind == HomeData.AVG) showAverage(v, u, sub);
+        else showObdValue(kind, v, u, sub);
+    }
+
+    /** Cor original de um texto (guardada na primeira vez): o número fica vermelho só às vezes. */
+    private static int baseColor(TextView t) {
+        if (!(t.getTag() instanceof Integer)) t.setTag(t.getCurrentTextColor());
+        return (Integer) t.getTag();
+    }
+
+    /** Consumo médio: da viagem com o OBD2, da bomba sem ele. */
+    private void showAverage(TextView v, TextView u, TextView sub) {
         TripStore store = TripStore.get(this);
         double avg = store.trip.kmPerLiter();
+        v.setTextColor(baseColor(v));
+        u.setTextColor(baseColor(u));
         if (Obd.connected) {
             // Sempre a média da viagem: o instantâneo pula a cada acelerada e confunde.
             // O instantâneo continua no computador de bordo.
-            obdValue.setText(avg > 0 && avg < 99 ? Ui.num(avg, 1) : "--");
-            obdUnit.setText("km/L");
+            v.setText(avg > 0 && avg < 99 ? Ui.num(avg, 1) : "--");
             Accum t = store.trip;
             // Muito tempo parado ligado puxa a média para baixo: mostra quanto foi.
             boolean idled = t.idleSec >= 300 && t.idleSec > 0.25 * t.seconds;
-            obdSub.setText("Média desta viagem · " + Ui.num(t.km, 1) + " km"
+            sub.setText("Média desta viagem · " + Ui.num(t.km, 1) + " km"
                     + (idled ? " · " + Ui.duration(t.idleSec) + " parado" : ""));
-            sampleAverage(avg);
         } else if (!prefs.obdConfigured()) {
             // Sem OBD2: a média medida na bomba (km do painel e litros em cada Abasteci).
             double[] pump = prefs.pumpLog().average(3);
-            obdValue.setText(pump != null ? Ui.num(pump[0], 1) : "--");
-            obdUnit.setText("km/L");
-            obdSub.setText(pump != null ? "Média na bomba · " + (int) pump[1] + (pump[1] == 1 ? " tanque" : " tanques")
+            v.setText(pump != null ? Ui.num(pump[0], 1) : "--");
+            sub.setText(pump != null ? "Média na bomba · " + (int) pump[1] + (pump[1] == 1 ? " tanque" : " tanques")
                     : "Toque e informe o abastecimento");
         } else {
-            obdValue.setText(Ui.num(avg, 1));
-            obdUnit.setText("km/L");
-            obdSub.setText(!Obd.running
-                    ? (prefs.obdConfigured() ? "Média da última viagem" : "Toque para ligar o OBD2")
-                    : "OBD2: " + shortStatus(Obd.status));
+            v.setText(Ui.num(avg, 1));
+            sub.setText(!Obd.running ? "Média da última viagem" : "OBD2: " + shortStatus(Obd.status));
         }
-        // Alerta (motor esquentando, bateria, luz de injeção) por cima da linha de baixo, em laranja.
+    }
+
+    /** Temperatura do motor, bateria ou autonomia: vêm do OBD2. */
+    private void showObdValue(int kind, TextView v, TextView u, TextView sub) {
+        ObdEngine.Reading r = Obd.last;
+        boolean on = Obd.connected && r != null;
+        double x = !on ? Double.NaN : kind == HomeData.COOLANT ? r.coolant : kind == HomeData.VOLTS ? r.volts : rangeKm;
+        v.setText(Double.isNaN(x) ? "--" : kind == HomeData.VOLTS ? Ui.num(x, 1) : String.valueOf(Math.round(x)));
+        boolean warn = !Double.isNaN(x) && (kind == HomeData.COOLANT ? x >= Alerts.HOT_ON
+                : kind == HomeData.VOLTS && x < 11.8);
+        v.setTextColor(warn ? 0xFFFF5A4F : baseColor(v));
+        u.setTextColor(baseColor(u));
+        String what;
+        if (!on) {
+            what = !prefs.obdConfigured() && !prefs.autoConnect() ? "Precisa do adaptador OBD2"
+                    : !Obd.running ? "Toque para ligar o OBD2" : "OBD2: " + shortStatus(Obd.status);
+        } else if (kind == HomeData.COOLANT) {
+            what = Double.isNaN(x) ? "O carro não informou" : x < 70 ? "Motor ainda frio" : warn ? "Motor quente" : "Motor na temperatura normal";
+        } else if (kind == HomeData.VOLTS) {
+            what = Double.isNaN(x) ? "O carro não informou" : x >= 13.2 ? "Carregando (alternador)" : warn ? "Bateria baixa" : "Tensão da bateria";
+        } else {
+            what = Double.isNaN(x) ? "Informe um tanque cheio no Abasteci" : "Com o combustível que resta";
+        }
+        sub.setText(what);
+    }
+
+    /** Alerta (motor esquentando, bateria, luz de injeção) ou manutenção na linha de baixo do 2º dado. */
+    private void applyAlert() {
+        if (obdSub == null) return;
         if (obdSub.getTag() == null) obdSub.setTag(obdSub.getCurrentTextColor());
         String alert = Obd.connected ? Obd.alert : null;
         // Manutenção vencendo: no primeiro minuto depois de conectar e com o OBD2 parado.
@@ -538,10 +605,15 @@ public class MainActivity extends Activity {
         }
         if (alert != null) obdSub.setText("⚠ " + alert);
         obdSub.setTextColor(alert != null ? ObdActivity.ALERT_COLOR : (Integer) obdSub.getTag());
-        if (resumed) ObdActivity.maybeShowSummary(this, false);
-        if (garageSpark != null) garageSpark.setValues(avgTrend());
-        updateSpeedText();
-        if (panel != null) panel.updateCar(Obd.connected ? rangeKm : Double.NaN);
+    }
+
+    /** Autonomia com o OBD2 ligado (a conta é pesada: no máximo a cada 15 s). */
+    private void refreshRange() {
+        ObdEngine.Reading r = Obd.last;
+        if (Obd.connected && r != null && SystemClock.elapsedRealtime() - rangeAt > 15000) {
+            rangeAt = SystemClock.elapsedRealtime();
+            rangeKm = FuelInfo.get(prefs, TripStore.get(this), r).rangeKm;
+        }
     }
 
     /** Média da viagem a cada 10 s (últimos 20 min) para o gráfico do cartão: curva suave. */
@@ -695,7 +767,9 @@ public class MainActivity extends Activity {
             items.add("Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar")); acts.add(3);
         }
         items.add("Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar"); acts.add(4);
-        items.add("Carro: " + Car.MODELS[Car.model] + "  ·  trocar"); acts.add(12);
+        items.add("Dados na tela: " + HomeData.NAMES[prefs.homeData(0)] + " e "
+                + HomeData.NAMES[prefs.homeData(1)].toLowerCase(java.util.Locale.ROOT) + "  ·  trocar"); acts.add(13);
+        if (!Edition.SO_C4) { items.add("Carro: " + Car.MODELS[Car.model] + "  ·  trocar"); acts.add(12); }
         items.add(Car.CHOICE_ITEM + ": " + Car.NAMES[prefs.carColor()] + "  ·  trocar"); acts.add(5);
         if (Car.C4) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
         items.add("Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar"); acts.add(7);
@@ -727,6 +801,9 @@ public class MainActivity extends Activity {
                                 break;
                             case 12:
                                 chooseCarModel(false);
+                                break;
+                            case 13:
+                                chooseHomeData();
                                 break;
                             case 3:
                                 prefs.setBootSplash(!on);
@@ -806,6 +883,38 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
         if (fresh) chooseCarModel(true);
         else prefs.setCarModel(Car.C4_LOUNGE);
+    }
+
+    /**
+     * O que aparece nos dois lugares de dados da tela inicial (nos três visuais): no lugar da
+     * velocidade e no lugar do consumo. Ex.: temperatura do motor no lugar da velocidade.
+     */
+    private void chooseHomeData() {
+        String[] where = {
+                "1º dado (onde fica a velocidade): " + HomeData.NAMES[prefs.homeData(0)],
+                "2º dado (onde fica o consumo): " + HomeData.NAMES[prefs.homeData(1)]};
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Dados na tela")
+                .setItems(where, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, final int slot) {
+                        new android.app.AlertDialog.Builder(MainActivity.this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                                .setTitle(slot == 0 ? "1º dado (onde fica a velocidade)" : "2º dado (onde fica o consumo)")
+                                .setSingleChoiceItems(HomeData.NAMES, prefs.homeData(slot), new android.content.DialogInterface.OnClickListener() {
+                                    @Override public void onClick(android.content.DialogInterface d2, int which) {
+                                        prefs.setHomeData(slot, which);
+                                        d2.dismiss();
+                                        rebuild();
+                                        chooseHomeData();
+                                    }
+                                })
+                                .setNegativeButton("Voltar", new android.content.DialogInterface.OnClickListener() {
+                                    @Override public void onClick(android.content.DialogInterface d2, int w) { chooseHomeData(); }
+                                })
+                                .show();
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
     }
 
     /** Cor do carro no render 3D (visuais Painel e Garagem). */
@@ -1289,7 +1398,8 @@ public class MainActivity extends Activity {
             }
         });
         card.setOnLongClickListener(sportLongPress);
-        card.addView(glassLabel("VELOCIDADE"));
+        speedLabel = glassLabel("VELOCIDADE");
+        card.addView(speedLabel);
         speed = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
         speedUnit = Ui.text(this, "km/h", sp(18), Ui.medium(), accent);
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
@@ -1313,7 +1423,8 @@ public class MainActivity extends Activity {
         card.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openConsumption(); }
         });
-        card.addView(glassLabel("CONSUMO MÉDIO"));
+        obdLabel = glassLabel("CONSUMO MÉDIO");
+        card.addView(obdLabel);
         obdValue = Ui.text(this, "--", sp(64), Ui.bold(), Ui.TEXT);
         obdUnit = Ui.text(this, "km/L", sp(18), Ui.medium(), accent);
         LinearLayout.LayoutParams nl = new LinearLayout.LayoutParams(-2, -2);
@@ -1745,24 +1856,31 @@ public class MainActivity extends Activity {
 
     private int lastSpeedKmh = -1;
 
+    /** A velocidade mudou (GPS ou OBD2): atualiza o lugar que mostra a velocidade. */
     private void updateSpeedText() {
         if (speed == null) return;
+        refreshRange();
+        if (prefs.homeData(0) == HomeData.SPEED) renderSlot(0);
+        if (obdValue != null && prefs.homeData(1) == HomeData.SPEED) {
+            renderSlot(1);
+            applyAlert();
+        }
+    }
+
+    /** Velocidade pelo OBD2 (com a autonomia embaixo) ou pelo GPS. */
+    private void showSpeed(TextView v, TextView u, TextView sub) {
         ObdEngine.Reading r = Obd.last;
         boolean obd = Obd.connected && r != null && !Double.isNaN(r.speed);
         if (obd) {
-            speed.setText(String.valueOf((int) r.speed));
-            speed.setTextColor(Obd.speedWarn.over() ? 0xFFFF5A4F : Ui.TEXT);
-            if (SystemClock.elapsedRealtime() - rangeAt > 15000) {
-                rangeAt = SystemClock.elapsedRealtime();
-                rangeKm = FuelInfo.get(prefs, TripStore.get(this), r).rangeKm;
-            }
-            gpsStatus.setText(Double.isNaN(rangeKm) ? "OBD2" : "OBD2 · autonomia ≈ " + Ui.num(rangeKm, 0) + " km");
-            speedUnit.setTextColor(accent);
+            v.setText(String.valueOf((int) r.speed));
+            v.setTextColor(Obd.speedWarn.over() ? 0xFFFF5A4F : baseColor(v));
+            sub.setText(Double.isNaN(rangeKm) ? "OBD2" : "OBD2 · autonomia ≈ " + Ui.num(rangeKm, 0) + " km");
+            u.setTextColor(accent);
         } else {
-            speed.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
-            speed.setTextColor(Ui.TEXT);
-            gpsStatus.setText("GPS · " + gpsStatusText);
-            speedUnit.setTextColor(listening && lastSpeedKmh >= 0 ? accent : Ui.TEXT_FAINT);
+            v.setText(lastSpeedKmh < 0 ? "--" : String.valueOf(lastSpeedKmh));
+            v.setTextColor(baseColor(v));
+            sub.setText("GPS · " + gpsStatusText);
+            u.setTextColor(listening && lastSpeedKmh >= 0 ? accent : Ui.TEXT_FAINT);
         }
     }
 

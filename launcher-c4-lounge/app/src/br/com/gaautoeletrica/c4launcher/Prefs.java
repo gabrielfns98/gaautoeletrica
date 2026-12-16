@@ -78,10 +78,10 @@ final class Prefs {
     /** Cores do carro em render 3D (o mesmo render pintado; "preto" é o original). */
 
     /** Carro do dono (Car.C4_LOUNGE, ONIX, HB20). Quem já usava o app antes da escolha é do C4. */
-    int carModel() { return p.getInt("car_model", Car.C4_LOUNGE); }
+    int carModel() { return Edition.SO_C4 ? Car.C4_LOUNGE : p.getInt("car_model", Car.C4_LOUNGE); }
 
     /** Já escolheu o carro (ou já usava o app quando só havia o C4)? */
-    boolean carChosen() { return p.contains("car_model"); }
+    boolean carChosen() { return Edition.SO_C4 || p.contains("car_model"); }
 
     /** Troca o carro: volta para a primeira cor e o primeiro motor dele. */
     void setCarModel(int m) {
@@ -92,6 +92,17 @@ final class Prefs {
         Car.use(m);
         FuelPlan.TANK_L = Car.TANK_L[carColor()];
     }
+
+    /**
+     * O que aparece nos dois lugares de dados da tela inicial (HomeData): 0 é onde fica a
+     * velocidade, 1 é onde fica o consumo. Vale para os três visuais.
+     */
+    int homeData(int slot) {
+        int d = p.getInt("home_data_" + slot, slot == 0 ? HomeData.SPEED : HomeData.AVG);
+        return d >= 0 && d < HomeData.NAMES.length ? d : (slot == 0 ? HomeData.SPEED : HomeData.AVG);
+    }
+
+    void setHomeData(int slot, int d) { p.edit().putInt("home_data_" + slot, d).apply(); }
 
     int carColor() {
         int c = p.getInt("car_color", 0);

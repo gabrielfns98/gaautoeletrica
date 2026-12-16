@@ -4,6 +4,7 @@
 # Saída: dist/c4-lounge-launcher.apk
 #   ./build.sh venda  → dist/venda/c4-lounge-launcher.apk (sem a tela de câmera de ré)
 #   ./build.sh vertical → dist/vertical/c4-lounge-launcher-vertical.apk (venda, para central em pé estilo Tesla)
+#   ./build.sh c4 / c4-vertical → dist/c4/ e dist/c4-vertical/ (venda, só o C4 Lounge: sem escolher o carro)
 set -euo pipefail
 cd "$(dirname "$0")"
 EDICAO=${1:-teste}
@@ -18,7 +19,9 @@ case "$EDICAO" in
     teste) ;;
     venda) DIST=dist/venda ;;
     vertical) DIST=dist/vertical; APK=c4-lounge-launcher-vertical.apk ;;
-    *) echo "edição desconhecida: $EDICAO (teste, venda ou vertical)"; exit 1 ;;
+    c4) DIST=dist/c4 ;;
+    c4-vertical) DIST=dist/c4-vertical; APK=c4-lounge-launcher-vertical.apk ;;
+    *) echo "edição desconhecida: $EDICAO (teste, venda, vertical, c4 ou c4-vertical)"; exit 1 ;;
 esac
 KEYSTORE=${KEYSTORE:-keystore/c4launcher.jks}
 KS_PASS=${KS_PASS:-c4lounge}
@@ -60,15 +63,19 @@ open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
     MANIFEST="$OUT/AndroidManifest.xml"
 fi
-if [ "$EDICAO" = vertical ]; then
+if [ "$EDICAO" = vertical ] || [ "$EDICAO" = c4-vertical ]; then
     # Central em pé (estilo Tesla): todas as telas em retrato. Os layouts se ajustam sozinhos.
     sed -i 's/android:screenOrientation="sensorLandscape"/android:screenOrientation="portrait"/' "$MANIFEST"
     ! grep -q 'sensorLandscape' "$MANIFEST"
 fi
-if [ "$EDICAO" = venda ] || [ "$EDICAO" = vertical ]; then
+if [ "$EDICAO" != teste ]; then
+    SO_C4=false
+    case "$EDICAO" in c4|c4-vertical) SO_C4=true ;; esac
     sed -e 's/MANOBRA = true;/MANOBRA = false;/' -e 's/FOTO_DO_DONO = true;/FOTO_DO_DONO = false;/' \
+        -e "s/SO_C4 = false;/SO_C4 = $SO_C4;/" \
         "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
     grep -q 'MANOBRA = false' "$OUT/gen/Edition.java" && grep -q 'FOTO_DO_DONO = false' "$OUT/gen/Edition.java"
+    grep -q "SO_C4 = $SO_C4;" "$OUT/gen/Edition.java"
     # Sem a foto do carro do dono (tem a placa real): troca por uma imagem vazia de 1 pixel.
     cp -r "$APP/res" "$OUT/res"
     python3 - "$OUT/res/drawable-nodpi" <<'PY'
@@ -85,6 +92,13 @@ png(os.path.join(d, 'garage_photo.png'))
 png(os.path.join(d, 'garage_car.png'))
 PY
     RES="$OUT/res"
+    if [ "$SO_C4" = true ]; then
+        # Só o C4: o nome de antes ("C4 Lounge Launcher") e a rota com o nome do carro.
+        sed -i 's#<string name="app_name">Car Launcher</string>#<string name="app_name">C4 Lounge Launcher</string>#' "$RES/values/strings.xml"
+        grep -q 'C4 Lounge Launcher' "$RES/values/strings.xml"
+        sed -i 's/android:label="Rota no Launcher"/android:label="Rota no C4 Lounge"/' "$MANIFEST"
+        grep -q 'Rota no C4 Lounge' "$MANIFEST"
+    fi
 fi
 
 echo "» Recursos (aapt)"
