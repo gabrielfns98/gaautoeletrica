@@ -126,6 +126,25 @@ details[open] summary:after{transform:rotate(45deg)}
 details p{color:var(--mut);margin-top:12px;font-size:16px}
 
 footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;border-top:1px solid rgba(255,255,255,.04)}
+details .shot{display:block;width:100%;height:auto;margin-top:14px;border-radius:12px}
+/* escolha da tela ao comprar */
+.pick{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:rgba(3,5,8,.78);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.pick[hidden]{display:none}
+.pick-box{position:relative;width:100%;max-width:520px;background:#0e1420;border:1px solid #22304a;border-radius:22px;padding:30px 24px 24px;text-align:center}
+.pick-box h3{font-size:22px;font-weight:800;letter-spacing:-.01em;margin:0 30px}
+.pick-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--mut);font-size:28px;cursor:pointer}
+.pick-opts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.opt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 12px 18px;border:1px solid var(--line);border-radius:16px;
+  background:var(--card);text-decoration:none;transition:border-color .15s ease,transform .15s ease}
+.opt:hover{border-color:var(--acc);transform:translateY(-2px)}
+.opt b{font-size:18px;color:var(--tx);margin-top:8px}
+.opt small{font-size:13px;color:var(--mut)}
+.scr{display:block;height:64px;display:grid;place-items:center}
+.scr i{display:block;border:3px solid var(--acc2);border-radius:6px;background:rgba(61,133,255,.15)}
+.scr.land i{width:86px;height:50px}
+.scr.port i{width:44px;height:62px}
+.pick-box p{color:var(--mut);font-size:14px;margin-top:16px}
 footer a{color:inherit}
 
 /* botão fixo no celular */
@@ -210,7 +229,7 @@ footer a{color:inherit}
         <span class="chip">Histórico de viagens</span>
         <span class="chip">Gasolina ou etanol</span>
         <span class="chip">Música do celular</span>
-        <span class="chip">Onix hatch e Onix Plus em 3D</span>
+        <span class="chip">Hatch e Plus em 3D, 6 cores</span>
         <span class="chip">Três visuais</span>
       </div>
     </div>
@@ -244,7 +263,7 @@ footer a{color:inherit}
           <div class="txt">
             <div class="n">GARAGEM</div>
             <h3>O seu Onix no meio da tela</h3>
-            <p>O Onix em 3D, hatch ou sedã, com relógio, velocidade e consumo de um lado e a música do outro.</p>
+            <p>O Onix em 3D, hatch ou sedã, na cor do seu, com relógio, velocidade e consumo de um lado e a música do outro.</p>
           </div>
         </div>
 
@@ -300,10 +319,10 @@ footer a{color:inherit}
   <section id="carro">
     <div class="wrap">
       <div class="sec-h rv">
-        <h2>Hatch ou sedã</h2>
-        <p>Escolha o seu modelo no menu Visual e ele aparece no meio da tela.</p>
+        <h2>Hatch ou sedã, na cor do seu</h2>
+        <p>Branco, prata, cinza, preto, vermelho ou azul. Escolha no menu Visual e o seu Onix aparece no meio da tela.</p>
       </div>
-      <div class="shot rv" style="transform:none"><img src="img/modelos.webp" alt="Onix hatch e Onix Plus sedã no app" loading="lazy" width="1700" height="566"></div>
+      <div class="shot rv" style="transform:none"><img src="img/cores.webp" alt="Onix hatch e Onix Plus nas 6 cores" loading="lazy" width="1500" height="1000"></div>
     </div>
   </section>
 
@@ -336,6 +355,7 @@ footer a{color:inherit}
             <li>Não funciona na central de fábrica (MyLink), só em central Android</li>
             <li>Se a sua central tiver outra tela ou outro Android, pergunte antes de comprar</li>
             <li>A câmera de ré continua sendo a da sua central</li>
+            <li>Central com tela em pé (estilo Tesla) tem versão própria, veja em Dúvidas</li>
           </ul>
         </div>
       </div>
@@ -358,6 +378,12 @@ footer a{color:inherit}
     <div class="wrap">
       <div class="sec-h rv"><h2>Dúvidas</h2></div>
       <div class="faq rv">
+        <details>
+          <summary>Funciona em central de tela em pé (estilo Tesla)?</summary>
+          <p>Sim. Tem uma versão própria para tela em pé, com as mesmas telas arrumadas na vertical. Ela se ajusta às telas mais comuns desses modelos, de 9,7" a 13,6" (1024×768 e 1920×1080). É vendida separada, pelo mesmo preço.</p>
+          <img class="shot" src="img/tela-em-pe.webp" width="1180" height="512" loading="lazy" alt="Telas Garagem, Painel e Clássico do Onix numa central de tela em pé">
+          <p class="js-buy-v" hidden><a class="btn" href="#">Comprar a versão tela em pé</a></p>
+        </details>
         <details>
           <summary>Preciso tirar a central do carro para instalar?</summary>
           <p>Não. É um app (arquivo APK). Você baixa na própria central ou copia para um pendrive, instala e escolhe como tela inicial quando a central perguntar.</p>
@@ -398,6 +424,18 @@ footer a{color:inherit}
   </div>
 </footer>
 
+<div class="pick" id="pick" hidden>
+  <div class="pick-box" role="dialog" aria-modal="true" aria-labelledby="pick-t">
+    <button class="pick-x" type="button" aria-label="Fechar">×</button>
+    <h3 id="pick-t">Como é a tela da sua central?</h3>
+    <div class="pick-opts">
+      <a class="opt" href="/comprar/"><span class="scr land"><i></i></span><b>Deitada</b><small>a mais comum</small></a>
+      <a class="opt" href="/comprar-em-pe/"><span class="scr port"><i></i></span><b>Em pé</b><small>estilo Tesla</small></a>
+    </div>
+    <p>Mesmo preço nas duas: R$ 49,90.</p>
+  </div>
+</div>
+
 <div class="dock" id="dock">
   <div class="p">R$ 49,90<small>Pix ou cartão</small></div>
   <a class="btn sm js-buy" href="#comprar">Comprar</a>
@@ -411,6 +449,24 @@ var CHECKOUT = '';
 if (CHECKOUT) {
   document.querySelectorAll('.js-buy').forEach(function (a) {
     a.href = CHECKOUT; a.rel = 'noopener';
+  });
+}
+
+// Versão tela em pé (estilo Tesla): produto separado na Kiwify (/comprar-em-pe).
+// Com ela ligada, o botão Comprar pergunta antes como é a tela da central.
+var VERTICAL = !!CHECKOUT;
+if (VERTICAL) {
+  var pick = document.getElementById('pick');
+  var closePick = function () { pick.hidden = true; };
+  document.querySelectorAll('.js-buy').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); pick.hidden = false; });
+  });
+  pick.addEventListener('click', function (e) { if (e.target === pick) closePick(); });
+  pick.querySelector('.pick-x').addEventListener('click', closePick);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePick(); });
+  document.querySelectorAll('.js-buy-v').forEach(function (el) {
+    el.hidden = false;
+    var a = el.querySelector('a'); a.href = '/comprar-em-pe/'; a.rel = 'noopener';
   });
 }
 

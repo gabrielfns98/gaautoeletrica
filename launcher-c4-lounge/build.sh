@@ -5,6 +5,7 @@
 #   ./build.sh venda  → dist/venda/c4-lounge-launcher.apk (sem a tela de câmera de ré)
 #   ./build.sh onix   → dist/onix/onix-launcher.apk (o mesmo app para o Chevrolet Onix)
 #   ./build.sh vertical → dist/vertical/c4-lounge-launcher-vertical.apk (venda, para central em pé estilo Tesla)
+#   ./build.sh onix-vertical → dist/onix-vertical/onix-launcher-vertical.apk (Onix, central em pé)
 set -euo pipefail
 cd "$(dirname "$0")"
 EDICAO=${1:-teste}
@@ -20,7 +21,8 @@ case "$EDICAO" in
     venda) DIST=dist/venda ;;
     onix) DIST=dist/onix; APK=onix-launcher.apk ;;
     vertical) DIST=dist/vertical; APK=c4-lounge-launcher-vertical.apk ;;
-    *) echo "edição desconhecida: $EDICAO (teste, venda, vertical ou onix)"; exit 1 ;;
+    onix-vertical) DIST=dist/onix-vertical; APK=onix-launcher-vertical.apk ;;
+    *) echo "edição desconhecida: $EDICAO (teste, venda, vertical, onix ou onix-vertical)"; exit 1 ;;
 esac
 KEYSTORE=${KEYSTORE:-keystore/c4launcher.jks}
 KS_PASS=${KS_PASS:-c4lounge}
@@ -51,7 +53,7 @@ AAPT_EXTRA=()
 if [ "$EDICAO" != teste ]; then
     echo "» Edição $EDICAO: sem câmera de ré"
     # Manifesto sem a tela de manobra e sem as permissões que só ela usa.
-    python3 - "$MANIFEST" "$OUT/AndroidManifest.xml" $([ "$EDICAO" = onix ] && echo Onix) <<'PY'
+    python3 - "$MANIFEST" "$OUT/AndroidManifest.xml" $(case "$EDICAO" in onix*) echo Onix ;; esac) <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding='utf-8').read()
 s = re.sub(r'\s*<!--[^>]*-->\s*<uses-permission android:name="android.permission.(CAMERA|SYSTEM_ALERT_WINDOW)" />', '', s)
@@ -65,7 +67,7 @@ open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
     MANIFEST="$OUT/AndroidManifest.xml"
 fi
-if [ "$EDICAO" = vertical ]; then
+if [ "$EDICAO" = vertical ] || [ "$EDICAO" = onix-vertical ]; then
     # Central em pé (estilo Tesla): todas as telas em retrato. Os layouts se ajustam sozinhos.
     sed -i 's/android:screenOrientation="sensorLandscape"/android:screenOrientation="portrait"/' "$MANIFEST"
     ! grep -q 'sensorLandscape' "$MANIFEST"
@@ -92,7 +94,7 @@ png(os.path.join(d, 'garage_car.png'))
 PY
     RES="$OUT/res"
 fi
-if [ "$EDICAO" = onix ]; then
+if [ "$EDICAO" = onix ] || [ "$EDICAO" = onix-vertical ]; then
     echo "» Edição Onix: sem nada da Citroën"
     sed 's/ = true;/ = false;/' "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
     ! grep -q ' = true;' "$OUT/gen/Edition.java"
@@ -132,7 +134,7 @@ find "$APP/src" "$OUT/gen" -name '*.java' > "$OUT/sources.txt"
 if [ "$EDICAO" != teste ]; then
     sed -i '\#/c4launcher/Edition.java$#d' "$OUT/sources.txt" && grep -q "$OUT/gen/Edition.java" "$OUT/sources.txt"
 fi
-if [ "$EDICAO" = onix ]; then
+if [ "$EDICAO" = onix ] || [ "$EDICAO" = onix-vertical ]; then
     sed -i '\#/c4launcher/Car.java$#d' "$OUT/sources.txt" && grep -q "$OUT/gen/Car.java" "$OUT/sources.txt"
 fi
 javac -nowarn -Xlint:-options -source 8 -target 8 -encoding UTF-8 -bootclasspath "$ANDROID_JAR" \
