@@ -52,6 +52,20 @@ final class Ui {
     static Typeface medium() { return medium; }
     static Typeface bold() { return bold; }
 
+    /** Tela em pé (centrais estilo Tesla): mais alta que larga. */
+    static boolean portrait(Context c) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        return m.heightPixels > m.widthPixels;
+    }
+
+    /** Escala das telas: grade de 1280×720 deitada ou de 768×1024 em pé. */
+    static float scale(Context c) {
+        android.util.DisplayMetrics m = c.getResources().getDisplayMetrics();
+        float h = m.heightPixels / m.density, w = m.widthPixels / m.density;
+        return h > w ? Math.max(0.55f, Math.min(1.6f, Math.min(h / 1024f, w / 768f)))
+                : Math.max(0.55f, Math.min(1.25f, Math.min(h / 720f, w / 1280f)));
+    }
+
     static int dp(Context c, float v) {
         return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
                 c.getResources().getDisplayMetrics()));

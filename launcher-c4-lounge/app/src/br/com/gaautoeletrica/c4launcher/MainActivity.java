@@ -223,6 +223,9 @@ public class MainActivity extends Activity {
 
     private int px(float dp) { return Ui.dp(this, dp * k); }
 
+    /** Tela em pé (centrais estilo Tesla). */
+    private boolean portrait;
+
     private float sp(float v) { return v * k; }
 
     private void buildUi() {
@@ -231,7 +234,10 @@ public class MainActivity extends Activity {
                 / getResources().getDisplayMetrics().density;
         float wDp = getResources().getDisplayMetrics().widthPixels
                 / getResources().getDisplayMetrics().density;
-        k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
+        portrait = hDp > wDp;
+        // Tela em pé (estilo Tesla): a grade de referência é 768×1024 em vez de 1280×720.
+        k = portrait ? Math.max(0.55f, Math.min(1.6f, Math.min(hDp / 1024f, wDp / 768f)))
+                : Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
 
         if (panel != null) {
             panel.detach();
@@ -262,7 +268,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (garage) {
-            setRoot(buildGarage());
+            setRoot(portrait ? buildGaragePortrait() : buildGarage());
             tilesDirty = true;
             return;
         }
@@ -271,17 +277,22 @@ public class MainActivity extends Activity {
         root.setBackgroundDrawable(new Backdrop(accent));
 
         LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setOrientation(portrait ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
         row.setPadding(px(36), px(30), px(30), px(28));
         root.addView(row, new FrameLayout.LayoutParams(-1, -1));
 
-        row.addView(buildLeft(), new LinearLayout.LayoutParams(0, -1, 0.37f));
+        // Em pé: relógio e cartões em cima, os atalhos embaixo.
+        row.addView(buildLeft(), portrait ? new LinearLayout.LayoutParams(-1, 0, 0.5f)
+                : new LinearLayout.LayoutParams(0, -1, 0.37f));
         View divider = new View(this);
         divider.setBackgroundColor(Ui.LINE);
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(Math.max(1, px(1)), -1);
-        dl.setMargins(px(28), px(8), px(28), px(8));
+        LinearLayout.LayoutParams dl = portrait ? new LinearLayout.LayoutParams(-1, Math.max(1, px(1)))
+                : new LinearLayout.LayoutParams(Math.max(1, px(1)), -1);
+        if (portrait) dl.setMargins(px(8), px(22), px(8), px(22));
+        else dl.setMargins(px(28), px(8), px(28), px(8));
         row.addView(divider, dl);
-        row.addView(buildRight(), new LinearLayout.LayoutParams(0, -1, 0.63f));
+        row.addView(buildRight(), portrait ? new LinearLayout.LayoutParams(-1, 0, 0.5f)
+                : new LinearLayout.LayoutParams(0, -1, 0.63f));
 
         setRoot(root);
         tilesDirty = true;
@@ -334,7 +345,7 @@ public class MainActivity extends Activity {
 
         col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
-        clock = Ui.text(this, "00:00", sp(124), Ui.light(), Ui.TEXT);
+        clock = Ui.text(this, "00:00", sp(portrait ? 96 : 124), Ui.light(), Ui.TEXT);
         Ui.tracking(clock, -0.02f);
         clock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openClockApp(); }
@@ -1015,6 +1026,114 @@ public class MainActivity extends Activity {
         }
         root.addView(buildGarageDock(), at(-1, px(96), Gravity.BOTTOM, 36, 0, 36, 22));
         return root;
+    }
+
+    /**
+     * Garagem na tela em pé: relógio e música em cima, o carro no meio, velocidade e consumo
+     * lado a lado e os atalhos em duas fileiras embaixo.
+     */
+    private View buildGaragePortrait() {
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF06090C);
+        final GarageBackdrop backdrop = new GarageBackdrop(this, accent, prefs.carPhoto(), prefs);
+        root.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(px(28), px(26), px(28), px(22));
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+
+        // Em cima: marca, relógio e data à esquerda; música à direita.
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout top = new LinearLayout(this);
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.addView(brandRow());
+        clock = Ui.text(this, "00:00", sp(86), Ui.light(), Ui.TEXT);
+        Ui.tracking(clock, -0.02f);
+        clock.setShadowLayer(px(12), 0, px(3), 0x99000000);
+        clock.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openClockApp(); }
+        });
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+        cl.setMargins(0, px(8), 0, 0);
+        top.addView(clock, cl);
+        date = Ui.text(this, "", sp(18), Ui.medium(), GLASS_TEXT_DIM);
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
+        dl.setMargins(px(3), px(2), 0, 0);
+        top.addView(date, dl);
+        head.addView(top, new LinearLayout.LayoutParams(0, -2, 1f));
+        LinearLayout.LayoutParams pl = new LinearLayout.LayoutParams(px(380), -2);
+        pl.setMargins(px(16), 0, 0, 0);
+        head.addView(buildPlayer(), pl);
+        col.addView(head, new LinearLayout.LayoutParams(-1, -2));
+
+        // O carro: a faixa livre no meio diz ao fundo onde desenhar.
+        final View band = new View(this);
+        col.addView(band, new LinearLayout.LayoutParams(-1, 0, 1f));
+        band.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                int[] at = new int[2], base = new int[2];
+                v.getLocationInWindow(at);
+                backdrop.getLocationInWindow(base);
+                backdrop.setBand(at[1] - base[1], at[1] - base[1] + v.getHeight());
+            }
+        });
+
+        LinearLayout cards = new LinearLayout(this);
+        cards.setOrientation(LinearLayout.HORIZONTAL);
+        cards.addView(buildGarageSpeed(), new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams ccl = new LinearLayout.LayoutParams(0, -1, 1f);
+        ccl.setMargins(px(16), 0, 0, 0);
+        View co = buildGarageConsumption();
+        cards.addView(co, ccl);
+        obdSub.setMaxLines(2);
+        // O gráfico estica no espaço que sobra no cartão (o texto de baixo nunca some).
+        android.view.ViewGroup cc = (android.view.ViewGroup) co;
+        cc.removeView(garageSpark);
+        cc.addView(garageSpark, 2, new LinearLayout.LayoutParams(-1, 0, 1f));
+        ((LinearLayout.LayoutParams) garageSpark.getLayoutParams()).setMargins(0, px(8), 0, 0);
+        col.addView(cards, new LinearLayout.LayoutParams(-1, px(206)));
+
+        LinearLayout.LayoutParams dkl = new LinearLayout.LayoutParams(-1, px(196));
+        dkl.setMargins(0, px(16), 0, 0);
+        col.addView(buildGarageDockGrid(), dkl);
+        return root;
+    }
+
+    /** Os atalhos da Garagem em duas fileiras de 5 (tela em pé). */
+    private View buildGarageDockGrid() {
+        LinearLayout dock = new LinearLayout(this);
+        dock.setOrientation(LinearLayout.VERTICAL);
+        dock.setBackgroundDrawable(glass(false));
+        dock.setPadding(px(10), px(6), px(10), px(6));
+        LinearLayout row = null;
+        int n = Slots.ALL.length + 2;
+        for (int i = 0; i < n; i++) {
+            if (i % 5 == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                dock.addView(row, new LinearLayout.LayoutParams(-1, 0, 1f));
+            }
+            View item;
+            if (i < Slots.ALL.length) {
+                item = dockApp(i);
+            } else if (i == Slots.ALL.length) {
+                item = dockAction(Glyph.APPS, "Apps");
+                item.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) {
+                        startActivity(new Intent(MainActivity.this, AppsActivity.class));
+                    }
+                });
+            } else {
+                item = dockAction(Glyph.PALETTE, "Visual");
+                item.setOnClickListener(new View.OnClickListener() {
+                    @Override public void onClick(View v) { showVisualDialog(); }
+                });
+            }
+            row.addView(item, new LinearLayout.LayoutParams(0, -1, 1f));
+        }
+        return dock;
     }
 
     private View brandRow() {

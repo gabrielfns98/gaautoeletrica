@@ -75,7 +75,9 @@ public class ObdActivity extends Activity {
         accent = prefs.accent();
         float hDp = getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density;
         float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
-        k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
+        portrait = hDp > wDp;
+        k = portrait ? Math.max(0.55f, Math.min(1.6f, Math.min(hDp / 1024f, wDp / 768f)))
+                : Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
         buildUi();
         handleOpen(getIntent());
     }
@@ -121,6 +123,9 @@ public class ObdActivity extends Activity {
     };
 
     // ------------------------------------------------------------ interface
+
+    /** Tela em pé (centrais estilo Tesla): os cartões ficam um embaixo do outro. */
+    private boolean portrait;
 
     private void buildUi() {
         LinearLayout root = new LinearLayout(this);
@@ -226,7 +231,31 @@ public class ObdActivity extends Activity {
         LinearLayout.LayoutParams cl = buttonLp();
         cl.setMargins(px(12), 0, 0, 0);
         head.addView(close, cl);
-        return head;
+        if (!portrait) return head;
+
+        // Em pé: título e fechar numa linha, os botões dividindo a linha de baixo.
+        View[] kids = new View[head.getChildCount()];
+        for (int i = 0; i < kids.length; i++) kids[i] = head.getChildAt(i);
+        head.removeAllViews();
+        LinearLayout outer = new LinearLayout(this);
+        outer.setOrientation(LinearLayout.VERTICAL);
+        head.addView(kids[0], new LinearLayout.LayoutParams(0, -2, 1f));
+        head.addView(kids[kids.length - 1], buttonLp());
+        outer.addView(head, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout btns = new LinearLayout(this);
+        btns.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 1; i < kids.length - 1; i++) {
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, buttonLp().height, 1f);
+            bl.setMargins(i == 1 ? 0 : px(5), 0, i == kids.length - 2 ? 0 : px(5), 0);
+            kids[i].setPadding(px(6), 0, px(6), 0);
+            ViewGroup g = (ViewGroup) kids[i];
+            if (g.getChildCount() > 1) ((TextView) g.getChildAt(1)).setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, sp(13));
+            btns.addView(kids[i], bl);
+        }
+        LinearLayout.LayoutParams bsl = new LinearLayout.LayoutParams(-1, -2);
+        bsl.setMargins(0, px(14), 0, 0);
+        outer.addView(btns, bsl);
+        return outer;
     }
 
     private LinearLayout.LayoutParams buttonLp() {
@@ -276,7 +305,15 @@ public class ObdActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        col.addView(row, new LinearLayout.LayoutParams(-1, 0, 1f));
+        // Em pé: o consumo instantâneo ocupa a largura toda em cima; viagem e tanque embaixo.
+        LinearLayout row2 = portrait ? new LinearLayout(this) : row;
+        col.addView(row, new LinearLayout.LayoutParams(-1, 0, portrait ? 0.5f : 1f));
+        if (portrait) {
+            row2.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams r2 = new LinearLayout.LayoutParams(-1, 0, 1.4f);
+            r2.setMargins(0, px(14), 0, 0);
+            col.addView(row2, r2);
+        }
 
         // Consumo instantâneo
         LinearLayout inst = card(true);
@@ -299,7 +336,7 @@ public class ObdActivity extends Activity {
         LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(-1, 0, 1f);
         spl.setMargins(0, px(16), 0, 0);
         inst.addView(spark, spl);
-        row.addView(inst, cardLp(1.3f, 0, 7));
+        row.addView(inst, cardLp(1.3f, 0, portrait ? 0 : 7));
 
         // Viagem
         LinearLayout trip = card(false);
@@ -317,7 +354,7 @@ public class ObdActivity extends Activity {
             @Override public void onClick(View v) { showScore(); }
         });
         tripRows[6].setTextColor(accent);
-        row.addView(trip, cardLp(1f, 7, 7));
+        row2.addView(trip, cardLp(1f, portrait ? 0 : 7, 7));
 
         // Tanque
         LinearLayout tank = card(false);
@@ -334,7 +371,7 @@ public class ObdActivity extends Activity {
                 @Override public void onClick(View v) { showLevel(); }
             });
         }
-        row.addView(tank, cardLp(1f, 7, 0));
+        row2.addView(tank, cardLp(1f, 7, 0));
 
         // Sensores
         LinearLayout gauges = new LinearLayout(this);
@@ -342,6 +379,16 @@ public class ObdActivity extends Activity {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, px(104));
         gl.setMargins(0, px(14), 0, 0);
         col.addView(gauges, gl);
+        // Em pé: 3 sensores por linha.
+        LinearLayout gauges2 = gauges;
+        if (portrait) {
+            gauges2 = new LinearLayout(this);
+            gauges2.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams gl2 = new LinearLayout.LayoutParams(-1, px(86));
+            gl2.setMargins(0, px(12), 0, 0);
+            col.addView(gauges2, gl2);
+            gl.height = px(86);
+        }
         String[][] g = {{"ROTAÇÃO", "rpm"}, {"MOTOR", "°C"}, {"BATERIA", "V"}, {"CARGA", "%"},
                 {"ADMISSÃO", "°C"}, {"ETANOL", "%"}};
         gaugeValues = new TextView[g.length];
@@ -360,7 +407,12 @@ public class ObdActivity extends Activity {
             l.setMargins(px(6), 0, 0, px(4));
             v.addView(u, l);
             c.addView(v);
-            gauges.addView(c, cardLp(1f, i == 0 ? 0 : 6, i == g.length - 1 ? 0 : 6));
+            if (portrait) {
+                int c3 = i % 3;
+                (i < 3 ? gauges : gauges2).addView(c, cardLp(1f, c3 == 0 ? 0 : 6, c3 == 2 ? 0 : 6));
+            } else {
+                gauges.addView(c, cardLp(1f, i == 0 ? 0 : 6, i == g.length - 1 ? 0 : 6));
+            }
         }
         return col;
     }

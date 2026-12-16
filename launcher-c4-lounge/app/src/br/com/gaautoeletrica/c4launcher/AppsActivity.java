@@ -63,7 +63,7 @@ public class AppsActivity extends Activity {
         accent = new Prefs(this).accent();
         slotKey = getIntent().getStringExtra(EXTRA_SLOT);
         float hDp = getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density;
-        k = Math.max(0.55f, Math.min(1.25f, hDp / 720f));
+        k = Ui.portrait(this) ? Ui.scale(this) : Math.max(0.55f, Math.min(1.25f, hDp / 720f));
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);

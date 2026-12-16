@@ -73,6 +73,8 @@ final class PanelHome {
     private final Host host;
     private final int accent;
     private final float k;
+    /** Tela em pé (centrais estilo Tesla). */
+    private final boolean portrait;
     private final Handler handler = new Handler();
     private final Typeface regular = Typeface.create("sans-serif", Typeface.NORMAL);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
@@ -122,6 +124,7 @@ final class PanelHome {
         this.host = host;
         this.accent = accent;
         this.k = k;
+        this.portrait = Ui.portrait(a);
     }
 
     // ------------------------------------------------------------ medidas e peças
@@ -176,6 +179,7 @@ final class PanelHome {
     // ------------------------------------------------------------ montagem
 
     View build() {
+        if (portrait) return buildPortrait();
         FrameLayout root = new FrameLayout(a);
         root.setBackgroundColor(BG);
         root.addView(buildTop(), at(-1, px(44), Gravity.TOP, 28, 0, 28, 0));
@@ -183,6 +187,32 @@ final class PanelHome {
         root.addView(buildCar(), at(px(524), px(300), Gravity.TOP | Gravity.LEFT, 736, 48, 0, 0));
         root.addView(buildMedia(), at(px(524), px(236), Gravity.TOP | Gravity.LEFT, 736, 360, 0, 0));
         root.addView(buildDock(), at(-1, px(112), Gravity.BOTTOM, 0, 0, 0, 0));
+        return root;
+    }
+
+    /** Tela em pé (estilo Tesla): mapa em cima, carro e música lado a lado, atalhos embaixo. */
+    private View buildPortrait() {
+        FrameLayout root = new FrameLayout(a);
+        root.setBackgroundColor(BG);
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        root.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-1, px(48));
+        tl.setMargins(px(28), 0, px(28), 0);
+        col.addView(buildTop(), tl);
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, 0, 1f);
+        ml.setMargins(px(20), 0, px(20), 0);
+        col.addView(buildMap(), ml);
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.addView(buildCar(), new LinearLayout.LayoutParams(0, -1, 1f));
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(0, -1, 1f);
+        rl.setMargins(px(16), 0, 0, 0);
+        row.addView(buildMedia(), rl);
+        LinearLayout.LayoutParams rwl = new LinearLayout.LayoutParams(-1, px(290));
+        rwl.setMargins(px(20), px(16), px(20), px(16));
+        col.addView(row, rwl);
+        col.addView(buildDock(), new LinearLayout.LayoutParams(-1, -2));
         return root;
     }
 
@@ -574,8 +604,17 @@ final class PanelHome {
 
     private View buildCar() {
         RoundFrame card = new RoundFrame(a, px(16), 0xFF0C1117);
-        GarageBackdrop car = new GarageBackdrop(a, accent, Prefs.CAR_RENDER, prefs);
-        car.setCardMode(true);
+        final GarageBackdrop car = new GarageBackdrop(a, accent, Prefs.CAR_RENDER, prefs);
+        if (portrait) {
+            // Cartão estreito: o carro fica entre o título e os números, sem passar por baixo do texto.
+            card.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+                @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                    car.setBand(px(78), (b - t) - px(80), 0xFF0C1117);
+                }
+            });
+        } else {
+            car.setCardMode(true);
+        }
         card.addView(car, new FrameLayout.LayoutParams(-1, -1));
 
         LinearLayout hd = new LinearLayout(a);
@@ -585,7 +624,7 @@ final class PanelHome {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.setMargins(0, px(4), 0, 0);
         hd.addView(carStatus, sl);
-        if (car.isRender() && Edition.C4) {
+        if (car.isRender() && Edition.C4 && !portrait) {
             TextView hint = text("Toque no carro para os faróis", 12, false, FAINT);
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
             hl.setMargins(0, px(10), 0, 0);
@@ -941,7 +980,7 @@ final class PanelHome {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-1, -2);
         gl.setMargins(0, px(5), 0, 0);
         left.addView(gpsStatus, gl);
-        dock.addView(left, new LinearLayout.LayoutParams(px(190), -2));
+        if (!portrait) dock.addView(left, new LinearLayout.LayoutParams(px(190), -2));
 
         LinearLayout apps = new LinearLayout(a);
         apps.setOrientation(LinearLayout.HORIZONTAL);
@@ -962,7 +1001,7 @@ final class PanelHome {
             @Override public void onClick(View v) { host.showVisual(); }
         });
         apps.addView(vis, new LinearLayout.LayoutParams(0, px(72), 1f));
-        dock.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
+        if (!portrait) dock.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
 
         LinearLayout right = new LinearLayout(a);
         right.setOrientation(LinearLayout.VERTICAL);
@@ -980,11 +1019,26 @@ final class PanelHome {
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
         ol.setMargins(0, px(5), 0, 0);
         right.addView(obdSub, ol);
-        dock.addView(right, new LinearLayout.LayoutParams(px(190), -2));
         View topLine = new View(a);
         topLine.setBackgroundColor(0x0DFFFFFF);
         FrameLayout wrap = new FrameLayout(a);
-        wrap.addView(dock, new FrameLayout.LayoutParams(-1, -1));
+        if (portrait) {
+            // Em pé: velocidade e consumo numa linha, os atalhos na linha de baixo.
+            dock.setOrientation(LinearLayout.VERTICAL);
+            dock.setPadding(px(28), px(14), px(28), px(10));
+            LinearLayout nums = new LinearLayout(a);
+            nums.setOrientation(LinearLayout.HORIZONTAL);
+            nums.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
+            nums.addView(right, new LinearLayout.LayoutParams(0, -2, 1f));
+            dock.addView(nums, new LinearLayout.LayoutParams(-1, -2));
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, px(80));
+            al.setMargins(0, px(6), 0, 0);
+            dock.addView(apps, al);
+            wrap.addView(dock, new FrameLayout.LayoutParams(-1, -2));
+        } else {
+            dock.addView(right, new LinearLayout.LayoutParams(px(190), -2));
+            wrap.addView(dock, new FrameLayout.LayoutParams(-1, -1));
+        }
         wrap.addView(topLine, new FrameLayout.LayoutParams(-1, Math.max(1, px(1)), Gravity.TOP));
         return wrap;
     }

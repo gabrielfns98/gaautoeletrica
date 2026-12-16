@@ -37,7 +37,7 @@ public class GaugeActivity extends Activity {
         accent = prefs.accent();
         float hDp = getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density;
         float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
-        k = Math.max(0.55f, Math.min(1.25f, Math.min(hDp / 720f, wDp / 1280f)));
+        k = Ui.scale(this);
         buildUi();
     }
 

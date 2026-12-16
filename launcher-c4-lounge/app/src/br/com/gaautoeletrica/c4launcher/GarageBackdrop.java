@@ -72,6 +72,23 @@ final class GarageBackdrop extends View {
         invalidate();
     }
 
+    /** Tela em pé: o carro fica centralizado nesta faixa (em px da view), com o fundo esfumado. */
+    private float bandTop = -1, bandBottom = -1;
+    private final Paint fade = new Paint();
+
+    private int bandColor = 0xFF06090C;
+
+    void setBand(float top, float bottom) { setBand(top, bottom, 0xFF06090C); }
+
+    /** Igual, com a cor do fundo onde a imagem some (a do cartão, dentro de um cartão). */
+    void setBand(float top, float bottom, int color) {
+        if (top == bandTop && bottom == bandBottom && color == bandColor) return;
+        bandTop = top;
+        bandBottom = bottom;
+        bandColor = color;
+        invalidate();
+    }
+
     GarageBackdrop(Context c, int accent, int mode, Prefs prefs) {
         super(c);
         this.accent = accent;
@@ -296,20 +313,44 @@ final class GarageBackdrop extends View {
             photoRect.set(l, t, l + DW * s, t + DH * s);
             return s;
         }
+        if (bandBottom > bandTop) {
+            // O carro (não a imagem toda) cabe na faixa e fica no meio dela.
+            float cw = RENDER_CAR[2] - RENDER_CAR[0], ch = RENDER_CAR[3] - RENDER_CAR[1];
+            float s = Math.min(w * 0.94f / cw, (bandBottom - bandTop) * 0.92f / ch);
+            float cx = (RENDER_CAR[0] + RENDER_CAR[2]) / 2f, cy = (RENDER_CAR[1] + RENDER_CAR[3]) / 2f;
+            float l = w / 2f - cx * s, t = (bandTop + bandBottom) / 2f - cy * s;
+            photoRect.set(l, t, l + DW * s, t + DH * s);
+            return s;
+        }
         float s = coverScale();
         photoRect.set((w - DW * s) / 2f, (h - DH * s) / 2f, (w + DW * s) / 2f, (h + DH * s) / 2f);
         return s;
+    }
+
+    /** Em cima e embaixo da imagem do render: some aos poucos no fundo da tela. */
+    private void fadeEdges(Canvas c, int w) {
+        float r = photoRect.height() * 0.22f;
+        int edge = bandColor;
+        fade.setShader(new android.graphics.LinearGradient(0, photoRect.top, 0, photoRect.top + r,
+                edge, edge & 0x00FFFFFF, Shader.TileMode.CLAMP));
+        c.drawRect(0, photoRect.top - 1, w, photoRect.top + r, fade);
+        fade.setShader(new android.graphics.LinearGradient(0, photoRect.bottom - r, 0, photoRect.bottom,
+                edge & 0x00FFFFFF, edge, Shader.TileMode.CLAMP));
+        c.drawRect(0, photoRect.bottom - r, w, photoRect.bottom + 1, fade);
     }
 
     private void drawRender(Canvas c, int w, int h) {
         float s = renderRect(w, h);
         float lv = Math.max(0f, level);
         float img = Math.min(1f, lv);
+        boolean band = !card && bandBottom > bandTop;
+        if (band) c.drawColor(bandColor);
         if (img < 1f) c.drawBitmap(renderOff, null, photoRect, photoPaint);
         if (img > 0f) {
             onPaint.setAlpha(Math.round(img * 255));
             c.drawBitmap(renderOn, null, photoRect, onPaint);
         }
+        if (band) fadeEdges(c, w);
         if (lv <= 0f) return;
         // Brilho somado em cima de cada luz; na piscada passa de 100%.
         c.save();

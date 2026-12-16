@@ -4,6 +4,7 @@
 # Saída: dist/c4-lounge-launcher.apk
 #   ./build.sh venda  → dist/venda/c4-lounge-launcher.apk (sem a tela de câmera de ré)
 #   ./build.sh onix   → dist/onix/onix-launcher.apk (o mesmo app para o Chevrolet Onix)
+#   ./build.sh vertical → dist/vertical/c4-lounge-launcher-vertical.apk (venda, para central em pé estilo Tesla)
 set -euo pipefail
 cd "$(dirname "$0")"
 EDICAO=${1:-teste}
@@ -18,7 +19,8 @@ case "$EDICAO" in
     teste) ;;
     venda) DIST=dist/venda ;;
     onix) DIST=dist/onix; APK=onix-launcher.apk ;;
-    *) echo "edição desconhecida: $EDICAO (teste, venda ou onix)"; exit 1 ;;
+    vertical) DIST=dist/vertical; APK=c4-lounge-launcher-vertical.apk ;;
+    *) echo "edição desconhecida: $EDICAO (teste, venda, vertical ou onix)"; exit 1 ;;
 esac
 KEYSTORE=${KEYSTORE:-keystore/c4launcher.jks}
 KS_PASS=${KS_PASS:-c4lounge}
@@ -63,7 +65,12 @@ open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
     MANIFEST="$OUT/AndroidManifest.xml"
 fi
-if [ "$EDICAO" = venda ]; then
+if [ "$EDICAO" = vertical ]; then
+    # Central em pé (estilo Tesla): todas as telas em retrato. Os layouts se ajustam sozinhos.
+    sed -i 's/android:screenOrientation="sensorLandscape"/android:screenOrientation="portrait"/' "$MANIFEST"
+    ! grep -q 'sensorLandscape' "$MANIFEST"
+fi
+if [ "$EDICAO" = venda ] || [ "$EDICAO" = vertical ]; then
     sed -e 's/MANOBRA = true;/MANOBRA = false;/' -e 's/FOTO_DO_DONO = true;/FOTO_DO_DONO = false;/' \
         "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
     grep -q 'MANOBRA = false' "$OUT/gen/Edition.java" && grep -q 'FOTO_DO_DONO = false' "$OUT/gen/Edition.java"
