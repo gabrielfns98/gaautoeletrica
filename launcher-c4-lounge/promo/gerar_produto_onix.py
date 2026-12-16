@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 sys.path.insert(0, __file__.rsplit('/', 2)[0] + '/tools')
-from onix_cores import pinta  # noqa: E402
+from cores_render import pinta  # noqa: E402
 
 W, H = 600, 500
 F = '/usr/share/fonts/opentype/inter/'

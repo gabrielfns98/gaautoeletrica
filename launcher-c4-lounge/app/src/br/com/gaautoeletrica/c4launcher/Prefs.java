@@ -10,6 +10,7 @@ final class Prefs {
 
     Prefs(Context c) {
         p = c.getSharedPreferences("c4launcher", Context.MODE_PRIVATE);
+        Car.use(carModel());
         FuelPlan.TANK_L = Car.TANK_L[carColor()];
     }
 
@@ -61,7 +62,7 @@ final class Prefs {
 
     int carPhoto() {
         int c = p.getInt("car_photo", CAR_RENDER);
-        if (!Edition.FOTO_DO_DONO && (c == CAR_SCENE || c == CAR_CUTOUT)) return CAR_RENDER;
+        if ((!Edition.FOTO_DO_DONO || !Car.C4) && (c == CAR_SCENE || c == CAR_CUTOUT)) return CAR_RENDER;
         return c >= 0 && c < CAR_NAMES.length ? c : CAR_RENDER;
     }
 
@@ -69,12 +70,28 @@ final class Prefs {
 
     static int nextCarPhoto(int c) {
         // Edição de venda: só render 3D e sem foto (a foto do dono não vai no APK).
-        if (!Edition.FOTO_DO_DONO) return c == CAR_RENDER ? CAR_NONE : CAR_RENDER;
+        if (!Edition.FOTO_DO_DONO || !Car.C4) return c == CAR_RENDER ? CAR_NONE : CAR_RENDER;
         for (int i = 0; i < CAR_CYCLE.length; i++) if (CAR_CYCLE[i] == c) return CAR_CYCLE[(i + 1) % CAR_CYCLE.length];
         return CAR_RENDER;
     }
 
     /** Cores do carro em render 3D (o mesmo render pintado; "preto" é o original). */
+
+    /** Carro do dono (Car.C4_LOUNGE, ONIX, HB20). Quem já usava o app antes da escolha é do C4. */
+    int carModel() { return p.getInt("car_model", Car.C4_LOUNGE); }
+
+    /** Já escolheu o carro (ou já usava o app quando só havia o C4)? */
+    boolean carChosen() { return p.contains("car_model"); }
+
+    /** Troca o carro: volta para a primeira cor e o primeiro motor dele. */
+    void setCarModel(int m) {
+        boolean same = p.contains("car_model") && carModel() == m;
+        SharedPreferences.Editor e = p.edit().putInt("car_model", m);
+        if (!same) e.putInt("car_color", 0).putInt("engine", 0);
+        e.apply();
+        Car.use(m);
+        FuelPlan.TANK_L = Car.TANK_L[carColor()];
+    }
 
     int carColor() {
         int c = p.getInt("car_color", 0);

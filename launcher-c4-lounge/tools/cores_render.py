@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Pinta o recorte do Onix (hatch ou sedã) em outra cor, sem tingir vidros, faróis e frisos.
+"""Pinta o recorte de um carro (Onix, HB20...) em outra cor, sem tingir vidros, faróis e frisos.
 
-    python3 tools/onix_cores.py <recorte.png> <hatch|plus> <cor> <saida.png>
+    python3 tools/cores_render.py <recorte.png> <hatch|plus|hb20|hb20s> <cor> <saida.png>
 
 A cor nova segue o sombreado do render original: luminância borrada vira o tom da lataria e os
 reflexos fortes continuam brancos. Vidros, faróis, DRL e o friso cromado ficam de fora por polígonos
@@ -22,6 +22,24 @@ CORES = {
 }
 
 FORA = {
+    "hb20": [
+        [(650, 310), (700, 275), (775, 237), (935, 227), (875, 300), (840, 310)],   # para-brisa
+        [(885, 300), (940, 225), (1015, 227), (1027, 300), (960, 307)],              # janela dianteira
+        [(1027, 227), (1105, 245), (1145, 275), (1115, 297), (1040, 302)],           # janela traseira
+        [(655, 375), (700, 362), (740, 352), (795, 336), (785, 355), (770, 370), (750, 377),
+         (700, 381), (660, 382)],                                                    # farol
+        [(505, 375), (520, 375), (520, 398), (505, 398)],                            # farol esq.
+        [(555, 383), (590, 383), (590, 404), (555, 404)],                            # logo
+    ],
+    "hb20s": [
+        [(652, 322), (700, 295), (760, 257), (810, 250), (935, 247), (885, 320), (862, 322)],  # para-brisa
+        [(920, 255), (1015, 252), (1045, 322), (910, 332)],                          # janela dianteira
+        [(1017, 252), (1120, 300), (1102, 317), (1047, 322)],                        # janela traseira
+        [(675, 385), (715, 370), (770, 360), (815, 347), (810, 360), (790, 377), (770, 387),
+         (725, 392), (680, 390)],                                                    # farol
+        [(505, 375), (520, 375), (520, 395), (505, 395)],                            # farol esq.
+        [(558, 393), (600, 393), (600, 422), (558, 422)],                            # logo
+    ],
     "hatch": [
         [(645, 310), (700, 280), (770, 236), (975, 228), (955, 262), (928, 308)],   # para-brisa
         [(958, 236), (1032, 230), (1054, 308), (958, 317)],                           # janela dianteira
@@ -49,11 +67,13 @@ FORA = {
 }
 # DRL do canto esquerdo: só o filete aceso (bem claro) sai da pintura
 LUZ = {
+    "hb20": [], "hb20s": [],
     "hatch": [[(489, 440), (507, 440), (507, 482), (489, 482)]],
     "plus": [[(455, 449), (473, 449), (473, 481), (455, 481)]],
 }
 # o retrovisor do sedã é da cor do carro: volta para a pintura
-DENTRO = {"plus": [[(912, 302), (986, 300), (986, 338), (912, 340)]], "hatch": []}
+DENTRO = {"plus": [[(912, 302), (986, 300), (986, 338), (912, 340)]], "hatch": [],
+          "hb20": [[(905, 285), (965, 285), (965, 312), (905, 312)]], "hb20s": []}
 
 
 def sm(e0, e1, x):
@@ -78,7 +98,8 @@ def pinta(src, modelo, cor):
     paint = al * sm(0.20, 0.38, L) * (1 - sm(0.06, 0.14, sat))
     fora = poli(im.size, FORA[modelo], 1.2)
     dentro = poli(im.size, DENTRO[modelo], 1.5) if DENTRO[modelo] else 0
-    luz = poli(im.size, LUZ[modelo], 1) * sm(0.78, 0.90, L)
+    luz = poli(im.size, LUZ[modelo], 1) if LUZ[modelo] else np.zeros(L.shape, np.float32)
+    luz = luz * sm(0.78, 0.90, L)
     fora = np.maximum(fora, luz)
     paint = paint * np.maximum(1 - fora, dentro)
     c, g, spec, soft = CORES[cor]

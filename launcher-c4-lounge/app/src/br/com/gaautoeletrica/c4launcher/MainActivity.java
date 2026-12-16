@@ -93,6 +93,7 @@ public class MainActivity extends Activity {
         startObdIfNeeded();
         if (Edition.MANOBRA) ReverseWatch.ensure(this); // só lê a ré se "abrir sozinho" estiver ligado
         SplashActivity.maybeShowAfterBoot(this, prefs);
+        askCarIfNew();
     }
 
     @Override
@@ -680,7 +681,7 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** Visual da tela inicial, cor de destaque e abertura com a animação da Citroën. */
+    /** Visual da tela inicial, cor de destaque, carro e abertura (a da Citroën, só no C4). */
     private void showVisualDialog() {
         final boolean on = prefs.bootSplash();
         final int theme = prefs.theme();
@@ -689,13 +690,14 @@ public class MainActivity extends Activity {
         final java.util.List<Integer> acts = new java.util.ArrayList<>();
         items.add("Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other); acts.add(0);
         items.add("Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar"); acts.add(1);
-        if (Edition.C4) {
+        if (Car.C4) {
             items.add("Ver a abertura agora"); acts.add(2);
             items.add("Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar")); acts.add(3);
         }
         items.add("Foto do carro (Garagem): " + Prefs.CAR_NAMES[prefs.carPhoto()] + "  ·  trocar"); acts.add(4);
+        items.add("Carro: " + Car.MODELS[Car.model] + "  ·  trocar"); acts.add(12);
         items.add(Car.CHOICE_ITEM + ": " + Car.NAMES[prefs.carColor()] + "  ·  trocar"); acts.add(5);
-        if (Edition.C4) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
+        if (Car.C4) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
         items.add("Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar"); acts.add(7);
         // Edição de venda: sem os itens da câmera de ré.
         if (Edition.MANOBRA) {
@@ -722,6 +724,9 @@ public class MainActivity extends Activity {
                                 break;
                             case 2:
                                 SplashActivity.show(MainActivity.this);
+                                break;
+                            case 12:
+                                chooseCarModel(false);
                                 break;
                             case 3:
                                 prefs.setBootSplash(!on);
@@ -764,6 +769,43 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("Fechar", null)
                 .show();
+    }
+
+    /**
+     * Qual é o carro (C4 Lounge, Onix, HB20...). Na primeira vez que o app abre não dá para
+     * fechar sem escolher; depois de escolher o carro, abre a escolha do modelo e da cor.
+     */
+    private void chooseCarModel(final boolean first) {
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(first ? "Qual é o seu carro?" : "Carro")
+                .setSingleChoiceItems(Car.MODELS, first ? -1 : Car.model, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        boolean changed = first || which != Car.model;
+                        prefs.setCarModel(which);
+                        if (prefs.theme() == Prefs.THEME_GARAGE && prefs.carPhoto() != Prefs.CAR_RENDER) {
+                            prefs.setCarPhoto(Prefs.CAR_RENDER);
+                        }
+                        d.dismiss();
+                        rebuild();
+                        if (changed) chooseCarColor();
+                        else showVisualDialog();
+                    }
+                });
+        if (first) b.setCancelable(false);
+        else b.setNegativeButton("Fechar", null);
+        b.show();
+    }
+
+    /** Na primeira vez: pergunta o carro. Quem já usava o app (atualização) fica com o C4. */
+    private void askCarIfNew() {
+        if (prefs.carChosen()) return;
+        boolean fresh = true;
+        try {
+            android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+            fresh = pi.firstInstallTime == pi.lastUpdateTime;
+        } catch (Exception ignored) {}
+        if (fresh) chooseCarModel(true);
+        else prefs.setCarModel(Car.C4_LOUNGE);
     }
 
     /** Cor do carro no render 3D (visuais Painel e Garagem). */

@@ -40,7 +40,7 @@ public class SplashActivity extends Activity {
      * inicialização da central, se estiver ligada nos ajustes.
      */
     static void maybeShowAfterBoot(Activity from, Prefs prefs) {
-        if (!Edition.C4 || shownThisProcess || !prefs.bootSplash()) return;
+        if (!Car.C4 || shownThisProcess || !prefs.bootSplash()) return;
         shownThisProcess = true;
         if (SystemClock.elapsedRealtime() > BOOT_WINDOW_MS) return;
         int boot = bootCount(from);

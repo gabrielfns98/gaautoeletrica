@@ -12,8 +12,6 @@ final class FuelPlan {
     static double TANK_L = Car.TANK_L[0];
     /** Abaixo disso a média medida ainda não vale (poucos km). */
     static final double MIN_KM = 30;
-    /** Médias de referência do carro (uso misto) enquanto não há medição. */
-    static final double DEFAULT_GAS = Car.DEFAULT_GAS, DEFAULT_ETH = Car.DEFAULT_ETH;
     /** Reserva: avisa abaixo disto e para de avisar acima de RESERVE_OFF. */
     static final double RESERVE_KM = 80, RESERVE_OFF_KM = 100;
 
@@ -73,8 +71,8 @@ final class FuelPlan {
             a.kmLEth = measured[Fuel.ETHANOL];
             a.kmLGas = a.kmLEth / r;
         } else {
-            a.kmLGas = DEFAULT_GAS;
-            a.kmLEth = DEFAULT_GAS * r;
+            a.kmLGas = Car.DEFAULT_GAS;
+            a.kmLEth = Car.DEFAULT_GAS * r;
         }
         a.costGas = priceGas / a.kmLGas;
         a.costEth = priceEth / a.kmLEth;
@@ -100,6 +98,6 @@ final class FuelPlan {
         if (tank.km >= MIN_KM && t > 0) return t;
         int f = tank.fuelType == Fuel.ETHANOL ? Fuel.ETHANOL : Fuel.GASOLINE;
         if (!Double.isNaN(measured[f])) return measured[f];
-        return f == Fuel.ETHANOL ? DEFAULT_ETH : DEFAULT_GAS;
+        return f == Fuel.ETHANOL ? Car.DEFAULT_ETH : Car.DEFAULT_GAS;
     }
 }

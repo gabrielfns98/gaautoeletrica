@@ -624,7 +624,7 @@ final class PanelHome {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.setMargins(0, px(4), 0, 0);
         hd.addView(carStatus, sl);
-        if (car.isRender() && Edition.C4 && !portrait) {
+        if (car.isRender() && Car.C4 && !portrait) {
             TextView hint = text("Toque no carro para os faróis", 12, false, FAINT);
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
             hl.setMargins(0, px(10), 0, 0);

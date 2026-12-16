@@ -1,0 +1,42 @@
+#!/usr/bin/env python3
+"""Monta os renders dos carros (menos o C4) no estúdio escuro do app, em todas as cores.
+
+Entrada: recortes PNG (tools/recortes/<carro>/) (fundo transparente, rembg birefnet-general) de renders 3D gerados por IA,
+com o carro de três quartos olhando para a esquerda, como o C4.
+
+    python3 tools/carros_render.py <carro> <pasta dos recortes> <pasta de saída>
+
+carro: onix (hatch.png, plus.png) ou hb20 (hatch.png, sedan.png).
+Saída: garage_render_on_<carro>_<modelo>_<cor>.jpg (Car.renderName). A cor original do render
+fica como está; as outras são pintadas por tools/cores_render.py.
+"""
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, __file__.rsplit('/', 1)[0])
+from onix_estudio import monta  # noqa: E402
+from cores_render import CORES, pinta  # noqa: E402
+
+# carro: [(modelo no app, arquivo, máscara em cores_render, largura na tela, cor original)]
+CARROS = {
+    "onix": [("hatch", "hatch.png", "hatch", 800, "branco"), ("plus", "plus.png", "plus", 820, "prata")],
+    "hb20": [("hatch", "hatch.png", "hb20", 790, "branco"), ("sedan", "sedan.png", "hb20s", 820, "branco")],
+}
+
+
+def main(carro, srcdir, outdir):
+    tmp = tempfile.mkdtemp()
+    for mod, f, mask, car_w, original in CARROS[carro]:
+        for cor in CORES:
+            src = f"{srcdir}/{f}"
+            if cor != original:
+                src = os.path.join(tmp, f"{mod}_{cor}.png")
+                pinta(f"{srcdir}/{f}", mask, cor).save(src)
+            monta(src, False, None, car_w).save(
+                f"{outdir}/garage_render_on_{carro}_{mod}_{cor}.jpg", quality=88, optimize=True)
+            print(carro, mod, cor, "ok")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2], sys.argv[3])

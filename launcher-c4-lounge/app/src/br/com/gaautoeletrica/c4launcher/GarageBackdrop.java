@@ -96,14 +96,14 @@ final class GarageBackdrop extends View {
         int m = mode;
         if (m == Prefs.CAR_RENDER) {
             int color = prefs.carColor();
-            if (color > 0) {
-                // Outras cores: garage_render_on_<cor> / garage_render_off_<cor> (a apagada é opcional).
-                String key = Car.KEYS[color];
+            if (color > 0 || !Car.C4) {
+                // Imagem do carro e da cor escolhidos (Car.renderName); a apagada é opcional.
                 android.content.res.Resources r = c.getResources();
-                // Pacote da tabela de recursos (a edição do Onix muda o nome do app, não o dos recursos).
+                // Pacote da tabela de recursos (pode ser outro que o nome do app).
                 String pkg = r.getResourcePackageName(R.drawable.garage_render_on);
-                int on = r.getIdentifier("garage_render_on_" + key, "drawable", pkg);
-                int off = r.getIdentifier("garage_render_off_" + key, "drawable", pkg);
+                String onName = Car.renderName(color, true), offName = Car.renderName(color, false);
+                int on = r.getIdentifier(onName, "drawable", pkg);
+                int off = offName == null ? 0 : r.getIdentifier(offName, "drawable", pkg);
                 if (on != 0) {
                     // Sem a versão apagada (carros sem faróis acesos): a mesma imagem nas duas.
                     renderOn = decode(c, on);
@@ -118,7 +118,7 @@ final class GarageBackdrop extends View {
                 renderOff = renderOn = null;
                 m = Prefs.CAR_SCENE;
             } else {
-                if (Edition.C4) {
+                if (Car.C4) {
                     applyMods(c, prefs);
                     lightsOn = prefs.headlights();
                     level = lightsOn ? 1f : 0f;
@@ -131,7 +131,7 @@ final class GarageBackdrop extends View {
                 }
             }
         }
-        if (!Edition.FOTO_DO_DONO && (m == Prefs.CAR_SCENE || m == Prefs.CAR_CUTOUT)) m = Prefs.CAR_NONE;
+        if ((!Edition.FOTO_DO_DONO || !Car.C4) && (m == Prefs.CAR_SCENE || m == Prefs.CAR_CUTOUT)) m = Prefs.CAR_NONE;
         if (m == Prefs.CAR_SCENE) {
             photo = decode(c, R.drawable.garage_photo);
             if (photo == null) m = Prefs.CAR_CUTOUT;
@@ -250,7 +250,7 @@ final class GarageBackdrop extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (renderOff == null || !Edition.C4) return super.onTouchEvent(e);
+        if (renderOff == null || !Car.C4) return super.onTouchEvent(e);
         float s = renderRect(getWidth(), getHeight());
         float x = (e.getX() - photoRect.left) / s;
         float y = (e.getY() - photoRect.top) / s;
