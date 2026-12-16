@@ -15,8 +15,10 @@
      NODE_PATH=<pasta com pptxgenjs e sharp>/node_modules \
        node marketing/apresentacao/montar-deck.cjs
 
-   A data da reunião vai na capa só quando informada:
-     DATA_REUNIAO='18 de dezembro de 2026' NODE_PATH=… node …
+   O nome do cliente e a data da reunião vão na capa só quando
+   informados (ficam fora do repositório):
+     CLIENTE='Laboratório Exemplo' DATA_REUNIAO='18 de dezembro de 2026' \
+       NODE_PATH=… node marketing/apresentacao/montar-deck.cjs
 
    Saída em marketing/apresentacao/saida/ (fora do repositório).
    ============================================================ */
@@ -43,6 +45,7 @@ const ARQUIVO = path.join(SAIDA, 'Safra-LIMS-apresentacao.pptx');
 
 const LINK_DEMO = 'safra-lims.vercel.app';
 const DATA_REUNIAO = (process.env.DATA_REUNIAO || '').trim();
+const CLIENTE = (process.env.CLIENTE || '').trim();
 
 /* ---------------- Tema ---------------- */
 
@@ -397,9 +400,9 @@ async function montar() {
   {
     const s = novo('CAPA', 'Abertura');
     s.addText('Gestão do laboratório, do balcão ao laudo', { placeholder: 'title' });
-    s.addText(DATA_REUNIAO
-      ? [{ text: 'Apresentação do Safra LIMS', options: { breakLine: true } }, { text: DATA_REUNIAO }]
-      : 'Apresentação do Safra LIMS', { placeholder: 'body' });
+    // Apresentação do Safra LIMS / para <cliente> / <data>, cada linha só quando informada.
+    const linhasCapa = ['Apresentação do Safra LIMS', CLIENTE && `para ${CLIENTE}`, DATA_REUNIAO].filter(Boolean);
+    s.addText(linhasCapa.map((t, i) => ({ text: t, options: { breakLine: i < linhasCapa.length - 1 } })), { placeholder: 'body' });
     imagem(s, img.painel, DIREITA - 6.15, 1.72, 6.15, 'Painel do Safra LIMS');
     s.addNotes([
       'Bom dia a todos e obrigado pelo tempo de vocês. [Apresente-se e apresente a DSM em uma frase.]',
@@ -847,18 +850,18 @@ async function montar() {
     imagemPorAltura(s, img.laudo, DIREITA - LARGURA_TELA + (LARGURA_TELA - wImg) / 2, TOPO, hImg, 'Laudo de análise de solo');
     await pontos(s, [
       { icone: 'FileCheck2', titulo: 'Só o que foi aprovado', texto: 'Resultado, unidade, método, incerteza e interpretação por faixa.' },
-      { icone: 'PenLine', titulo: 'Assinatura do RT', texto: 'Ao assinar, o laudo ganha um código de verificação pública.' },
+      { icone: 'PenLine', titulo: 'Assinatura do RT', texto: 'O RT assina com o próprio usuário, e o laudo sai com um código de verificação.' },
       { icone: 'Sprout', titulo: 'Recomendação no solo', texto: 'Calagem e adubação em anexo, com a assinatura do agrônomo.' },
-      { icone: 'Send', titulo: 'PDF e e-mail', texto: 'Sai em PDF com o número do laudo e vai por e-mail ao cliente.' },
+      { icone: 'Send', titulo: 'PDF para o cliente', texto: 'Sai em PDF com o número do laudo, pronto para enviar ao cliente.' },
     ], MX, TOPO, larguraTexto, ALTURA);
     s.addNotes([
       'No laudo só entra resultado aprovado: com unidade, método, incerteza e a interpretação por faixa — baixo, médio, alto —, de acordo com a cultura.',
       '',
-      'O responsável técnico assina e emite. Nessa hora o sistema gera um código de verificação: com ele, qualquer pessoa confere a autenticidade do laudo.',
+      'O responsável técnico assina e emite, com o próprio usuário. Nessa hora o laudo ganha um código de verificação, que sai impresso nele e identifica aquela emissão. [Se perguntarem por assinatura com certificado digital ICP-Brasil: não está nesta versão.]',
       '',
       'Para solo, dá para anexar a recomendação de calagem e adubação pelas tabelas de referência — CFSEMG, Boletim 100, Cerrado —, com a assinatura do agrônomo separada da do laudo.',
       '',
-      'O laudo sai em PDF, já com o número, e vai por e-mail para o cliente. [Na demonstração o envio de e-mail é simulado.] O modelo muda por matriz: analítico para fertilizantes, tecido vegetal para foliar; resultado abaixo do limite de quantificação sai como "< LQ".',
+      'O laudo sai em PDF, já com o número, pronto para enviar ao cliente; o botão Enviar ao cliente registra o envio para o e-mail do cadastro. [O disparo automático do e-mail ainda não está ligado, e na demonstração o envio é simulado: não prometa sem confirmar com a DSM.] O modelo muda por matriz: analítico para fertilizantes, tecido vegetal para foliar; resultado abaixo do limite de quantificação sai como "< LQ".',
     ].join('\n'));
   }
 
