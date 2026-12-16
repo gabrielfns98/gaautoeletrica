@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Indo para o pagamento…</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#07090d;color:#93a0b5;font:500 16px Inter,system-ui,sans-serif}</style>
+<script>
+// Página de passagem: conta o clique em "Comprar" da versão em pé (visita a
+// /comprar-em-pe no Vercel Web Analytics) e segue para o checkout da Kiwify.
+var CHECKOUT = 'LINK_KIWIFY_EM_PE';
+(function () {
+  var off = false;
+  try { off = localStorage.getItem('naoContar') === '1'; } catch (e) {}
+  if (!off) {
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    var s = document.createElement('script');
+    s.defer = true; s.src = '/_vercel/insights/script.js';
+    document.head.appendChild(s);
+  }
+  setTimeout(function () { location.replace(CHECKOUT); }, off ? 0 : 900);
+})();
+</script>
+</head>
+<body>
+<p>Indo para o pagamento… <a href="LINK_KIWIFY_EM_PE" style="color:#6aa3ff">toque aqui se não abrir</a></p>
+</body>
+</html>

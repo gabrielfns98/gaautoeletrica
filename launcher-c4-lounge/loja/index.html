@@ -125,8 +125,24 @@ summary:after{content:"+";color:var(--acc2);font-weight:400;font-size:24px;line-
 details[open] summary:after{transform:rotate(45deg)}
 details p{color:var(--mut);margin-top:12px;font-size:16px}
 details .shot{display:block;width:100%;height:auto;margin-top:14px;border-radius:12px}
-.offer .alt{margin-top:18px;font-size:15px;color:var(--mut)}
-.offer .alt a{color:#6aa3ff}
+/* escolha da tela ao comprar */
+.pick{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:rgba(3,5,8,.78);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.pick[hidden]{display:none}
+.pick-box{position:relative;width:100%;max-width:520px;background:#0e1420;border:1px solid #22304a;border-radius:22px;padding:30px 24px 24px;text-align:center}
+.pick-box h3{font-size:22px;font-weight:800;letter-spacing:-.01em;margin:0 30px}
+.pick-x{position:absolute;top:12px;right:12px;width:40px;height:40px;border:0;border-radius:50%;background:transparent;color:var(--mut);font-size:28px;cursor:pointer}
+.pick-opts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:22px}
+.opt{display:flex;flex-direction:column;align-items:center;gap:6px;padding:22px 12px 18px;border:1px solid var(--line);border-radius:16px;
+  background:var(--card);text-decoration:none;transition:border-color .15s ease,transform .15s ease}
+.opt:hover{border-color:var(--acc);transform:translateY(-2px)}
+.opt b{font-size:18px;color:var(--tx);margin-top:8px}
+.opt small{font-size:13px;color:var(--mut)}
+.scr{display:block;height:64px;display:grid;place-items:center}
+.scr i{display:block;border:3px solid var(--acc2);border-radius:6px;background:rgba(61,133,255,.15)}
+.scr.land i{width:86px;height:50px}
+.scr.port i{width:44px;height:62px}
+.pick-box p{color:var(--mut);font-size:14px;margin-top:16px}
 
 footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;border-top:1px solid rgba(255,255,255,.04)}
 
@@ -356,7 +372,6 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
         <p class="sub">Pagamento único. Acesso no seu e-mail assim que o pagamento é aprovado.</p>
         <a class="btn lg js-buy" href="#comprar" id="buy-main">Comprar agora</a>
         <div class="pay"><span>Pix</span><span>Cartão de crédito</span></div>
-        <p class="alt js-buy-v" hidden>Sua central tem tela em pé (estilo Tesla)? <a href="#">Compre a versão tela em pé</a></p>
       </div>
     </div>
   </section>
@@ -407,6 +422,18 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
   </div>
 </footer>
 
+<div class="pick" id="pick" hidden>
+  <div class="pick-box" role="dialog" aria-modal="true" aria-labelledby="pick-t">
+    <button class="pick-x" type="button" aria-label="Fechar">×</button>
+    <h3 id="pick-t">Como é a tela da sua central?</h3>
+    <div class="pick-opts">
+      <a class="opt" href="/comprar/"><span class="scr land"><i></i></span><b>Deitada</b><small>a mais comum</small></a>
+      <a class="opt" href="/comprar-em-pe/"><span class="scr port"><i></i></span><b>Em pé</b><small>estilo Tesla</small></a>
+    </div>
+    <p>Mesmo preço nas duas: R$ 49,90.</p>
+  </div>
+</div>
+
 <div class="dock" id="dock">
   <div class="p">R$ 49,90<small>Pix ou cartão</small></div>
   <a class="btn sm js-buy" href="#comprar">Comprar</a>
@@ -423,12 +450,21 @@ if (CHECKOUT) {
   });
 }
 
-// Versão tela em pé (estilo Tesla): produto separado na Kiwify. Vazio = links escondidos.
-var CHECKOUT_V = '';
-if (CHECKOUT_V) {
+// Versão tela em pé (estilo Tesla): produto separado na Kiwify (/comprar-em-pe).
+// Com ela ligada, o botão Comprar pergunta antes como é a tela da central.
+var VERTICAL = false; // liga quando comprar-em-pe tiver o link da Kiwify
+if (VERTICAL) {
+  var pick = document.getElementById('pick');
+  var closePick = function () { pick.hidden = true; };
+  document.querySelectorAll('.js-buy').forEach(function (a) {
+    a.addEventListener('click', function (e) { e.preventDefault(); pick.hidden = false; });
+  });
+  pick.addEventListener('click', function (e) { if (e.target === pick) closePick(); });
+  pick.querySelector('.pick-x').addEventListener('click', closePick);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePick(); });
   document.querySelectorAll('.js-buy-v').forEach(function (el) {
     el.hidden = false;
-    var a = el.querySelector('a'); a.href = CHECKOUT_V; a.rel = 'noopener';
+    var a = el.querySelector('a'); a.href = '/comprar-em-pe/'; a.rel = 'noopener';
   });
 }
 
