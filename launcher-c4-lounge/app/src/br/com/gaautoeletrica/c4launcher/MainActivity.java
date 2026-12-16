@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
 
         col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
-        col.addView(buildSpeedCard(), new LinearLayout.LayoutParams(-1, px(portrait ? 156 : 136)));
+        col.addView(buildSpeedCard(), new LinearLayout.LayoutParams(-1, px(portrait ? 156 : 148)));
 
         LinearLayout media = new LinearLayout(this);
         media.setOrientation(LinearLayout.HORIZONTAL);

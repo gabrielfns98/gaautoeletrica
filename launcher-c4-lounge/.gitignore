@@ -3,3 +3,4 @@ keystore/
 *.idsig
 .cache/
 dist/venda/
+__pycache__/

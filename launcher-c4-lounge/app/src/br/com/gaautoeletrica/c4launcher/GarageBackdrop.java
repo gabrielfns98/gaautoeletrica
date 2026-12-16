@@ -97,16 +97,17 @@ final class GarageBackdrop extends View {
         if (m == Prefs.CAR_RENDER) {
             int color = prefs.carColor();
             if (color > 0) {
-                // Outras cores: garage_render_on_<cor> / garage_render_off_<cor>.
+                // Outras cores: garage_render_on_<cor> / garage_render_off_<cor> (a apagada é opcional).
                 String key = Car.KEYS[color];
                 android.content.res.Resources r = c.getResources();
                 // Pacote da tabela de recursos (a edição do Onix muda o nome do app, não o dos recursos).
                 String pkg = r.getResourcePackageName(R.drawable.garage_render_on);
                 int on = r.getIdentifier("garage_render_on_" + key, "drawable", pkg);
                 int off = r.getIdentifier("garage_render_off_" + key, "drawable", pkg);
-                if (on != 0 && off != 0) {
-                    renderOff = decode(c, off);
+                if (on != 0) {
+                    // Sem a versão apagada (carros sem faróis acesos): a mesma imagem nas duas.
                     renderOn = decode(c, on);
+                    renderOff = off != 0 ? decode(c, off) : renderOn;
                 }
             }
             if (renderOff == null || renderOn == null) {
