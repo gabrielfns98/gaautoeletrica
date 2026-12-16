@@ -115,6 +115,42 @@ rep('''// aparece ao rolar''', '''// capa: troca o carro a cada 2,6 s
 
 // aparece ao rolar''' % ('[' + ', '.join("'%s'" % c for c in CARS) + ']'))
 
+rep("""
+        <div class="feat rv">
+          <div class="shot"><img src="img/classico.webp" alt="Visual Clássico com atalhos" loading="lazy" width="1280" height="720"></div>
+          <div class="txt">
+            <div class="n">VISUAL</div>
+            <h3>Três visuais e atalhos do seu jeito</h3>
+            <p>Escolha entre os visuais Garagem, Painel e Clássico, a cor de destaque e o app de cada atalho. Os apps da central continuam lá: rádio, Bluetooth, câmera de ré e configurações.</p>
+          </div>
+        </div>
+      </div>""", """
+      </div>
+      <div class="vis rv">
+        <div class="txt vis-txt">
+          <div class="n">VISUAL</div>
+          <h3>Três visuais e atalhos do seu jeito</h3>
+          <p>Escolha o visual da tela inicial, a cor de destaque e o app de cada atalho. Os apps da central continuam lá: rádio, Bluetooth, câmera de ré e configurações.</p>
+        </div>
+        <div class="vis-grid">
+          <figure><div class="shot"><img src="img/tela-5.webp" alt="Visual Garagem" loading="lazy" width="1280" height="720"></div>
+            <figcaption><b>Garagem</b>O seu carro no meio da tela</figcaption></figure>
+          <figure><div class="shot"><img src="img/painel-corolla.webp" alt="Visual Painel" loading="lazy" width="1280" height="720"></div>
+            <figcaption><b>Painel</b>Mapa, carro e música lado a lado</figcaption></figure>
+          <figure><div class="shot"><img src="img/classico.webp" alt="Visual Clássico" loading="lazy" width="1280" height="720"></div>
+            <figcaption><b>Clássico</b>Atalhos grandes, sem o carro</figcaption></figure>
+        </div>
+      </div>""")
+rep('/* carros */', """/* três visuais */
+.vis-txt{text-align:center;max-width:720px;margin:0 auto 30px}
+.vis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.vis-grid figure{margin:0}
+.vis-grid .shot{transform:none}
+.vis-grid figcaption{margin-top:12px;text-align:center;color:var(--mut);font-size:14px}
+.vis-grid figcaption b{display:block;color:var(--tx);font-size:17px;font-weight:700;margin-bottom:2px}
+/* carros */""")
+rep('  .garage{grid-template-columns:1fr 1fr;gap:10px}', '  .garage{grid-template-columns:1fr 1fr;gap:10px}\n  .vis-grid{grid-template-columns:1fr;gap:22px}')
+
 i = s.index('  <section id="carro">'); j = s.index('  <section id="como">')
 bloco = s[i:j]; s = s[:i] + s[j:]
 k = s.index('  <section id="funcoes">'); s = s[:k] + bloco + s[k:]

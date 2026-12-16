@@ -88,6 +88,13 @@ section{padding:70px 0}
   display:grid;place-items:center;background:rgba(61,133,255,.16);color:var(--acc2);font-weight:800;font-size:13px}
 .how b,details b{color:var(--tx);font-weight:600}
 
+/* três visuais */
+.vis-txt{text-align:center;max-width:720px;margin:0 auto 30px}
+.vis-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.vis-grid figure{margin:0}
+.vis-grid .shot{transform:none}
+.vis-grid figcaption{margin-top:12px;text-align:center;color:var(--mut);font-size:14px}
+.vis-grid figcaption b{display:block;color:var(--tx);font-size:17px;font-weight:700;margin-bottom:2px}
 /* carros */
 .garage{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .car{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0}
@@ -181,6 +188,7 @@ footer a{color:inherit}
   .shot{transform:none}
   .steps,.compat,.cars{grid-template-columns:1fr}
   .garage{grid-template-columns:1fr 1fr;gap:10px}
+  .vis-grid{grid-template-columns:1fr;gap:22px}
   .film-tag{top:8px;font-size:11px;padding:4px 10px}
   .car figcaption{font-size:14px;padding:9px 12px 11px}
   .dock{display:flex}
@@ -349,13 +357,20 @@ footer a{color:inherit}
           </div>
         </div>
 
-        <div class="feat rv">
-          <div class="shot"><img src="img/classico.webp" alt="Visual Clássico com atalhos" loading="lazy" width="1280" height="720"></div>
-          <div class="txt">
-            <div class="n">VISUAL</div>
-            <h3>Três visuais e atalhos do seu jeito</h3>
-            <p>Escolha entre os visuais Garagem, Painel e Clássico, a cor de destaque e o app de cada atalho. Os apps da central continuam lá: rádio, Bluetooth, câmera de ré e configurações.</p>
-          </div>
+      </div>
+      <div class="vis rv">
+        <div class="txt vis-txt">
+          <div class="n">VISUAL</div>
+          <h3>Três visuais e atalhos do seu jeito</h3>
+          <p>Escolha o visual da tela inicial, a cor de destaque e o app de cada atalho. Os apps da central continuam lá: rádio, Bluetooth, câmera de ré e configurações.</p>
+        </div>
+        <div class="vis-grid">
+          <figure><div class="shot"><img src="img/tela-5.webp" alt="Visual Garagem" loading="lazy" width="1280" height="720"></div>
+            <figcaption><b>Garagem</b>O seu carro no meio da tela</figcaption></figure>
+          <figure><div class="shot"><img src="img/painel-corolla.webp" alt="Visual Painel" loading="lazy" width="1280" height="720"></div>
+            <figcaption><b>Painel</b>Mapa, carro e música lado a lado</figcaption></figure>
+          <figure><div class="shot"><img src="img/classico.webp" alt="Visual Clássico" loading="lazy" width="1280" height="720"></div>
+            <figcaption><b>Clássico</b>Atalhos grandes, sem o carro</figcaption></figure>
         </div>
       </div>
     </div>
