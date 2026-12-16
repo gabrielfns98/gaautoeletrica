@@ -34,6 +34,7 @@ import Usuarios from './pages/Usuarios';
 import Auditoria from './pages/Auditoria';
 import Cadastros from './pages/cadastros';
 import Configuracoes from './pages/Configuracoes';
+import Duvidas from './pages/Duvidas';
 import { rota } from './base';
 import { adiado } from './escopo';
 
@@ -53,6 +54,17 @@ function Protegido({ modulo, children }: { modulo: Modulo; children: ReactElemen
 }
 
 export default function LimsApp() {
+  return (
+    <Routes>
+      {/* Pública: é o link que a DSM manda ao laboratório. Abre sem
+          login e sem carregar a demonstração. */}
+      <Route path="duvidas" element={<Duvidas />} />
+      <Route path="*" element={<Sistema />} />
+    </Routes>
+  );
+}
+
+function Sistema() {
   return (
     <BancadaProvider>
       <Routes>

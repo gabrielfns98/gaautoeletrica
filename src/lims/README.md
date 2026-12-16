@@ -220,6 +220,7 @@ Três caminhos, intercambiáveis pela mesma interface `FontePh`:
 | `/lab/usuarios` | Usuários e matriz de permissões por módulo × ação |
 | `/lab/auditoria` | Trilha de auditoria com exportação em CSV |
 | `/lab/configuracoes` | Unidade, catálogo de ensaios, critérios metrológicos, aparência |
+| `/lab/duvidas` | **Perguntas frequentes**, pública: abre sem login e sem a demonstração. É o link que vai ao laboratório (`/duvidas` no build próprio) |
 
 ---
 
