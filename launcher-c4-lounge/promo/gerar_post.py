@@ -24,7 +24,8 @@ T36 = font('Inter-SemiBold.otf', 36)
 put_text(f, 'Launcher para a central Android do carro', T36, W / 2, 222, 9, 0, (0.72, 0.78, 0.88), align='center')
 # lista de funções em duas colunas
 items = ['Waze e Maps no mapa', 'Consumo em km/L (OBD2)', 'Histórico de viagens', 'Música do celular',
-         'Seu Onix na tela' if ONIX else 'Seu carro em 3D, na sua cor', 'Três visuais e atalhos']
+         'Hatch ou sedã, 6 cores' if ONIX else 'Seu carro em 3D, na sua cor',
+         'Também para tela em pé' if ONIX else 'Três visuais e atalhos']
 T30 = font('Inter-SemiBold.otf', 30)
 for i, it in enumerate(items):
     c, r = i % 2, i // 2
