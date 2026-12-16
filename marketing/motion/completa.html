@@ -1,0 +1,1409 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Safra LIMS — apresentação completa</title>
+<!--
+  Vídeo de apresentação completa do Safra LIMS, software da DSM
+  Tecnologia Científica, para mandar a quem ainda não viu o sistema.
+
+  Segue um pedido de solo pelas oito etapas do fluxo (recepção,
+  etiquetas, planilhas, bancada, resultados, liberação, laudo e
+  arquivo), com texto na tela explicando cada passo, e depois a
+  qualidade, a gestão, os cadastros e a implantação. Sem narração.
+
+  As telas vêm de capturar-completa.mjs (assets/completa/); as logos e
+  os contatos da DSM, de assets/marca/. Nada disso vai ao repositório.
+
+  Como comercial.html, é uma linha do tempo determinística: renderizar(t)
+  desenha o instante t e devolve uma promessa que só resolve quando as
+  imagens daquele quadro estão decodificadas. renderizar.mjs chama a
+  função quadro a quadro (--pagina completa.html).
+
+  No navegador: ?t=23.5 mostra um instante; ?tocar toca em tempo real.
+
+  Os textos só dizem o que o sistema faz de fato e foi conferido nas
+  telas: nada de verificação pública do laudo, e-mail automático ou
+  leitura direta do equipamento.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@300;400;500;600&family=Lexend:wght@400;500;600;700&display=block">
+<script src="assets/completa/manifesto.js"></script>
+<script src="assets/marca/contatos.js"></script>
+<style>
+  :root {
+    --navy: #10293a;
+    --navy-texto: #253d4d;
+    --teal: #16b3a3;
+    --teal-escuro: #0f7f74;
+    --teal-titulo: #0f5566;
+    --cinza: #5b6f7c;
+    --cinza-claro: #8a9ca6;
+    --linha: #d8e4e7;
+    --fundo: #f3f7f8;
+    --serif: "Instrument Serif", Georgia, serif;
+    --sans: "Lexend", system-ui, sans-serif;
+    --ui: "Inter", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: var(--fundo); }
+  body { font-family: var(--sans); color: var(--navy); -webkit-font-smoothing: antialiased; }
+  #palco { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  .abs { position: absolute; }
+  .centro { position: absolute; left: 0; right: 0; display: flex; justify-content: center; text-align: center; }
+  b { font-weight: inherit; color: var(--teal); }
+  svg.ic { fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- fundo ---------- */
+  #fundo { position: absolute; inset: 0; overflow: hidden; background: linear-gradient(180deg, #f6fafb 0%, #eef4f5 100%); }
+  .brilho { position: absolute; border-radius: 50%; }
+  #b1 { left: -360px; top: -420px; width: 1400px; height: 1200px;
+        background: radial-gradient(closest-side, rgba(22, 179, 163, 0.12), rgba(22, 179, 163, 0)); }
+  #b2 { left: 1000px; top: 420px; width: 1500px; height: 1200px;
+        background: radial-gradient(closest-side, rgba(20, 136, 166, 0.10), rgba(20, 136, 166, 0)); }
+  #grade { position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(16, 41, 58, 0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(16, 41, 58, 0.04) 1px, transparent 1px);
+    background-size: 56px 56px; background-position: 8px 4px;
+    -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 20%, transparent 100%);
+            mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 20%, transparent 100%); }
+  #grao { position: absolute; inset: 0; opacity: 0.4; }
+
+  /* ---------- abertura e marca ---------- */
+  #ab-apresenta { top: 590px; font: 600 18px/1 var(--sans); letter-spacing: 0.42em; padding-left: 0.42em;
+                  text-transform: uppercase; color: var(--cinza); }
+  #dsm { left: 0; top: 0; height: 100px; width: auto; transform-origin: 0 0; }
+  #marca { left: 0; top: 0; font: 400 230px/1 var(--serif); letter-spacing: -0.015em; color: var(--navy);
+           white-space: nowrap; transform-origin: 0 0; }
+  #marca span { display: inline-block; }
+  #marca .sufixo { margin-left: 0.14em; font: 600 0.28em/1 var(--sans); letter-spacing: 0.14em; color: var(--teal); }
+  #marca-rotulo { top: 650px; font: 600 30px/1 var(--sans); text-transform: uppercase; color: var(--teal-titulo); }
+  #marca-dsm { top: 716px; align-items: center; gap: 18px; font: 400 30px/1 var(--sans); color: var(--cinza); }
+  #marca-dsm img { height: 56px; width: auto; }
+
+  /* ---------- o fluxo, na abertura ---------- */
+  #in-titulo { top: 330px; font: 700 66px/1.1 var(--sans); letter-spacing: -0.02em; color: var(--navy); }
+  #in-sub { top: 430px; font: 400 28px/1.45 var(--sans); color: var(--cinza); }
+  .grupo { position: absolute; top: 664px; }
+  .grupo i { display: block; height: 11px; border: 2px solid #9fd9d1; border-top: 0; border-radius: 0 0 6px 6px; }
+  .grupo span { display: block; margin-top: 14px; text-align: center; font: 600 15px/1 var(--sans); letter-spacing: 0.14em;
+                text-transform: uppercase; color: var(--teal-escuro); white-space: nowrap; }
+
+  /* ---------- setas do fluxo ---------- */
+  #setas { left: 0; top: 50px; overflow: visible; }
+  #setas text { font: 600 19px var(--sans); }
+
+  /* ---------- textos à esquerda da janela ---------- */
+  .bloco { position: absolute; left: 120px; top: 206px; width: 548px; }
+  .bloco .olho { font: 600 17px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--teal-escuro); }
+  .bloco .titulo { margin-top: 22px; font: 700 52px/1.1 var(--sans); letter-spacing: -0.02em; color: var(--navy); text-wrap: balance; }
+  .bloco ul { margin-top: 34px; list-style: none; display: flex; flex-direction: column; gap: 22px; }
+  .bloco li { position: relative; padding-left: 32px; font: 400 25px/1.42 var(--sans); color: var(--navy-texto); text-wrap: pretty; }
+  .bloco li > i { position: absolute; left: 1px; top: 11px; width: 14px; height: 14px; border-radius: 50%;
+                  border: 2.5px solid var(--teal); background: var(--teal); }
+  .bloco li.citacao { font: 400 33px/1.25 var(--serif); color: var(--teal-titulo); }
+  .bloco li.citacao > i { top: 12px; }
+
+  /* ---------- rodapé ---------- */
+  #rodape-marca { left: 120px; top: 1003px; display: flex; align-items: center; gap: 14px; }
+  #rodape-marca .nome { font: 400 36px/1 var(--serif); color: var(--navy); }
+  #rodape-marca .sufixo { margin-left: 7px; font: 600 12px/1 var(--sans); letter-spacing: 0.14em; color: var(--teal); }
+  #rodape-marca .sep { width: 1px; height: 26px; background: var(--linha); }
+  #rodape-marca .de { display: flex; align-items: center; gap: 12px; font: 500 16px/1 var(--sans); color: var(--cinza); }
+  #rodape-marca img { height: 38px; width: auto; }
+  #aviso { top: 1036px; left: 760px; right: 90px; justify-content: flex-end; font: 300 14px/1 var(--ui); color: var(--cinza-claro); }
+
+  /* ---------- janela do sistema ---------- */
+  #janela { left: 730px; top: 186px; width: 1100px; height: 727.5px; border-radius: 16px; overflow: hidden;
+            background: #f5f8fa; border: 1px solid #d3dee2; transform-origin: 50% 100%;
+            box-shadow: 0 50px 100px -30px rgba(16, 41, 58, 0.32), 0 18px 36px -18px rgba(16, 41, 58, 0.18); }
+  #barra { position: relative; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px;
+           background: #e9eef0; border-bottom: 1px solid #d6e0e3; }
+  #barra i { width: 12px; height: 12px; border-radius: 50%; }
+  #barra i:nth-child(1) { background: #ff5f57; }
+  #barra i:nth-child(2) { background: #febc2e; }
+  #barra i:nth-child(3) { background: #28c840; }
+  #barra-titulo { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 5px 16px;
+                  border-radius: 6px; background: rgba(255, 255, 255, 0.75); font: 500 12.5px/1 var(--ui);
+                  color: var(--cinza); white-space: nowrap; }
+  #tela { position: relative; width: 1100px; height: 687.5px; overflow: hidden; background: #f5f8fa; }
+  #quadros { position: absolute; inset: 0; z-index: 0; }
+  .quadro { position: absolute; left: 0; top: 0; width: 1100px; transform-origin: 0 0; }
+  .quadro img { position: absolute; left: 0; top: 0; }
+  .quadro.pdf { background: #d5dde0; }
+  .quadro.pdf img { box-shadow: 0 12px 34px rgba(16, 41, 58, 0.22); }
+  #foco { position: absolute; border-radius: 12px; box-shadow: 0 0 0 4000px rgba(16, 41, 58, 0.34); }
+  #anel { position: absolute; left: 0; top: 0; overflow: visible; filter: drop-shadow(0 0 10px rgba(22, 179, 163, 0.55)); }
+  #cursor { position: absolute; left: 0; top: 0; width: 30px; height: 30px; transform-origin: 4px 3px;
+            filter: drop-shadow(0 4px 6px rgba(16, 41, 58, 0.35)); }
+  #onda { position: absolute; left: 0; top: 0; width: 80px; height: 80px; border-radius: 50%;
+          border: 3px solid rgba(22, 179, 163, 0.9); background: rgba(22, 179, 163, 0.18); }
+
+  /* ---------- arquivo do laudo ---------- */
+  #arquivo { left: 676px; top: 846px; display: flex; align-items: center; gap: 18px; padding: 16px 26px 16px 18px;
+             border-radius: 18px; background: #fff; border: 1px solid var(--linha);
+             box-shadow: 0 30px 60px -18px rgba(16, 41, 58, 0.35); }
+  .doc { position: relative; width: 42px; height: 52px; border-radius: 6px; background: #eef3f4; border: 1px solid #d9e2e5; }
+  .doc::before { content: ""; position: absolute; left: 9px; right: 9px; top: 11px; height: 3px; border-radius: 2px;
+                 background: #c4d0d4; box-shadow: 0 7px 0 #c4d0d4, 0 14px 0 #c4d0d4; }
+  .doc em { position: absolute; left: -7px; bottom: 7px; padding: 3px 5px 2px; border-radius: 3px; background: #d6453d;
+            font: 700 10px/1 var(--sans); font-style: normal; color: #fff; }
+  .arquivo-texto { display: flex; flex-direction: column; gap: 7px; }
+  .arquivo-texto strong { font: 600 20px/1 var(--sans); color: var(--navy); }
+  .arquivo-texto span { font: 400 15px/1 var(--sans); color: var(--cinza); }
+  #arquivo > svg { width: 30px; height: 30px; margin-left: 6px; }
+
+  /* ---------- etapa 4: a bancada ---------- */
+  .cena-olho { font: 600 17px/1 var(--sans); letter-spacing: 0.16em; text-transform: uppercase; color: var(--teal-escuro); }
+  .cena-titulo { font: 700 54px/1.1 var(--sans); letter-spacing: -0.02em; color: var(--navy); }
+  .cena-sub { font: 400 26px/1.4 var(--sans); color: var(--cinza); }
+  #ban-olho { left: 120px; top: 150px; }
+  #ban-titulo { left: 120px; top: 180px; }
+  #ban-sub { left: 120px; top: 254px; }
+  .ban-rot { position: absolute; top: 328px; font: 600 15px/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase;
+             color: var(--teal-escuro); white-space: nowrap; }
+  .ban-linha { position: absolute; left: 120px; width: 1680px; height: 104px; border-radius: 18px; background: #fff;
+               border: 1px solid var(--linha); box-shadow: 0 18px 40px -26px rgba(16, 41, 58, 0.35); }
+  .ban-linha > div { position: absolute; top: 0; height: 102px; display: flex; flex-direction: column; justify-content: center; }
+  .ban-eq { left: 28px; width: 420px; flex-direction: row !important; align-items: center; justify-content: flex-start !important; gap: 18px; }
+  .ban-eq .bola { width: 58px; height: 58px; flex: none; border-radius: 50%; background: #e1f4f1; display: grid; place-items: center; }
+  .ban-eq .bola svg { width: 30px; height: 30px; stroke: var(--teal-escuro); }
+  .ban-eq strong { display: block; font: 600 26px/1.15 var(--sans); color: var(--navy); }
+  .ban-eq span { display: block; margin-top: 6px; font: 400 19px/1.2 var(--sans); color: var(--cinza); }
+  .ban-seta { width: 36px; align-items: center; }
+  .ban-seta svg { width: 30px; height: 30px; stroke: var(--cinza-claro); }
+  .ban-leit { left: 540px; width: 250px; font: 700 34px/1 var(--sans); color: var(--navy); white-space: nowrap; }
+  .ban-form { left: 860px; width: 480px; }
+  .ban-form strong { font: 600 26px/1.2 var(--sans); color: var(--teal-titulo); white-space: nowrap; }
+  .ban-form span { margin-top: 8px; font: 400 18px/1.2 var(--sans); color: var(--cinza); }
+  .ban-res { left: 1400px; width: 252px; top: 16px !important; height: 70px !important; border-radius: 14px; background: var(--teal);
+             align-items: center; color: #fff; white-space: nowrap; box-shadow: 0 14px 28px -16px rgba(22, 179, 163, 0.8); }
+  .ban-res p { font: 400 19px/1 var(--sans); }
+  .ban-res p strong { margin: 0 6px; font: 700 31px/1 var(--sans); }
+  #ban-nota { left: 120px; top: 842px; width: 1680px; height: 92px; border-radius: 18px; background: rgba(22, 179, 163, 0.09);
+              display: flex; align-items: center; gap: 22px; padding: 0 30px; font: 400 22px/1.4 var(--sans); color: var(--cinza); }
+  #ban-nota strong { font-weight: 600; color: var(--navy); }
+  #ban-nota .bola { width: 54px; height: 54px; flex: none; border-radius: 50%; background: #fff; display: grid; place-items: center; }
+  #ban-nota .bola svg { width: 28px; height: 28px; stroke: var(--teal-escuro); }
+
+  /* ---------- gestão (mosaico) ---------- */
+  #mo-titulo { top: 62px; font: 700 56px/1.1 var(--sans); letter-spacing: -0.02em; color: var(--navy); }
+  .mini { position: absolute; width: 500px; }
+  .mini .tela-mini { position: relative; width: 500px; height: 334.5px; border-radius: 14px; overflow: hidden;
+                     background: #fff; border: 1px solid #d3dee2; box-shadow: 0 30px 60px -28px rgba(16, 41, 58, 0.35); }
+  .mini .barra-mini { height: 22px; display: flex; align-items: center; gap: 6px; padding: 0 10px; background: #e9eef0;
+                      border-bottom: 1px solid #d6e0e3; }
+  .mini .barra-mini i { width: 8px; height: 8px; border-radius: 50%; background: #c7d2d6; }
+  .mini .vista-mini { position: absolute; left: 0; top: 22px; right: 0; bottom: 0; overflow: hidden; }
+  .mini .vista-mini img { position: absolute; left: 0; top: 0; width: 500px; }
+  .mini h3 { margin-top: 16px; display: flex; align-items: center; gap: 10px; font: 600 24px/1.2 var(--sans); color: var(--navy); }
+  .mini h3::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--teal); }
+  .mini p { margin-top: 6px; padding-left: 20px; font: 400 19px/1.3 var(--sans); color: var(--cinza); }
+
+  /* ---------- implantação ---------- */
+  #im-olho { top: 228px; }
+  #im-titulo { top: 262px; font-size: 64px; }
+  #im-sub { top: 358px; }
+  #im-linha { left: 330px; top: 578px; width: 1260px; height: 4px; border-radius: 2px; background: #bfe7e2; transform-origin: 0 50%; }
+  .im-passo { position: absolute; top: 530px; width: 380px; text-align: center; }
+  .im-passo .bola { margin: 0 auto; width: 100px; height: 100px; border-radius: 50%; background: var(--teal); display: grid; place-items: center;
+                    box-shadow: 0 0 0 10px var(--fundo), 0 18px 36px -16px rgba(22, 179, 163, 0.7); }
+  .im-passo .bola svg { width: 44px; height: 44px; stroke: #fff; }
+  .im-passo h3 { margin-top: 34px; font: 600 30px/1.2 var(--sans); color: var(--navy); }
+  .im-passo p { margin: 14px auto 0; width: 340px; font: 400 22px/1.45 var(--sans); color: var(--cinza); }
+
+  /* ---------- encerramento ---------- */
+  #fim-anel { left: 1390px; top: -330px; width: 760px; height: 760px; border-radius: 50%; border: 110px solid #dcefed; }
+  #fim-logo { left: 120px; top: 110px; height: 74px; width: auto; }
+  #fim-l1 { left: 120px; top: 230px; font: 700 100px/1.12 var(--sans); letter-spacing: -0.025em; color: var(--navy); white-space: nowrap; }
+  #fim-sub { left: 120px; top: 372px; width: 1300px; font: 400 31px/1.45 var(--sans); color: var(--cinza); }
+  .fim-link { position: absolute; top: 500px; width: 820px; height: 150px; border-radius: 26px; background: #fff; border: 1px solid var(--linha);
+              box-shadow: 0 30px 60px -30px rgba(16, 41, 58, 0.35); display: flex; align-items: center; gap: 28px; padding: 0 40px; }
+  .fim-link .bola { width: 76px; height: 76px; flex: none; border-radius: 50%; background: #e1f4f1; display: grid; place-items: center; }
+  .fim-link .bola svg { width: 38px; height: 38px; stroke: var(--teal-escuro); }
+  .fim-link span { display: block; font: 500 22px/1.2 var(--sans); color: var(--cinza); }
+  .fim-link strong { display: block; margin-top: 10px; font: 600 36px/1.1 var(--sans); letter-spacing: -0.01em; color: var(--navy); white-space: nowrap; }
+  #fim-link1 { left: 120px; }
+  #fim-link2 { left: 980px; }
+  #fim-cartao { left: 120px; top: 800px; width: 1680px; height: 196px; border-radius: 30px; background: #0f2a3d;
+                display: flex; align-items: center; gap: 40px; padding: 0 64px; }
+  #fim-cartao img { height: 92px; width: auto; }
+  #fim-cartao .software { flex: 1; padding-left: 40px; border-left: 1px solid rgba(255, 255, 255, 0.18);
+                          font: 400 26px/1.4 var(--sans); color: rgba(255, 255, 255, 0.78); }
+  #fim-cartao .software strong { font-weight: 600; color: #fff; }
+  .contatos { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; }
+  .contatos strong { font: 600 42px/1 var(--sans); color: #2fd1bf; letter-spacing: -0.01em; }
+  .contatos span { font: 400 27px/1 var(--sans); color: #fff; }
+</style>
+</head>
+<body>
+<div id="palco">
+  <div id="fundo">
+    <div class="brilho" id="b1"></div>
+    <div class="brilho" id="b2"></div>
+    <div id="grade"></div>
+    <div id="grao"></div>
+  </div>
+
+  <p class="centro" id="ab-apresenta"><span>apresenta</span></p>
+  <img class="abs" id="dsm" src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica">
+
+  <div class="abs" id="marca" aria-label="Safra LIMS"><span>S</span><span>a</span><span>f</span><span>r</span><span>a</span><span class="sufixo">LIMS</span></div>
+  <p class="centro" id="marca-rotulo"><span>Gestão laboratorial</span></p>
+  <p class="centro" id="marca-dsm"><span>um software</span><img src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica"></p>
+
+  <h1 class="centro" id="in-titulo"><span>Do pedido ao laudo, em <b>oito etapas</b></span></h1>
+  <p class="centro" id="in-sub"><span>Acompanhe um pedido de análise de solo, da recepção ao arquivo, nas telas reais do sistema.</span></p>
+  <div id="grupos"></div>
+
+  <svg class="abs" id="setas" width="1920" height="60"></svg>
+
+  <div id="blocos"></div>
+
+  <div class="abs" id="rodape-marca">
+    <span class="nome">Safra<span class="sufixo">LIMS</span></span>
+    <span class="sep"></span>
+    <span class="de">um software <img src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica"></span>
+  </div>
+  <p class="centro" id="aviso"><span>Telas reais do sistema · dados fictícios de demonstração</span></p>
+
+  <div class="abs" id="janela">
+    <div id="barra"><i></i><i></i><i></i><span id="barra-titulo">Safra LIMS</span></div>
+    <div id="tela">
+      <div id="quadros"></div>
+      <div class="abs" id="foco"></div>
+      <svg id="anel" width="1100" height="687.5">
+        <rect id="anel-r" pathLength="1" rx="12" ry="12" fill="none" stroke="#16b3a3" stroke-width="3.5"
+              stroke-dasharray="1 1" stroke-dashoffset="1"/>
+      </svg>
+      <div id="onda"></div>
+      <svg id="cursor" viewBox="0 0 30 30" aria-hidden="true">
+        <path d="M5 3 L5 24 L10.5 19 L14.2 27.2 L18 25.6 L14.4 17.6 L22 17.4 Z" fill="#fff" stroke="#10293a"
+              stroke-width="1.8" stroke-linejoin="round"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="abs" id="arquivo">
+    <div class="doc"><em>PDF</em></div>
+    <div class="arquivo-texto">
+      <strong id="arquivo-nome">laudo.pdf</strong>
+      <span>Assinado pelo responsável técnico</span>
+    </div>
+    <svg viewBox="0 0 30 30" aria-hidden="true">
+      <circle cx="15" cy="15" r="14" fill="#e1f4f1" stroke="#16b3a3" stroke-width="1.5"/>
+      <path d="M9.5 15.5l3.8 3.8L21 11.5" fill="none" stroke="#0f8f82" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+
+  <!-- Etapa 4: o que sai de cada equipamento e vira resultado. -->
+  <p class="abs cena-olho" id="ban-olho">Etapa 4 · Análise na bancada</p>
+  <h2 class="abs cena-titulo" id="ban-titulo">Cada equipamento dá <b>uma leitura</b></h2>
+  <p class="abs cena-sub" id="ban-sub">O analista anota o que o equipamento mostra; a fórmula do laboratório faz a conta.</p>
+  <div id="ban-cabecalho"></div>
+  <div id="ban-linhas"></div>
+  <div class="abs" id="ban-nota">
+    <span class="bola" data-icone="sliders"></span>
+    <p><strong>As fórmulas são do laboratório e ficam em Cadastros › Fórmulas.</strong>
+       A leitura fica gravada junto com o resultado, e a conta pode ser conferida a qualquer momento.</p>
+  </div>
+
+  <h2 class="centro" id="mo-titulo"><span>E a <b>gestão</b> do laboratório</span></h2>
+  <div id="mosaico"></div>
+
+  <p class="centro cena-olho" id="im-olho"><span>Próximos passos</span></p>
+  <h2 class="centro cena-titulo" id="im-titulo"><span>Como <b>começamos</b></span></h2>
+  <p class="centro cena-sub" id="im-sub"><span>Uma implantação em quatro etapas, com os dados e o jeito de trabalhar do seu laboratório.</span></p>
+  <div class="abs" id="im-linha"></div>
+  <div id="im-passos"></div>
+
+  <div class="abs" id="fim-anel"></div>
+  <img class="abs" id="fim-logo" src="assets/marca/logo-dsm-cor-recorte.svg" alt="DSM Tecnologia Científica">
+  <h2 class="abs" id="fim-l1">Ficou alguma <b>dúvida</b>?</h2>
+  <p class="abs" id="fim-sub">As perguntas mais comuns já estão respondidas, e o sistema fica aberto para você conhecer.</p>
+  <div class="fim-link" id="fim-link1">
+    <span class="bola" data-icone="duvida"></span>
+    <div><span>Perguntas e respostas</span><strong>safra-lims.vercel.app/duvidas</strong></div>
+  </div>
+  <div class="fim-link" id="fim-link2">
+    <span class="bola" data-icone="monitor"></span>
+    <div><span>Demonstração do sistema</span><strong>safra-lims.vercel.app</strong></div>
+  </div>
+  <div class="abs" id="fim-cartao">
+    <img src="assets/marca/logo-dsm-branco-recorte.svg" alt="DSM Tecnologia Científica">
+    <p class="software"><strong>Safra LIMS</strong> é um software da<br>DSM Tecnologia Científica.</p>
+    <div class="contatos">
+      <strong id="contato-telefone"></strong>
+      <span id="contato-email"></span>
+      <span id="contato-site"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+
+const FPS = 30;
+const M = window.MANIFESTO;
+
+/* ============================================================
+   Curvas e utilitários
+   ============================================================ */
+
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const seg = (t, a, b) => clamp((t - a) / (b - a));
+const mix = (a, b, k) => a + (b - a) * k;
+const desacelera = (k) => 1 - Math.pow(1 - k, 3);
+const acelera = (k) => k * k * k;
+const suave = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+const assenta = (k) => (k >= 1 ? 1 : 1 - Math.pow(2, -10 * k));
+const mola = (k) => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };
+
+function estilo(no, { o = 1, x = 0, y = 0, s = 1, b = 0 } = {}) {
+  no.style.opacity = o.toFixed(4);
+  no.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  no.style.transform = `translate(${x.toFixed(2)}px, ${y.toFixed(2)}px) scale(${s.toFixed(5)})`;
+  no.style.filter = b > 0.05 ? `blur(${b.toFixed(2)}px)` : 'none';
+}
+function ciclo(no, t, a, b, c, d, { dy = 26, dySai = -14, desfoque = 8 } = {}) {
+  const ki = desacelera(seg(t, a, b));
+  const ko = acelera(seg(t, c, d));
+  estilo(no, { o: ki * (1 - ko), y: (1 - ki) * dy + ko * dySai, b: (1 - ki) * desfoque + ko * desfoque * 0.7 });
+}
+function hex(c) { const n = parseInt(c.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function mixCor(a, b, k) {
+  const [r1, g1, b1] = hex(a); const [r2, g2, b2] = hex(b);
+  return `rgb(${Math.round(mix(r1, r2, k))}, ${Math.round(mix(g1, g2, k))}, ${Math.round(mix(b1, b2, k))})`;
+}
+
+/* Ícones (traço do lucide, o mesmo do sistema). */
+const ICONES = {
+  activity: '<path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/>',
+  scale: '<path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10"/><path d="M12 3v18"/><path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/>',
+  tubo: '<path d="M14.5 2v17.5c0 1.4-1.1 2.5-2.5 2.5c-1.4 0-2.5-1.1-2.5-2.5V2"/><path d="M8.5 2h7"/><path d="M14.5 16h-5"/>',
+  gauge: '<path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  seta: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  sliders: '<line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/>',
+  prancheta: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/>',
+  engrenagem: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+  capelo: '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
+  foguete: '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/><path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/><path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/><path d="M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/>',
+  duvida: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+  monitor: '<path d="M10 7.75a.75.75 0 0 1 1.142-.638l3.664 2.249a.75.75 0 0 1 0 1.278l-3.664 2.25a.75.75 0 0 1-1.142-.64z"/><path d="M12 17v4"/><path d="M8 21h8"/><rect x="2" y="3" width="20" height="14" rx="2"/>',
+};
+const icone = (nome) => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${ICONES[nome]}</svg>`;
+
+/* ============================================================
+   Janela: telas, câmera, cursor
+   ============================================================ */
+
+const W_TELA = 1100;
+const H_TELA = 687.5;
+const CHEIA = { x: 0, y: 0, w: W_TELA, h: H_TELA };
+const B = (x, y, w, h) => ({ x, y, w, h });
+const ehPdf = (nome) => nome.startsWith('laudo-pdf');
+
+/** Onde a imagem fica dentro da janela. O PDF entra num visualizador, na largura. */
+function geometria(nome) {
+  const m = M[nome];
+  if (!m) throw new Error(`tela sem captura: ${nome}`);
+  if (ehPdf(nome)) {
+    const margem = 40;
+    const f = (W_TELA - 2 * margem) / m.largura;
+    return { f, x: margem, y: margem, w: m.largura * f, h: m.altura * f, total: m.altura * f + 2 * margem };
+  }
+  const f = W_TELA / m.largura;
+  return { f, x: 0, y: 0, w: W_TELA, h: m.altura * f, total: m.altura * f };
+}
+
+/** Caixa de um elemento da captura (pelo nome, ou em pixels da captura), em coordenadas do quadro. */
+function caixaNoQuadro(nome, chave) {
+  const g = geometria(nome);
+  const c = typeof chave === 'string' ? M[nome].caixas[chave] : chave;
+  if (!c) throw new Error(`caixa que não existe: ${nome} › ${chave}`);
+  return { x: g.x + c.x * g.f, y: g.y + c.y * g.f, w: c.w * g.f, h: c.h * g.f };
+}
+
+function limitar(nome, v) {
+  const g = geometria(nome);
+  return { x: clamp(v.x, 0, W_TELA - v.w), y: clamp(v.y, 0, Math.max(0, g.total - v.h)), w: v.w, h: v.h };
+}
+/** Câmera centrada num ponto da captura, com o zoom pedido. */
+function mirar(nome, cx, cy, zoom) {
+  const g = geometria(nome);
+  const w = W_TELA / zoom;
+  const h = H_TELA / zoom;
+  return limitar(nome, { x: g.x + cx * g.f - w / 2, y: g.y + cy * g.f - h / 2, w, h });
+}
+/** Câmera que enquadra uma caixa sem sair do quadro. */
+function enquadrar(nome, chave, zoom) {
+  const d = caixaNoQuadro(nome, chave);
+  const cabe = Math.min((0.8 * W_TELA) / d.w, (0.74 * H_TELA) / d.h);
+  const s = Math.max(1, Math.min(zoom, cabe));
+  const w = W_TELA / s;
+  const h = H_TELA / s;
+  return limitar(nome, { x: d.x + d.w / 2 - w / 2, y: d.y + d.h / 2 - h / 2, w, h });
+}
+const entreVistas = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), w: mix(a.w, b.w, k), h: mix(a.h, b.h, k) });
+const aproxima = (v, f) => ({ x: v.x + (v.w - v.w / f) / 2, y: v.y + (v.h - v.h / f) / 2, w: v.w / f, h: v.h / f });
+
+/* ============================================================
+   Roteiro
+   ============================================================ */
+
+const NUMERO = M['laudo-pdf'].numero;
+
+/* As cenas, em ordem. As do tipo "plano" acontecem na janela do sistema:
+   `quadro` é a tela; `trocas` põem outra tela por cima no instante t (a
+   tela depois do clique); `seq` é uma sequência quadro a quadro (a busca
+   do cliente, a digitação). Câmera, destaques e cursor usam tempo
+   relativo ao início do plano. Caixas são as do manifesto, ou B(x, y, w,
+   h) em pixels da captura (1280 de largura). */
+const CENAS = [
+  { tipo: 'abertura', id: 'abertura', dur: 7.0 },
+  { tipo: 'fluxo', id: 'fluxo', dur: 13.5 },
+
+  { tipo: 'plano', id: 'painel', quadro: 'painel', dur: 11, barra: 'Painel',
+    camera: [[0, CHEIA], [3.6, CHEIA], [4.8, () => mirar('painel', 768, 330, 1.25)]],
+    destaques: [
+      { caixa: 'indicadores', ini: 4.9, fim: 7.6 },
+      { caixa: B(288, 381, 960, 66), ini: 7.6, fim: 11 },
+    ] },
+
+  /* Etapa 1 · Recepção */
+  { tipo: 'plano', id: 'recepcao', quadro: 'recepcao', dur: 9.2, barra: 'Recepção',
+    seq: { nome: 'busca', ini: 3.45, fim: 6.6 },
+    camera: [[0, CHEIA], [0.9, CHEIA], [2.1, () => mirar('recepcao', 574, 420, 1.45)], [3.5, () => enquadrar('busca', 'popover', 1.85)]],
+    destaques: [{ caixa: 'grupo', ini: 1.3, fim: 2.9 }],
+    cursor: { aparece: 2.0, some: 8.7, de: [620, 560], pontos: [[3.1, ['recepcao', 'cliente']], [7.7, ['busca', 'opcao']]], cliques: [3.3, 8.0] } },
+  { tipo: 'plano', id: 'recepcao-pronta', quadro: 'recepcao-pronta', dur: 7.2, barra: 'Recepção',
+    camera: [[0, () => mirar('recepcao-pronta', 574, 290, 1.45)], [3.4, () => mirar('recepcao-pronta', 574, 290, 1.45)],
+      [4.6, () => mirar('recepcao-pronta', 574, 640, 1.3)]],
+    destaques: [
+      { caixa: 'cliente', ini: 0.5, fim: 2.0 },
+      { caixa: 'quantidade', ini: 2.0, fim: 3.5 },
+      { caixa: B(309, 580, 532, 220), ini: 4.8, fim: 7.2 },
+    ] },
+  { tipo: 'plano', id: 'protocolar', quadro: 'recepcao-protocolar', dur: 9, barra: 'Recepção',
+    trocas: [{ quadro: 'recepcao-aviso', t: 4.4 }],
+    camera: [[0, () => mirar('recepcao-protocolar', 574, 430, 1.35)], [4.5, () => mirar('recepcao-protocolar', 574, 430, 1.35)],
+      [5.6, () => enquadrar('recepcao-aviso', 'aviso', 1.9)]],
+    destaques: [
+      { caixa: 'conforme', ini: 0.6, fim: 2.0 },
+      { caixa: B(305, 505, 262, 70), ini: 2.0, fim: 3.4 },
+      { quadro: 'recepcao-aviso', caixa: 'aviso', ini: 5.8, fim: 9 },
+    ],
+    cursor: { aparece: 2.7, some: 8.7, de: [700, 600], pontos: [[3.9, ['recepcao-protocolar', 'botao']], [7.4, ['recepcao-aviso', 'imprimir']]], cliques: [4.2, 7.7] } },
+  { tipo: 'plano', id: 'protocolo', quadro: 'protocolo', dur: 12.5, barra: 'Recepção · protocolo do pedido',
+    trocas: [{ quadro: 'protocolo-fim', t: 6.5 }],
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.2, () => mirar('protocolo', 660, 290, 1.5)], [4.0, () => mirar('protocolo', 660, 290, 1.5)],
+      [5.2, () => mirar('protocolo', 640, 545, 1.45)], [6.5, () => mirar('protocolo', 640, 545, 1.45)],
+      [7.4, () => mirar('protocolo-fim', 640, 290, 1.3)], [9.4, () => mirar('protocolo-fim', 640, 290, 1.3)],
+      [10.4, () => mirar('protocolo-fim', 644, 444, 1.8)]],
+    destaques: [
+      { caixa: B(756, 200, 216, 72), ini: 2.4, fim: 4.0 },
+      { caixa: 'amostras', ini: 5.3, fim: 6.4 },
+      { quadro: 'protocolo-fim', caixa: B(660, 410, 320, 68), ini: 10.6, fim: 12.5 },
+    ] },
+  { tipo: 'plano', id: 'pedidos', quadro: 'pedidos', dur: 7, barra: 'Recepção · pedidos recebidos',
+    camera: [[0, () => mirar('pedidos', 640, 330, 1.2)], [1.4, () => enquadrar('pedidos', 'linha', 1.7)]],
+    destaques: [{ caixa: 'linha', ini: 1.6, fim: 7 }] },
+
+  /* Etapa 2 · Etiquetas */
+  { tipo: 'plano', id: 'etiquetas', quadro: 'etiquetas', dur: 7.6, barra: 'Etiquetas',
+    camera: [[0, CHEIA], [1.4, CHEIA], [2.6, () => mirar('etiquetas', 640, 400, 1.5)], [5.2, () => mirar('etiquetas', 640, 400, 1.5)],
+      [6.0, () => mirar('etiquetas', 860, 450, 1.3)]],
+    destaques: [{ caixa: B(309, 366, 556, 42), ini: 2.8, fim: 5.2 }],
+    cursor: { aparece: 5.0, some: 7.5, de: [760, 600], pontos: [[6.6, ['etiquetas', B(995, 433, 250, 30)]]], cliques: [6.9] } },
+  { tipo: 'plano', id: 'marcadas', quadro: 'etiquetas-marcadas', dur: 4.4, barra: 'Etiquetas',
+    camera: [[0, () => mirar('etiquetas-marcadas', 668, 470, 1.15)]],
+    destaques: [{ caixa: B(300, 262, 740, 500), ini: 0.8, fim: 4.4 }] },
+  { tipo: 'plano', id: 'impressas', quadro: 'etiquetas-impressas', dur: 6.4, barra: 'Etiquetas',
+    camera: [[0, () => mirar('etiquetas-impressas', 668, 620, 1.2)], [1.4, () => enquadrar('etiquetas-impressas', 'primeira', 2.4)]],
+    destaques: [{ caixa: 'primeira', ini: 1.8, fim: 6.4 }] },
+
+  /* Quem faz o quê */
+  { tipo: 'plano', id: 'menu', quadro: 'usuario-menu', dur: 6.4, barra: 'Operar como',
+    camera: [[0, CHEIA], [0.8, CHEIA], [2.0, () => mirar('usuario-menu', 1080, 330, 1.45)]],
+    destaques: [{ caixa: 'operar', ini: 2.2, fim: 3.8 }],
+    cursor: { aparece: 3.0, some: 6.2, de: [560, 520], pontos: [[4.6, ['usuario-menu', 'ricardo']]], cliques: [4.9] } },
+  { tipo: 'plano', id: 'ricardo', quadro: 'ricardo', dur: 6.6, barra: 'Resultados',
+    camera: [[0, CHEIA], [1.8, CHEIA], [3.0, () => mirar('ricardo', 330, 330, 1.5)]],
+    destaques: [{ caixa: 'usuario', ini: 0.5, fim: 2.2 }, { caixa: 'nav', ini: 3.2, fim: 6.6 }] },
+
+  /* Etapa 3 · Planilha de trabalho */
+  { tipo: 'plano', id: 'filtro', quadro: 'resultados-filtro', dur: 7.6, barra: 'Resultados',
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.0, () => mirar('resultados-filtro', 768, 430, 1.35)]],
+    destaques: [{ caixa: 'codigo', ini: 2.2, fim: 3.8 }, { caixa: 'faixa', ini: 3.8, fim: 5.4 }],
+    cursor: { aparece: 5.0, some: 7.4, de: [760, 600], pontos: [[6.3, ['resultados-filtro', 'planilha']]], cliques: [6.6] } },
+  { tipo: 'plano', id: 'planilha', quadro: 'planilha-setor', dur: 8.6, barra: 'Planilha de trabalho',
+    trocas: [{ quadro: 'planilha-foliar', t: 4.7 }],
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.0, () => mirar('planilha-setor', 640, 320, 1.12)], [4.7, () => mirar('planilha-setor', 640, 320, 1.12)],
+      [5.6, () => mirar('planilha-foliar', 560, 470, 1.25)]],
+    destaques: [{ caixa: 'folhas', ini: 2.2, fim: 4.5 }, { quadro: 'planilha-foliar', caixa: B(104, 256, 264, 38), ini: 5.4, fim: 8.6 }] },
+  { tipo: 'plano', id: 'corrida', quadro: 'planilha-corrida', dur: 7.4, barra: 'Planilha de trabalho',
+    camera: [[0, CHEIA], [1.2, CHEIA], [2.4, () => mirar('planilha-corrida', 640, 470, 1.18)]],
+    destaques: [{ caixa: 'amostras', ini: 2.7, fim: 7.4 }] },
+
+  /* Etapa 4 · Análise na bancada (fora da janela) */
+  { tipo: 'bancada', id: 'bancada', dur: 21 },
+
+  /* Etapa 5 · Resultados */
+  { tipo: 'plano', id: 'lancamento', quadro: 'lancamento', dur: 14, barra: 'Resultados · lançamento',
+    seq: { nome: 'digitacao', ini: 3.4, fim: 10.0 },
+    camera: [[0, CHEIA], [0.6, CHEIA], [1.6, () => mirar('lancamento', 768, 300, 1.35)], [3.0, () => enquadrar('lancamento', 'grade', 1.25)],
+      [10.2, () => enquadrar('lancamento', 'grade', 1.25)], [11.3, () => mirar('digitacao', 1050, 490, 2.3)]],
+    destaques: [
+      { caixa: B(300, 246, 940, 58), ini: 1.6, fim: 3.0 },
+      { quadro: 'digitacao', caixa: B(993, 456, 254, 55), ini: 11.5, fim: 14 },
+    ] },
+  { tipo: 'plano', id: 'conferencia', quadro: 'conferencia', dur: 7.6, barra: 'Resultados · conferência',
+    camera: [[0, () => mirar('conferencia', 640, 330, 1.2)], [1.2, () => mirar('conferencia', 650, 250, 1.7)]],
+    destaques: [{ caixa: 'ca', ini: 1.6, fim: 3.6 }, { caixa: B(298, 218, 112, 62), ini: 3.6, fim: 7.6 }] },
+  { tipo: 'plano', id: 'gravar', quadro: 'lancamento-cheio', dur: 8, barra: 'Resultados · lançamento',
+    trocas: [{ quadro: 'lancamento-gravado', t: 3.6 }],
+    camera: [[0, CHEIA], [3.9, CHEIA], [4.9, () => enquadrar('lancamento-gravado', 'aviso', 1.9)]],
+    destaques: [{ caixa: B(290, 712, 830, 52), ini: 0.6, fim: 2.6 }, { quadro: 'lancamento-gravado', caixa: 'aviso', ini: 5.1, fim: 8 }],
+    cursor: { aparece: 1.8, some: 4.3, de: [600, 560], pontos: [[3.0, ['lancamento-cheio', 'gravar']]], cliques: [3.3] } },
+
+  /* Etapa 6 · Revisão e liberação */
+  { tipo: 'plano', id: 'liberar', quadro: 'liberar-lista', dur: 7.4, barra: 'Resultados · liberação',
+    trocas: [{ quadro: 'liberar-marcadas', t: 4.5 }],
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.0, () => mirar('liberar-lista', 700, 580, 1.3)]],
+    destaques: [{ caixa: 'tabela', ini: 2.2, fim: 3.6 }],
+    cursor: { aparece: 2.8, some: 7.3, de: [620, 440], pontos: [[4.0, ['liberar-lista', 'marcar']], [6.4, ['liberar-marcadas', 'liberar']]], cliques: [4.3, 6.7] } },
+  { tipo: 'plano', id: 'dialogo', quadro: 'liberar-dialogo', dur: 9, barra: 'Resultados · liberação',
+    trocas: [{ quadro: 'liberado', t: 5.2 }],
+    camera: [[0, CHEIA], [0.6, CHEIA], [1.6, () => enquadrar('liberar-dialogo', 'dialogo', 1.75)], [5.0, () => enquadrar('liberar-dialogo', 'dialogo', 1.75)],
+      [6.0, () => enquadrar('liberado', 'aviso', 1.8)]],
+    destaques: [{ caixa: 'dialogo', ini: 1.8, fim: 5.0 }, { quadro: 'liberado', caixa: 'aviso', ini: 6.2, fim: 9 }],
+    cursor: { aparece: 3.4, some: 5.6, de: [520, 560], pontos: [[4.6, ['liberar-dialogo', 'botao']]], cliques: [4.9] } },
+  { tipo: 'plano', id: 'revisao', quadro: 'revisao', dur: 8.4, barra: 'Revisão',
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.0, () => mirar('revisao', 640, 250, 1.45)], [5.4, () => mirar('revisao', 640, 250, 1.45)],
+      [6.4, () => enquadrar('revisao', 'indicadores', 1.25)]],
+    destaques: [{ caixa: 'titulo', ini: 2.2, fim: 5.4 }, { caixa: 'indicadores', ini: 6.6, fim: 8.4 }] },
+
+  /* Etapa 7 · Laudo */
+  { tipo: 'plano', id: 'laudos', quadro: 'laudos', dur: 5.6, barra: 'Laudos',
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.0, () => mirar('laudos', 700, 440, 1.3)]],
+    destaques: [{ caixa: 'linha', ini: 2.2, fim: 5.6 }],
+    cursor: { aparece: 2.6, some: 5.5, de: [700, 360], pontos: [[4.0, ['laudos', 'linha', 0.3]]], cliques: [4.4] } },
+  { tipo: 'plano', id: 'laudo', quadro: 'laudo-aberto', dur: 8.6, barra: `Laudos · ${NUMERO}`,
+    camera: [[0, CHEIA], [1.6, CHEIA], [2.6, () => enquadrar('laudo-aberto', 'resultados', 1.45)]],
+    destaques: [{ caixa: B(400, 50, 470, 72), ini: 0.5, fim: 2.2 }, { caixa: 'resultados', ini: 2.8, fim: 8.6 }] },
+  { tipo: 'plano', id: 'assinar', quadro: 'laudo-assinar', dur: 9.4, barra: `Laudos · ${NUMERO}`,
+    trocas: [{ quadro: 'laudo-emitido', t: 4.9 }],
+    camera: [[0, () => mirar('laudo-assinar', 830, 300, 1.3)], [3.0, () => mirar('laudo-assinar', 830, 300, 1.3)], [4.0, CHEIA],
+      [5.0, CHEIA], [6.0, () => mirar('laudo-emitido', 1034, 700, 2.6)]],
+    destaques: [
+      { caixa: B(430, 170, 800, 160), ini: 0.6, fim: 1.8 },
+      { caixa: B(430, 360, 400, 80), ini: 1.8, fim: 3.2 },
+      { quadro: 'laudo-emitido', caixa: B(1060, 630, 175, 70), ini: 6.2, fim: 7.7 },
+      { quadro: 'laudo-emitido', caixa: 'aviso', ini: 7.7, fim: 9.4 },
+    ],
+    cursor: { aparece: 3.3, some: 5.6, de: [700, 420], pontos: [[4.4, ['laudo-assinar', 'botao']]], cliques: [4.7] } },
+  { tipo: 'plano', id: 'pdf', quadro: 'laudo-pdf-1', dur: 13, barra: `${NUMERO}.pdf`,
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.4, () => enquadrar('laudo-pdf-1', 'resultados', 1.35)], [4.6, () => enquadrar('laudo-pdf-1', 'resultados', 1.35)],
+      [5.6, () => enquadrar('laudo-pdf-1', B(605, 346, 170, 212), 2.0)], [7.6, () => enquadrar('laudo-pdf-1', B(605, 346, 170, 212), 2.0)],
+      [9.0, () => enquadrar('laudo-pdf-1', B(24, 1373, 1232, 280), 1.2)], [10.6, () => enquadrar('laudo-pdf-1', B(24, 1373, 1232, 280), 1.2)],
+      [11.6, () => enquadrar('laudo-pdf-1', 'assinatura', 2.2)]],
+    destaques: [
+      { caixa: B(605, 346, 170, 212), ini: 5.8, fim: 7.8 },
+      { caixa: 'metodos', ini: 9.2, fim: 10.6 },
+      { caixa: 'assinatura', ini: 11.8, fim: 13 },
+    ] },
+
+  /* Etapa 8 · Arquivo */
+  { tipo: 'plano', id: 'arquivo', quadro: 'arquivo', dur: 8.6, barra: 'Arquivo',
+    camera: [[0, CHEIA], [1.2, CHEIA], [2.4, () => enquadrar('arquivo', 'localizar', 1.5)]],
+    destaques: [{ caixa: 'busca', ini: 2.6, fim: 4.4 }, { caixa: 'achou', ini: 4.4, fim: 8.6 }] },
+  { tipo: 'plano', id: 'caixas', quadro: 'arquivo-caixas', dur: 7.4, barra: 'Arquivo',
+    camera: [[0, () => mirar('arquivo-caixas', 768, 330, 1.25)], [1.2, () => mirar('arquivo-caixas', 700, 250, 1.5)],
+      [4.2, () => mirar('arquivo-caixas', 700, 250, 1.5)], [5.2, () => mirar('arquivo-caixas', 900, 520, 1.3)]],
+    destaques: [{ caixa: 'regra', ini: 1.4, fim: 4.4 }, { caixa: B(1052, 244, 196, 556), ini: 5.4, fim: 7.4 }] },
+
+  /* Qualidade analítica */
+  { tipo: 'plano', id: 'qualidade', quadro: 'qualidade', dur: 9.6, barra: 'Qualidade analítica',
+    camera: [[0, CHEIA], [1.4, CHEIA], [2.6, () => enquadrar('qualidade', 'carta', 1.3)], [5.0, () => enquadrar('qualidade', 'carta', 1.3)],
+      [6.0, () => mirar('qualidade', 1000, 600, 1.5)], [7.6, () => mirar('qualidade', 1000, 600, 1.5)], [8.4, CHEIA]],
+    destaques: [{ caixa: 'carta', ini: 2.8, fim: 5.2 }, { caixa: B(928, 646, 320, 154), ini: 6.2, fim: 7.6 }],
+    cursor: { aparece: 7.8, some: 9.5, de: [800, 380], pontos: [[8.7, ['qualidade', B(1140, 127, 108, 38)]]], cliques: [9.0] } },
+  { tipo: 'plano', id: 'proficiencia', quadro: 'proficiencia', dur: 8, barra: 'Qualidade analítica · proficiência',
+    camera: [[0, CHEIA], [2.0, CHEIA], [3.0, () => mirar('proficiencia', 768, 580, 1.3)]],
+    destaques: [{ caixa: B(778, 190, 222, 125), ini: 0.6, fim: 2.2 }, { caixa: B(288, 556, 960, 244), ini: 3.2, fim: 8 }] },
+
+  /* Gestão (fora da janela) */
+  { tipo: 'mosaico', id: 'mosaico', dur: 18 },
+
+  /* Do jeito do seu laboratório */
+  { tipo: 'plano', id: 'formulas', quadro: 'cadastros-formula', dur: 9, barra: 'Cadastros · fórmulas',
+    camera: [[0, CHEIA], [1.2, CHEIA], [2.4, () => mirar('cadastros-formula', 900, 640, 1.4)]],
+    destaques: [{ caixa: B(549, 671, 696, 44), ini: 2.6, fim: 5.4 }, { caixa: B(549, 715, 696, 45), ini: 5.4, fim: 9 }] },
+  { tipo: 'plano', id: 'configuracoes', quadro: 'configuracoes', dur: 8, barra: 'Configurações',
+    camera: [[0, CHEIA], [1.0, CHEIA], [2.0, () => mirar('configuracoes', 768, 440, 1.3)]],
+    destaques: [{ caixa: 'identificacao', ini: 2.2, fim: 4.8 }, { caixa: B(778, 280, 470, 196), ini: 4.8, fim: 8 }] },
+
+  { tipo: 'implantacao', id: 'implantacao', dur: 14 },
+  { tipo: 'fim', id: 'fim', dur: 14 },
+];
+
+// Tempos absolutos: cada cena começa onde a anterior termina.
+{
+  let t = 0;
+  for (const c of CENAS) { c.ini = t; c.fim = t + c.dur; t = c.fim; }
+}
+const DURACAO = CENAS[CENAS.length - 1].fim;
+const CENA = Object.fromEntries(CENAS.map((c) => [c.id, c]));
+const PLANOS = CENAS.filter((c) => c.tipo === 'plano');
+
+// Trechos em que a janela fica em cena: planos seguidos, sem outra cena no meio.
+const TRECHOS = [];
+CENAS.forEach((c, i) => {
+  if (c.tipo !== 'plano') return;
+  const anterior = CENAS[i - 1];
+  if (!anterior || anterior.tipo !== 'plano') {
+    TRECHOS.push({ a: c.ini, b: c.fim, primeiro: TRECHOS.length === 0, planos: [c] });
+    c.abre = true;
+  } else {
+    const tr = TRECHOS[TRECHOS.length - 1];
+    tr.b = c.fim;
+    tr.planos.push(c);
+  }
+});
+for (const tr of TRECHOS) tr.planos[tr.planos.length - 1].fecha = true;
+for (const pl of PLANOS) {
+  for (const d of pl.destaques ?? []) d.quadro ??= pl.quadro;
+}
+
+/* O que aparece à esquerda da janela. Cada item entra no instante
+   [plano, segundos depois do início do plano]. */
+const TEXTOS = [
+  { de: 'painel', ate: 'painel', olho: 'Antes de começar', titulo: 'O <b>painel</b> do laboratório', itens: [
+    ['painel', 0.8, 'Ao entrar, cada pessoa vê o dia do laboratório: amostras em análise, determinações do dia, o que espera revisão e aprovação.'],
+    ['painel', 7.6, 'As amostras que passaram do prazo combinado com o cliente aparecem em destaque.'],
+  ] },
+  { de: 'recepcao', ate: 'recepcao-pronta', olho: 'Etapa 1 · Recepção', titulo: 'O pedido entra <b>no balcão</b>', itens: [
+    ['recepcao', 0.9, 'Escolha o grupo de análise: os ensaios do escopo já vêm marcados, com o prazo de entrega.'],
+    ['recepcao', 3.2, 'Busque o cliente pelo nome. Se ele for novo, dá para cadastrar ali mesmo.'],
+    ['recepcao-pronta', 0.5, 'Informe quantas amostras chegaram. Cada ensaio mostra o método e o preço.'],
+  ] },
+  { de: 'protocolar', ate: 'protocolar', olho: 'Etapa 1 · Recepção', titulo: 'Conferiu, <b>protocolou</b>', itens: [
+    ['protocolar', 0.6, 'Marque se as amostras chegaram conformes. O valor do lote aparece antes de protocolar.'],
+    ['protocolar', 4.7, 'Ao protocolar, as amostras e os ensaios são criados de uma vez, já com o prazo de entrega.'],
+  ] },
+  { de: 'protocolo', ate: 'pedidos', olho: 'Etapa 1 · Recepção', titulo: 'O <b>protocolo</b> do pedido', itens: [
+    ['protocolo', 0.8, 'Sai impresso para o cliente: número do pedido, dados do cliente e as amostras, cada uma já com o seu número.'],
+    ['protocolo', 7.0, 'As análises solicitadas, com o desconto do contrato do cliente e o valor do pedido.'],
+    ['pedidos', 0.6, 'Todo pedido fica na lista de recebidos, com data, hora e quem recebeu. Dali dá para reimprimir o protocolo.'],
+  ] },
+  { de: 'etiquetas', ate: 'impressas', olho: 'Etapa 2 · Etiquetas', titulo: 'Código de barras em <b>cada amostra</b>', itens: [
+    ['etiquetas', 0.6, 'Etiquetas separadas por dia de entrada, em folha A4 ou impressora térmica, quantas forem precisas por amostra.'],
+    ['etiquetas', 5.0, 'Escolha quais imprimir. As já impressas ficam em verde, com data e hora.'],
+    ['impressas', 1.6, 'Na bancada, o leitor de código de barras encontra a amostra sem digitar nada.'],
+  ] },
+  { de: 'menu', ate: 'ricardo', olho: 'Quem faz o quê', titulo: 'Cada pessoa vê <b>o que é dela</b>', itens: [
+    ['menu', 0.6, 'Recepção, analista de bancada, responsável técnico, comercial, financeiro e administração: cada papel com as suas permissões.'],
+    ['menu', 3.0, 'Na demonstração, dá para operar como cada pessoa e ver o sistema pelos olhos dela.'],
+    ['ricardo', 1.0, 'O analista de bancada trabalha com amostras e resultados, e não vê clientes, recepção nem configurações.'],
+  ] },
+  { de: 'filtro', ate: 'corrida', olho: 'Etapa 3 · Planilha de trabalho', titulo: 'O analista <b>separa a corrida</b>', itens: [
+    ['filtro', 0.6, 'Bipe a etiqueta do copo ou informe a faixa de amostras, e filtre por análise, empresa ou situação.'],
+    ['planilha', 0.8, 'A planilha do setor sai em branco, nos formulários que o laboratório já usa.'],
+    ['corrida', 0.6, 'Ou a planilha da corrida, com as amostras já listadas e uma coluna para cada leitura.'],
+  ] },
+  { de: 'lancamento', ate: 'lancamento', olho: 'Etapa 5 · Resultados', titulo: 'A leitura <b>vira resultado</b>', itens: [
+    ['lancamento', 0.6, 'Na grade, o analista digita a leitura do aparelho; Enter desce para a próxima amostra.'],
+    ['lancamento', 2.0, 'Quem preferir digita o resultado pronto: é só trocar o modo.'],
+    ['lancamento', 10.8, 'O resultado sai da fórmula do laboratório, embaixo de cada casa: 76 de transmitância viram 24,8 g/dm³ de matéria orgânica.'],
+  ] },
+  { de: 'conferencia', ate: 'gravar', olho: 'Etapa 5 · Resultados', titulo: 'Conferência <b>antes de gravar</b>', itens: [
+    ['conferencia', 0.6, 'As regras de conferência do laboratório marcam o valor fora do esperado para repetir: aqui, o cálcio.'],
+    ['gravar', 0.6, 'Gravou, os resultados seguem para a revisão técnica, com a leitura guardada junto.'],
+  ] },
+  { de: 'liberar', ate: 'revisao', olho: 'Etapa 6 · Revisão e liberação', titulo: 'O responsável técnico <b>libera</b>', itens: [
+    ['liberar', 0.6, 'Pesquisa a corrida, marca as amostras prontas e libera os resultados de uma vez.'],
+    ['dialogo', 1.8, 'A aprovação fica no nome de quem liberou, e as amostras seguem para o laudo.'],
+    ['revisao', 0.6, 'Ninguém aprova o próprio resultado: a segregação de funções da ISO/IEC 17025 é aplicada pelo sistema.'],
+  ] },
+  { de: 'laudos', ate: 'assinar', olho: 'Etapa 7 · Laudo', titulo: 'O laudo <b>se monta sozinho</b>', itens: [
+    ['laudos', 0.6, 'Liberados os resultados, o laudo do pedido já está em Laudos, esperando a assinatura.'],
+    ['laudo', 2.8, 'Cada amostra com o resultado, a unidade, a interpretação, a incerteza e o método de cada ensaio.'],
+    ['assinar', 0.6, 'Com os métodos e as referências de interpretação. O responsável técnico confere, assina e emite.'],
+  ] },
+  { de: 'pdf', ate: 'pdf', olho: 'Etapa 7 · Laudo', titulo: 'Pronto para <b>o cliente</b>', itens: [
+    ['pdf', 0.6, 'O PDF sai com o cabeçalho do laboratório, os dados do cliente e cada amostra com os seus ensaios.'],
+    ['pdf', 5.8, 'A interpretação de cada resultado, os métodos empregados e as referências usadas.'],
+    ['pdf', 11.4, 'E a assinatura do responsável técnico, com o registro no conselho.'],
+  ] },
+  { de: 'arquivo', ate: 'caixas', olho: 'Etapa 8 · Arquivo', titulo: 'A contraprova <b>guardada</b>', itens: [
+    ['arquivo', 0.6, 'Depois da análise, a amostra vai para uma caixa por matriz e dia de entrada.'],
+    ['arquivo', 4.4, 'Bipe a etiqueta: o sistema diz em que caixa ela está e até quando fica guardada.'],
+    ['caixas', 1.2, 'O prazo de guarda é de cada matriz, e o sistema mostra o que já pode ser descartado.'],
+  ] },
+  { de: 'qualidade', ate: 'proficiencia', olho: 'Qualidade analítica', titulo: 'A bancada <b>sob controle</b>', itens: [
+    ['qualidade', 0.6, 'Carta de controle com as regras de Westgard: um ponto além de três desvios-padrão rejeita a corrida.'],
+    ['proficiencia', 0.6, 'Ensaios de proficiência do IAC e da Embrapa, com o z de cada rodada.'],
+    ['proficiencia', 3.2, '“O controle interno diz se a bancada está estável. Só o interlaboratorial diz se ela está certa.”', 'citacao'],
+  ] },
+  { de: 'formulas', ate: 'configuracoes', olho: 'Do jeito do seu laboratório', titulo: 'O que muda <b>é cadastro</b>', itens: [
+    ['formulas', 0.6, 'Elementos, métodos, curvas, faixas de interpretação e as fórmulas do próprio laboratório.'],
+    ['formulas', 5.4, 'Refez a curva ou trocou a latinha? Muda o número ali, sem programação.'],
+    ['configuracoes', 0.6, 'Os dados do laboratório vão para o cabeçalho do laudo, e cada unidade tem a sua numeração.'],
+  ] },
+];
+for (const b of TEXTOS) {
+  b.ini = CENA[b.de].ini;
+  b.fim = CENA[b.ate].fim;
+  b.itens = b.itens.map(([id, rel, texto, classe]) => ({ t: CENA[id].ini + rel, texto, classe }));
+}
+
+/* As oito etapas do fluxo, nas setas do alto. */
+const ETAPAS = [
+  { seta: 'Recepção', de: 'recepcao', ate: 'pedidos' },
+  { seta: 'Etiquetas', de: 'etiquetas', ate: 'impressas' },
+  { seta: 'Planilhas', de: 'filtro', ate: 'corrida' },
+  { seta: 'Bancada', de: 'bancada', ate: 'bancada' },
+  { seta: 'Resultados', de: 'lancamento', ate: 'gravar' },
+  { seta: 'Liberação', de: 'liberar', ate: 'revisao' },
+  { seta: 'Laudo', de: 'laudos', ate: 'pdf' },
+  { seta: 'Arquivo', de: 'arquivo', ate: 'caixas' },
+];
+for (const e of ETAPAS) { e.ini = CENA[e.de].ini; e.fim = CENA[e.ate].fim; }
+const GRUPOS = [
+  { rotulo: 'Recepção', de: 0, ate: 1 },
+  { rotulo: 'Analista', de: 2, ate: 4 },
+  { rotulo: 'Responsável técnico', de: 5, ate: 6 },
+  { rotulo: 'Laboratório', de: 7, ate: 7 },
+];
+const SETA = { x0: 120, largura: 220.5, altura: 54, ponta: 22, folga: 10, topo: 50, intro: 596 };
+const xSeta = (i) => SETA.x0 + i * (SETA.largura - SETA.ponta + SETA.folga);
+const COR_SETA = ETAPAS.map((_, i) => mixCor('#10293a', '#13a091', i / (ETAPAS.length - 1)));
+
+const BANCADA = [
+  { icone: 'activity', eq: 'Espectrofotômetro', sub: 'MO, fósforo e enxofre', leitura: 'T = 76 %',
+    formula: '(2 − log T) ÷ 0,0048', obs: 'o 0,0048 vem do padrão de MO', res: ['MO', '24,8', 'g/dm³'] },
+  { icone: 'scale', eq: 'Balança', sub: 'areia na latinha', leitura: '14,41 g',
+    formula: '(P − 8,41) × 50', obs: '8,41 g é a tara da latinha', res: ['Areia', '300', 'g/kg'] },
+  { icone: 'tubo', eq: 'Densímetro', sub: 'argila', leitura: '12 g/L',
+    formula: '(L + (25 − 20) × 0,2) × 25', obs: 'corrige a temperatura da suspensão', res: ['Argila', '325', 'g/kg'] },
+  { icone: 'gauge', eq: 'pHmetro', sub: 'índice SMP', leitura: 'SMP 6,3',
+    formula: 'Tabela SMP → H+Al', obs: 'a tabela do laboratório', res: ['H+Al', '0,90', 'cmolc/dm³'] },
+];
+const BAN_ROTULOS = [['Na bancada', 148], ['A leitura', 660], ['A fórmula do laboratório', 980], ['O resultado', 1520]];
+
+const MOSAICO = [
+  { quadro: 'equipamentos', rotulo: 'Equipamentos', desc: 'Calibração, manutenção e eletrodos.', foco: [524, 520] },
+  { quadro: 'estoque', rotulo: 'Estoque', desc: 'Lote, validade e produtos controlados.', foco: [700, 380] },
+  { quadro: 'auditoria', rotulo: 'Auditoria', desc: 'Quem fez o quê e quando, para exportar.', foco: [640, 420] },
+  { quadro: 'importacao', rotulo: 'Importação', desc: 'Planilha conferida antes de gravar.', foco: [768, 440] },
+  { quadro: 'cadastros', rotulo: 'Curvas analíticas', desc: 'Linearidade e limites de quantificação.', foco: [1060, 380] },
+  { quadro: 'painel-fim', rotulo: 'Painel', desc: 'Fila, prazos e produção do dia.', foco: [768, 300] },
+];
+
+const IMPLANTACAO = [
+  { icone: 'prancheta', titulo: 'Levantamento', texto: 'Análises, métodos, planilhas de cada setor, modelos de laudo e equipamentos.' },
+  { icone: 'engrenagem', titulo: 'Configuração', texto: 'Catálogo, preços, faixas de interpretação, usuários e papéis.' },
+  { icone: 'capelo', titulo: 'Treinamento', texto: 'Recepção, bancada e responsável técnico, cada um na sua tela.' },
+  { icone: 'foguete', titulo: 'Início da operação', texto: 'O laboratório rodando no Safra LIMS, com a DSM por perto.' },
+];
+
+/* ============================================================
+   Montagem
+   ============================================================ */
+
+const el = {};
+
+function montar() {
+  for (const no of document.querySelectorAll('[id]')) el[no.id] = no;
+  el.letras = [...el.marca.children];
+  el['arquivo-nome'].textContent = `${NUMERO}.pdf`;
+  const c = window.CONTATOS;
+  el['contato-telefone'].textContent = c.telefone;
+  el['contato-email'].textContent = c.email;
+  el['contato-site'].textContent = c.site;
+  for (const no of document.querySelectorAll('[data-icone]')) no.innerHTML = icone(no.dataset.icone);
+
+  // Telas da janela: uma camada por tela de cada plano, empilhadas na
+  // ordem do roteiro, a mais nova por cima.
+  el.planos = PLANOS.map((pl) => {
+    const camadas = [pl.quadro, ...(pl.trocas ?? []).map((x) => x.quadro)].map((nome) => criarQuadro(nome));
+    if (pl.seq) camadas.push(criarQuadro(pl.seq.nome, `assets/completa/${pl.seq.nome}/000.png`, true));
+    return { pl, camadas };
+  });
+
+  montarSetas();
+  el.grupos = GRUPOS.map((g) => {
+    const x0 = xSeta(g.de);
+    const x1 = xSeta(g.ate) + SETA.largura - (g.ate === ETAPAS.length - 1 ? 0 : SETA.ponta);
+    const d = document.createElement('div');
+    d.className = 'grupo';
+    Object.assign(d.style, { left: `${x0}px`, width: `${x1 - x0}px` });
+    d.innerHTML = `<i></i><span>${g.rotulo}</span>`;
+    el.grupos.appendChild(d);
+    return d;
+  });
+
+  el.blocos = TEXTOS.map((b) => {
+    const caixa = document.createElement('article');
+    caixa.className = 'bloco';
+    caixa.innerHTML = `<p class="olho">${b.olho}</p><h2 class="titulo">${b.titulo}</h2><ul>${
+      b.itens.map((it) => `<li${it.classe ? ` class="${it.classe}"` : ''}><i></i>${it.texto}</li>`).join('')}</ul>`;
+    el.blocos.appendChild(caixa);
+    const lis = [...caixa.querySelectorAll('li')];
+    return { b, caixa, olho: caixa.querySelector('.olho'), titulo: caixa.querySelector('.titulo'),
+      itens: b.itens.map((it, i) => ({ ...it, li: lis[i], bola: lis[i].querySelector('i') })) };
+  });
+
+  // Etapa 4.
+  el.banRotulos = BAN_ROTULOS.map(([texto, x]) => {
+    const p = document.createElement('p');
+    p.className = 'ban-rot';
+    p.style.left = `${x}px`;
+    p.textContent = texto;
+    el['ban-cabecalho'].appendChild(p);
+    return p;
+  });
+  el.banLinhas = BANCADA.map((l, k) => {
+    const d = document.createElement('div');
+    d.className = 'ban-linha';
+    d.style.top = `${356 + k * 118}px`;
+    const seta = (x) => `<div class="ban-seta" style="left:${x}px">${icone('seta')}</div>`;
+    d.innerHTML = `
+      <div class="ban-eq"><span class="bola">${icone(l.icone)}</span><p><strong>${l.eq}</strong><span>${l.sub}</span></p></div>
+      ${seta(474)}
+      <div class="ban-leit">${l.leitura}</div>
+      ${seta(800)}
+      <div class="ban-form"><strong>${l.formula}</strong><span>${l.obs}</span></div>
+      ${seta(1346)}
+      <div class="ban-res"><p>${l.res[0]}<strong>${l.res[1]}</strong>${l.res[2]}</p></div>`;
+    el['ban-linhas'].appendChild(d);
+    const [eq, s1, leit, s2, form, s3, res] = d.children;
+    return { d, partes: [s1, leit, s2, form, s3], res };
+  });
+
+  // Gestão.
+  el.minis = MOSAICO.map((item, i) => {
+    const col = i % 3;
+    const lin = Math.floor(i / 3);
+    const d = document.createElement('div');
+    d.className = 'mini';
+    d.style.left = `${120 + col * 590}px`;
+    d.style.top = `${150 + lin * 430}px`;
+    d.innerHTML = `<div class="tela-mini"><div class="barra-mini"><i></i><i></i><i></i></div>
+      <div class="vista-mini"><img src="assets/completa/${item.quadro}.png" alt=""></div></div>
+      <h3>${item.rotulo}</h3><p>${item.desc}</p>`;
+    el.mosaico.appendChild(d);
+    const img = d.querySelector('img');
+    const f = 500 / M[item.quadro].largura;
+    img.style.transformOrigin = `${(item.foco[0] * f).toFixed(1)}px ${(item.foco[1] * f).toFixed(1)}px`;
+    return { d, img };
+  });
+
+  // Implantação.
+  el.imPassos = IMPLANTACAO.map((p, i) => {
+    const d = document.createElement('div');
+    d.className = 'im-passo';
+    d.style.left = `${330 + i * 420 - 190}px`;
+    d.innerHTML = `<div class="bola">${icone(p.icone)}</div><h3>${i + 1}. ${p.titulo}</h3><p>${p.texto}</p>`;
+    el['im-passos'].appendChild(d);
+    const [bola, h3, txt] = d.children;
+    return { d, bola, h3, txt };
+  });
+
+  granular();
+}
+
+function criarQuadro(nome, src = `assets/completa/${nome}.png`, sequencia = false) {
+  const g = geometria(nome);
+  const q = document.createElement('div');
+  q.className = ehPdf(nome) ? 'quadro pdf' : 'quadro';
+  q.style.height = `${Math.max(H_TELA, g.total)}px`;
+  const img = document.createElement('img');
+  img.src = src;
+  img.alt = '';
+  Object.assign(img.style, { left: `${g.x}px`, top: `${g.y}px`, width: `${g.w}px`, height: `${g.h}px` });
+  q.appendChild(img);
+  el.quadros.appendChild(q);
+  return { nome, q, img, sequencia };
+}
+
+function montarSetas() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const { largura: w, altura: h, ponta: p } = SETA;
+  el.seta = ETAPAS.map((etapa, i) => {
+    const x = xSeta(i);
+    const r = 12;
+    const d = i === 0
+      ? `M${x + r},0 H${x + w - p} L${x + w},${h / 2} L${x + w - p},${h} H${x + r} Q${x},${h} ${x},${h - r} V${r} Q${x},0 ${x + r},0 Z`
+      : `M${x},0 H${x + w - p} L${x + w},${h / 2} L${x + w - p},${h} H${x} L${x + p},${h / 2} Z`;
+    const g = document.createElementNS(NS, 'g');
+    const camada = (cor) => {
+      const c = document.createElementNS(NS, 'path');
+      c.setAttribute('d', d);
+      c.setAttribute('fill', cor);
+      g.appendChild(c);
+      return c;
+    };
+    camada('#e1eaed');
+    const feita = camada(COR_SETA[i]);
+    const ativa = camada('#16b3a3');
+    const texto = document.createElementNS(NS, 'text');
+    texto.setAttribute('x', String(x + (i === 0 ? (w - p) / 2 : w / 2 + p / 4)));
+    texto.setAttribute('y', String(h / 2 + 7));
+    texto.setAttribute('text-anchor', 'middle');
+    texto.textContent = etapa.seta;
+    g.appendChild(texto);
+    el.setas.appendChild(g);
+    return { g, feita, ativa, texto };
+  });
+}
+
+function granular() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const ctx = c.getContext('2d');
+  const img = ctx.createImageData(256, 256);
+  let s = 0x2f6b9d1;
+  const rnd = () => {
+    s |= 0; s = (s + 0x6d2b79f5) | 0;
+    let r = Math.imul(s ^ (s >>> 15), 1 | s);
+    r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r;
+    return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+  };
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = rnd() < 0.5 ? 0 : 255;
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = Math.round(rnd() * 7);
+  }
+  ctx.putImageData(img, 0, 0);
+  el.grao.style.backgroundImage = `url(${c.toDataURL()})`;
+}
+
+const medida = {};
+function medir() {
+  el.marca.style.transform = 'none';
+  medida.marca = { w: el.marca.offsetWidth, h: el.marca.offsetHeight };
+  el.dsm.style.transform = 'none';
+  medida.dsm = { w: el.dsm.offsetWidth, h: el.dsm.offsetHeight };
+}
+
+/* ============================================================
+   Quadro no instante t
+   ============================================================ */
+
+function posicao(m, p) {
+  const w = m.w * p.s;
+  const h = m.h * p.s;
+  return { x: p.cx - w / 2, y: p.cy - h / 2, s: p.s };
+}
+const colocar = (no, p) => { no.style.transform = `translate(${p.x.toFixed(2)}px, ${p.y.toFixed(2)}px) scale(${p.s.toFixed(5)})`; };
+
+function fundo(t) {
+  el.b1.style.transform = `translate(${(Math.cos(t * 0.21) * 70).toFixed(2)}px, ${(Math.sin(t * 0.17) * 45).toFixed(2)}px)`;
+  el.b2.style.transform = `translate(${(Math.sin(t * 0.15) * -80).toFixed(2)}px, ${(Math.cos(t * 0.19) * 40).toFixed(2)}px)`;
+  const F = CENA.fim;
+  el.grade.style.opacity = (mix(0.55, 1, desacelera(seg(t, 0, 2.5))) * (1 - 0.5 * suave(seg(t, F.ini, F.ini + 0.8)))).toFixed(4);
+}
+
+/* --- abertura: a DSM apresenta o Safra LIMS --- */
+const P_DSM = { cx: 960, cy: 470, s: 1.5 };
+const P_MARCA = { cx: 960, cy: 470, s: 1 };
+function abertura(t) {
+  const ki = desacelera(seg(t, 0.15, 0.85));
+  const ko = acelera(seg(t, 2.75, 3.2));
+  const p = posicao(medida.dsm, { ...P_DSM, s: P_DSM.s * mix(0.93, 1, ki) });
+  el.dsm.style.opacity = (ki * (1 - ko)).toFixed(4);
+  el.dsm.style.visibility = ki * (1 - ko) <= 0.001 ? 'hidden' : 'visible';
+  colocar(el.dsm, { ...p, y: p.y + (1 - ki) * 14 - ko * 18 });
+  el.dsm.style.filter = (1 - ki) * 6 + ko * 5 > 0.05 ? `blur(${((1 - ki) * 6 + ko * 5).toFixed(2)}px)` : 'none';
+  el['ab-apresenta'].style.letterSpacing = `${mix(0.7, 0.42, desacelera(seg(t, 0.6, 1.3))).toFixed(4)}em`;
+  ciclo(el['ab-apresenta'], t, 0.6, 1.3, 2.7, 3.1, { dy: 10, desfoque: 4 });
+
+  const sai = acelera(seg(t, 6.3, 6.85));
+  colocar(el.marca, { ...posicao(medida.marca, P_MARCA), y: posicao(medida.marca, P_MARCA).y - sai * 24 });
+  el.marca.style.opacity = (1 - sai).toFixed(4);
+  el.marca.style.visibility = t < 3.25 || sai >= 1 ? 'hidden' : 'visible';
+  el.marca.style.filter = sai > 0.02 ? `blur(${(sai * 6).toFixed(2)}px)` : 'none';
+  el.letras.forEach((letra, i) => {
+    const k = desacelera(seg(t, 3.3 + i * 0.065, 3.3 + i * 0.065 + 0.6));
+    estilo(letra, { o: k, y: (1 - k) * 50, b: (1 - k) * 10 });
+  });
+  const kr = desacelera(seg(t, 3.85, 4.45));
+  el['marca-rotulo'].style.letterSpacing = `${mix(0.7, 0.42, kr).toFixed(4)}em`;
+  el['marca-rotulo'].style.paddingLeft = `${mix(0.7, 0.42, kr).toFixed(4)}em`;
+  ciclo(el['marca-rotulo'], t, 3.85, 4.45, 6.2, 6.7, { dy: 10, desfoque: 4 });
+  ciclo(el['marca-dsm'], t, 4.25, 4.85, 6.2, 6.7, { dy: 12, desfoque: 4 });
+}
+
+/* --- o fluxo em oito etapas --- */
+function fluxo(t) {
+  const F = CENA.fluxo;
+  ciclo(el['in-titulo'], t, F.ini + 0.2, F.ini + 0.8, F.fim - 1.8, F.fim - 1.3, { dy: 30, desfoque: 10, dySai: -20 });
+  ciclo(el['in-sub'], t, F.ini + 0.5, F.ini + 1.1, F.fim - 1.75, F.fim - 1.25, { dy: 20, desfoque: 6, dySai: -16 });
+  el.grupos.forEach((g, i) => ciclo(g, t, F.ini + 3.4 + i * 0.22, F.ini + 3.9 + i * 0.22, F.fim - 1.8, F.fim - 1.3, { dy: 14, desfoque: 4, dySai: 10 }));
+}
+
+function setas(t) {
+  const F = CENA.fluxo;
+  const Q = CENA.qualidade.ini;
+  const kSobe = suave(seg(t, F.fim - 1.45, F.fim - 0.15));
+  el.setas.style.transform = `translateY(${mix(SETA.intro - SETA.topo, 0, kSobe).toFixed(2)}px)`;
+  const sai = acelera(seg(t, Q - 0.5, Q - 0.1));
+  // Na abertura as setas vêm com as cores do fluxo; ao subir, ficam por fazer.
+  const kIntro = 1 - suave(seg(t, F.fim - 1.3, F.fim - 0.5));
+  ETAPAS.forEach((e, i) => {
+    const s = el.seta[i];
+    const ki = desacelera(seg(t, F.ini + 1.4 + i * 0.2, F.ini + 1.9 + i * 0.2));
+    const o = ki * (1 - sai);
+    s.g.style.opacity = o.toFixed(4);
+    s.g.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+    s.g.style.transform = `translateX(${((1 - ki) * -24).toFixed(2)}px)`;
+    const entra = suave(seg(t, e.ini + 0.1, e.ini + 0.45));
+    const passa = suave(seg(t, e.fim - 0.1, e.fim + 0.25));
+    const pulso = Math.sin(Math.PI * seg(t, F.ini + 5.2 + i * 0.38, F.ini + 6.2 + i * 0.38)) * kIntro;
+    const ativa = Math.max(entra * (1 - passa), pulso);
+    const feita = Math.max(kIntro, passa);
+    s.ativa.style.opacity = ativa.toFixed(4);
+    s.feita.style.opacity = feita.toFixed(4);
+    s.texto.setAttribute('fill', mixCor('#7d909b', '#ffffff', Math.max(ativa, feita)));
+  });
+}
+
+/* --- janela --- */
+function janela(t) {
+  let o = 0;
+  let y = 0;
+  let rx = 0;
+  let s = 1;
+  for (const tr of TRECHOS) {
+    if (t < tr.a || t > tr.b + 0.1) continue;
+    const kr = assenta(seg(t, tr.a, tr.a + (tr.primeiro ? 1.15 : 0.9)));
+    const kq = acelera(seg(t, tr.b - 0.5, tr.b));
+    o = seg(t, tr.a, tr.a + 0.35) * (1 - kq);
+    y = (1 - kr) * (tr.primeiro ? 560 : 140) + kq * 60;
+    rx = tr.primeiro ? (1 - kr) * 22 : 0;
+    s = mix(tr.primeiro ? 0.86 : 0.94, 1, kr) * (1 - 0.04 * kq);
+  }
+  el.janela.style.opacity = o.toFixed(4);
+  el.janela.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+  el.janela.style.transform = (y === 0 && rx === 0 && s === 1)
+    ? 'none'
+    : `perspective(2200px) translateY(${y.toFixed(2)}px) rotateX(${rx.toFixed(3)}deg) scale(${s.toFixed(5)})`;
+}
+
+/** A câmera de um plano no instante relativo r. */
+function vistaDoPlano(pl, r) {
+  const ks = pl.camera.map(([tk, v]) => [tk, typeof v === 'function' ? v() : v]);
+  if (r <= ks[0][0]) return ks[0][1];
+  for (let i = 1; i < ks.length; i++) {
+    if (r < ks[i][0]) return entreVistas(ks[i - 1][1], ks[i][1], suave(seg(r, ks[i - 1][0], ks[i][0])));
+  }
+  // Depois do último ponto, a câmera ainda se aproxima devagar.
+  const ultimo = ks[ks.length - 1];
+  return aproxima(ultimo[1], 1 + 0.03 * seg(r, ultimo[0], ultimo[0] + 3));
+}
+const transformar = (v) => {
+  const s = W_TELA / v.w;
+  return { s, tx: -v.x * s, ty: -v.y * s };
+};
+const entreCaixas = (a, b, k) => ({ x: mix(a.x, b.x, k), y: mix(a.y, b.y, k), w: mix(a.w, b.w, k), h: mix(a.h, b.h, k) });
+
+let pendentes = [];
+
+function planos(t) {
+  el.planos.forEach(({ pl, camadas }, i) => {
+    const r = t - pl.ini;
+    const proximo = PLANOS[i + 1];
+    const coberto = proximo && !proximo.abre && t > proximo.ini + 0.45;
+    const visivel = t >= pl.ini && t <= pl.fim + 0.5 && !coberto;
+    const entra = pl.abre ? 1 : suave(seg(t, pl.ini, pl.ini + 0.4));
+    const { s, tx, ty } = transformar(vistaDoPlano(pl, clamp(r, 0, pl.dur + 0.45)));
+    camadas.forEach((c, j) => {
+      let o = 0;
+      if (visivel) {
+        if (j === 0) o = entra;
+        else if (c.sequencia) o = r >= pl.seq.ini ? entra : 0;
+        else {
+          const troca = pl.trocas[j - 1];
+          o = entra * suave(seg(r, troca.t, troca.t + 0.22));
+        }
+      }
+      c.q.style.opacity = o.toFixed(4);
+      c.q.style.visibility = o <= 0.001 ? 'hidden' : 'visible';
+      c.q.style.zIndex = String(i * 10 + j);
+      if (o > 0.001) c.q.style.transform = `translate(${tx.toFixed(3)}px, ${ty.toFixed(3)}px) scale(${s.toFixed(5)})`;
+      // Sequência (busca, digitação): a imagem do instante.
+      if (o > 0.001 && c.sequencia) {
+        const n = M[pl.seq.nome].quadros;
+        const k = seg(r, pl.seq.ini, pl.seq.fim);
+        const idx = Math.min(n - 1, Math.floor(k * n));
+        const src = `assets/completa/${pl.seq.nome}/${String(idx).padStart(3, '0')}.png`;
+        if (!c.img.src.endsWith(src)) {
+          c.img.src = src;
+          pendentes.push(c.img.decode().catch(() => {}));
+        }
+      }
+    });
+  });
+
+  // Plano em cena: o último que já começou e ainda está na janela.
+  let pl = null;
+  for (const p of PLANOS) if (t >= p.ini && t < p.fim + 0.5) pl = p;
+  if (!pl) {
+    for (const id of ['foco', 'anel', 'cursor', 'onda']) el[id].style.visibility = 'hidden';
+    return;
+  }
+  const barra = `Safra LIMS — ${pl.barra}`;
+  if (el['barra-titulo'].textContent !== barra) el['barra-titulo'].textContent = barra;
+  el['barra-titulo'].style.opacity = pl.abre ? '1' : clamp(Math.abs(t - pl.ini - 0.2) / 0.2).toFixed(4);
+
+  const r = t - pl.ini;
+  const { s, tx, ty } = transformar(vistaDoPlano(pl, clamp(r, 0, pl.dur + 0.45)));
+  const naTela = (b) => ({ x: tx + b.x * s, y: ty + b.y * s, w: b.w * s, h: b.h * s });
+  const fimDoPlano = 1 - seg(t, pl.fim - 0.15, pl.fim + 0.15);
+
+  // Destaque: escurece em volta e desenha o anel. Destaques colados
+  // passam de um para o outro sem apagar.
+  const ds = pl.destaques ?? [];
+  let atual = -1;
+  ds.forEach((d, k) => { if (r >= d.ini) atual = k; });
+  let foco = null;
+  if (atual >= 0) {
+    const d = ds[atual];
+    const ant = ds[atual - 1];
+    const prox = ds[atual + 1];
+    const colado = ant && Math.abs(ant.fim - d.ini) < 0.15;
+    const coladoProx = prox && Math.abs(d.fim - prox.ini) < 0.15;
+    const kIn = colado ? 1 : desacelera(seg(r, d.ini, d.ini + 0.45));
+    const kOut = coladoProx ? 1 : 1 - seg(r, d.fim - 0.05, d.fim + 0.3);
+    const k = kIn * kOut * fimDoPlano;
+    if (k > 0.001) {
+      let b = naTela(caixaNoQuadro(d.quadro, d.caixa));
+      if (colado) b = entreCaixas(naTela(caixaNoQuadro(ant.quadro, ant.caixa)), b, suave(seg(r, d.ini, d.ini + 0.5)));
+      foco = { k, b, ka: colado ? 1 : suave(seg(r, d.ini + 0.1, d.ini + 0.7)), escurece: d.escurece !== false };
+    }
+  }
+  if (foco) {
+    const folga = 9;
+    const q = { x: foco.b.x - folga, y: foco.b.y - folga, w: foco.b.w + 2 * folga, h: foco.b.h + 2 * folga };
+    Object.assign(el.foco.style, {
+      left: `${q.x.toFixed(2)}px`, top: `${q.y.toFixed(2)}px`, width: `${q.w.toFixed(2)}px`, height: `${q.h.toFixed(2)}px`,
+      opacity: (foco.escurece ? foco.k : 0).toFixed(4), visibility: foco.escurece ? 'visible' : 'hidden',
+    });
+    const anel = el['anel-r'];
+    anel.setAttribute('x', (q.x - 2).toFixed(2));
+    anel.setAttribute('y', (q.y - 2).toFixed(2));
+    anel.setAttribute('width', (q.w + 4).toFixed(2));
+    anel.setAttribute('height', (q.h + 4).toFixed(2));
+    anel.setAttribute('stroke-dashoffset', (1 - foco.ka).toFixed(4));
+    el.anel.style.opacity = foco.k.toFixed(4);
+    el.anel.style.visibility = foco.ka > 0 ? 'visible' : 'hidden';
+  } else {
+    el.foco.style.visibility = 'hidden';
+    el.anel.style.visibility = 'hidden';
+  }
+
+  // Cursor: vai de ponto em ponto, clica, e sai de cena.
+  const cur = pl.cursor;
+  const oCur = cur ? desacelera(seg(r, cur.aparece, cur.aparece + 0.35)) * (1 - acelera(seg(r, cur.some, cur.some + 0.3))) * fimDoPlano : 0;
+  if (oCur > 0.001) {
+    const alvo = ([nome, chave, fx = 0.5, fy = 0.5]) => {
+      const b = naTela(caixaNoQuadro(nome, chave));
+      return [b.x + b.w * fx, b.y + b.h * fy];
+    };
+    let pos = cur.de;
+    for (const [tc, a, dur = 0.85] of cur.pontos) {
+      const destino = alvo(a);
+      const k = suave(seg(r, tc - dur, tc));
+      if (k <= 0) break;
+      pos = [mix(pos[0], destino[0], k), mix(pos[1], destino[1], k) - Math.sin(k * Math.PI) * 34];
+      if (k < 1) break;
+    }
+    let aperta = 0;
+    let onda = null;
+    for (const tc of cur.cliques) {
+      aperta = Math.max(aperta, Math.sin(clamp(seg(r, tc - 0.06, tc + 0.16)) * Math.PI));
+      const ko = seg(r, tc, tc + 0.55);
+      if (ko > 0 && ko < 1) onda = ko;
+    }
+    el.cursor.style.opacity = oCur.toFixed(4);
+    el.cursor.style.visibility = 'visible';
+    el.cursor.style.transform = `translate(${(pos[0] - 4).toFixed(2)}px, ${(pos[1] - 3).toFixed(2)}px) scale(${(1 - 0.14 * aperta).toFixed(4)})`;
+    if (onda !== null) {
+      const raio = mix(8, 44, desacelera(onda));
+      el.onda.style.opacity = (1 - onda).toFixed(4);
+      el.onda.style.visibility = 'visible';
+      el.onda.style.transform = `translate(${(pos[0] - 40).toFixed(2)}px, ${(pos[1] - 40).toFixed(2)}px) scale(${(raio / 40).toFixed(4)})`;
+    } else {
+      el.onda.style.visibility = 'hidden';
+    }
+  } else {
+    el.cursor.style.visibility = 'hidden';
+    el.onda.style.visibility = 'hidden';
+  }
+}
+
+function textos(t) {
+  for (const { b, caixa, olho, titulo, itens } of el.blocos) {
+    const emCena = t >= b.ini - 0.05 && t <= b.fim + 0.05;
+    caixa.style.display = emCena ? '' : 'none';
+    if (!emCena) continue;
+    const a = b.ini + 0.15;
+    const c = b.fim - 0.42;
+    const d = b.fim - 0.04;
+    ciclo(olho, t, a, a + 0.5, c, d, { dy: 14, desfoque: 4 });
+    ciclo(titulo, t, a + 0.08, a + 0.72, c, d, { dy: 30, desfoque: 10 });
+    itens.forEach((it, i) => {
+      ciclo(it.li, t, it.t, it.t + 0.65, c, d, { dy: 22, desfoque: 6 });
+      // O item da vez fica com a bolinha cheia; os anteriores, vazada.
+      const prox = itens[i + 1];
+      const kv = prox ? suave(seg(t, prox.t, prox.t + 0.4)) : 0;
+      it.bola.style.background = mixCor('#16b3a3', '#f3f7f8', kv);
+    });
+  }
+}
+
+function rodape(t) {
+  const P = CENA.painel.ini;
+  const F = CENA.fim.ini;
+  ciclo(el['rodape-marca'], t, P + 0.2, P + 0.8, F - 0.4, F, { dy: 10, desfoque: 3, dySai: 0 });
+  ciclo(el.aviso, t, P + 0.4, P + 1.0, F - 0.4, F, { dy: 0, desfoque: 0, dySai: 0 });
+  const pdf = CENA.pdf;
+  ciclo(el.arquivo, t, pdf.ini + 1.4, pdf.ini + 1.95, pdf.fim - 0.45, pdf.fim - 0.05, { dy: 34, desfoque: 6, dySai: 24 });
+}
+
+function bancada(t) {
+  const B4 = CENA.bancada;
+  const fora = (no, a, dy = 24) => ciclo(no, t, a, a + 0.6, B4.fim - 0.6, B4.fim - 0.1, { dy, desfoque: 8, dySai: -14 });
+  fora(el['ban-olho'], B4.ini + 0.3, 14);
+  fora(el['ban-titulo'], B4.ini + 0.4, 30);
+  fora(el['ban-sub'], B4.ini + 0.6, 20);
+  el.banRotulos.forEach((p, k) => fora(p, B4.ini + 1.2 + k * 0.08, 10));
+  el.banLinhas.forEach(({ d, partes, res }, k) => {
+    const a = B4.ini + 1.6 + k * 0.9;
+    fora(d, a, 30);
+    partes.forEach((p, j) => {
+      const kj = desacelera(seg(t, a + 0.25 + j * 0.15, a + 0.65 + j * 0.15));
+      estilo(p, { o: kj, x: (1 - kj) * -12 });
+    });
+    const kr = clamp(seg(t, a + 1.0, a + 1.45));
+    estilo(res, { o: clamp(kr * 2.5), s: mix(0.7, 1, mola(kr)) });
+  });
+  fora(el['ban-nota'], B4.ini + 6.4, 20);
+}
+
+function mosaico(t) {
+  const MO = CENA.mosaico;
+  ciclo(el['mo-titulo'], t, MO.ini + 0.3, MO.ini + 0.9, MO.fim - 0.6, MO.fim - 0.15, { dy: 30, desfoque: 10, dySai: -20 });
+  el.minis.forEach(({ d, img }, i) => {
+    const a = MO.ini + 0.6 + i * 0.15;
+    const k = clamp(seg(t, a, a + 0.55));
+    const ko = acelera(seg(t, MO.fim - 0.6 + i * 0.02, MO.fim - 0.15 + i * 0.02));
+    estilo(d, { o: clamp(k * 2) * (1 - ko), y: (1 - mola(k)) * 40 - ko * 20, s: mix(0.9, 1, mola(k)), b: ko * 5 });
+    // Cada tela chega mais perto devagar, para não parecer foto parada.
+    const z = 1 + 0.3 * suave(seg(t, a + 0.8, MO.fim));
+    img.style.transform = `scale(${z.toFixed(4)})`;
+  });
+}
+
+function implantacao(t) {
+  const IM = CENA.implantacao;
+  const sai = (a) => [a, a + 0.6, IM.fim - 0.6, IM.fim - 0.1];
+  ciclo(el['im-olho'], t, ...sai(IM.ini + 0.3), { dy: 14, desfoque: 4 });
+  ciclo(el['im-titulo'], t, ...sai(IM.ini + 0.4), { dy: 30, desfoque: 10 });
+  ciclo(el['im-sub'], t, ...sai(IM.ini + 0.6), { dy: 20, desfoque: 6 });
+  const kl = suave(seg(t, IM.ini + 1.1, IM.ini + 3.2));
+  const ko = acelera(seg(t, IM.fim - 0.6, IM.fim - 0.1));
+  el['im-linha'].style.transform = `scaleX(${kl.toFixed(4)})`;
+  el['im-linha'].style.opacity = (1 - ko).toFixed(4);
+  el['im-linha'].style.visibility = kl <= 0.001 || ko >= 1 ? 'hidden' : 'visible';
+  el.imPassos.forEach(({ bola, h3, txt }, i) => {
+    const a = IM.ini + 1.2 + i * 0.6;
+    const kb = clamp(seg(t, a, a + 0.5));
+    estilo(bola, { o: clamp(kb * 2.5) * (1 - ko), s: mix(0.5, 1, mola(kb)) * (1 - 0.1 * ko) });
+    ciclo(h3, t, a + 0.2, a + 0.75, IM.fim - 0.6, IM.fim - 0.1, { dy: 18, desfoque: 6 });
+    ciclo(txt, t, a + 0.35, a + 0.9, IM.fim - 0.6, IM.fim - 0.1, { dy: 14, desfoque: 4 });
+  });
+}
+
+function encerramento(t) {
+  const F = CENA.fim.ini;
+  const ka = desacelera(seg(t, F, F + 1.1));
+  estilo(el['fim-anel'], { o: ka, s: mix(0.7, 1, ka) });
+  ciclo(el['fim-logo'], t, F + 0.05, F + 0.55, 1e9, 1e9 + 1, { dy: 12, desfoque: 4 });
+  ciclo(el['fim-l1'], t, F + 0.15, F + 0.75, 1e9, 1e9 + 1, { dy: 40, desfoque: 10 });
+  ciclo(el['fim-sub'], t, F + 0.4, F + 0.95, 1e9, 1e9 + 1, { dy: 20, desfoque: 6 });
+  ['fim-link1', 'fim-link2'].forEach((id, i) => {
+    const k = clamp(seg(t, F + 0.8 + i * 0.18, F + 1.35 + i * 0.18));
+    estilo(el[id], { o: clamp(k * 2), y: (1 - desacelera(k)) * 30, s: mix(0.94, 1, mola(k)) });
+  });
+  const kk = assenta(seg(t, F + 1.3, F + 2.05));
+  estilo(el['fim-cartao'], { o: clamp(seg(t, F + 1.3, F + 1.6)), y: (1 - kk) * 120 });
+}
+
+async function renderizar(t) {
+  t = clamp(t, 0, DURACAO);
+  pendentes = [];
+  fundo(t);
+  abertura(t);
+  fluxo(t);
+  setas(t);
+  janela(t);
+  planos(t);
+  textos(t);
+  rodape(t);
+  bancada(t);
+  mosaico(t);
+  implantacao(t);
+  encerramento(t);
+  await Promise.all(pendentes);
+}
+
+/* ============================================================
+   Preparação
+   ============================================================ */
+
+const FONTES = [
+  ['Instrument Serif', '400 100px "Instrument Serif"'],
+  ['Lexend', '400 20px "Lexend"'],
+  ['Lexend', '500 20px "Lexend"'],
+  ['Lexend', '600 20px "Lexend"'],
+  ['Lexend', '700 20px "Lexend"'],
+  ['Inter', '300 20px "Inter"'],
+  ['Inter', '500 20px "Inter"'],
+];
+
+async function preparar() {
+  if (!window.CONTATOS?.telefone) throw new Error('faltam os contatos em assets/marca/contatos.js');
+  montar();
+  const texto = `${document.body.innerText} ${PLANOS.map((p) => p.barra).join(' ')}`;
+  await Promise.all(FONTES.map(([, f]) => document.fonts.load(f, texto)));
+  await document.fonts.ready;
+  for (const [familia] of FONTES) {
+    const ok = [...document.fonts].some((f) => f.family.replace(/"/g, '') === familia && f.status === 'loaded');
+    if (!ok) throw new Error(`fonte não carregou: ${familia}`);
+  }
+  await Promise.all([...document.images].map((img) => img.decode()));
+  medir();
+  await renderizar(0);
+}
+
+window.FPS = FPS;
+window.DURACAO = DURACAO;
+window.renderizar = renderizar;
+
+preparar().then(() => {
+  window.pronto = true;
+  const q = new URLSearchParams(location.search);
+  if (q.has('t')) void renderizar(Number(q.get('t')));
+  if (q.has('tocar')) {
+    const t0 = performance.now();
+    const passo = () => { void renderizar(((performance.now() - t0) / 1000) % DURACAO); requestAnimationFrame(passo); };
+    requestAnimationFrame(passo);
+  }
+}).catch((e) => { window.erro = String(e && e.message ? e.message : e); console.error(e); });
+</script>
+</body>
+</html>
