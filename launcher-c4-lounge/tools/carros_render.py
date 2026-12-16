@@ -6,9 +6,9 @@ com o carro de três quartos olhando para a esquerda, como o C4.
 
     python3 tools/carros_render.py <carro> <pasta dos recortes> <pasta de saída>
 
-carro: onix (hatch.png, plus.png) ou hb20 (hatch.png, sedan.png).
+carro: uma das chaves de CARROS abaixo (os arquivos de cada modelo estão na lista).
 Saída: garage_render_on_<carro>_<modelo>_<cor>.jpg (Car.renderName). A cor original do render
-fica como está; as outras são pintadas por tools/cores_render.py.
+fica como está (None: pinta todas, para renders de branco acinzentado); as outras são pintadas por tools/cores_render.py.
 """
 import os
 import sys
@@ -22,6 +22,12 @@ from cores_render import CORES, pinta  # noqa: E402
 CARROS = {
     "onix": [("hatch", "hatch.png", "hatch", 800, "branco"), ("plus", "plus.png", "plus", 820, "prata")],
     "hb20": [("hatch", "hatch.png", "hb20", 790, "branco"), ("sedan", "sedan.png", "hb20s", 820, "branco")],
+    "gol": [("hatch", "gol.png", "gol", 790, None)],
+    "strada": [("cd", "strada.png", "strada", 860, None)],
+    "corolla": [("sedan", "corolla.png", "corolla", 830, "branco")],
+    "civic": [("sedan", "civic.png", "civic", 830, "branco")],
+    "hilux": [("cd", "hilux.png", "hilux", 860, "branco")],
+    "p207": [("hatch", "p207.png", "p207", 780, "branco")],
 }
 
 

@@ -8,11 +8,13 @@ package br.com.gaautoeletrica.c4launcher;
 final class Car {
     private Car() {}
 
-    static final int C4_LOUNGE = 0, ONIX = 1, HB20 = 2;
+    static final int C4_LOUNGE = 0, ONIX = 1, HB20 = 2, GOL = 3, STRADA = 4, COROLLA = 5, CIVIC = 6,
+            HILUX = 7, P207 = 8;
     /** Prefixo das imagens do render (menos o C4, que usa garage_render_on/off sem prefixo). */
-    static final String[] IDS = {"c4", "onix", "hb20"};
+    static final String[] IDS = {"c4", "onix", "hb20", "gol", "strada", "corolla", "civic", "hilux", "p207"};
     /** Nomes na escolha do carro. */
-    static final String[] MODELS = {"Citroën C4 Lounge", "Chevrolet Onix e Onix Plus", "Hyundai HB20 e HB20S"};
+    static final String[] MODELS = {"Citroën C4 Lounge", "Chevrolet Onix e Onix Plus", "Hyundai HB20 e HB20S",
+            "Volkswagen Gol", "Fiat Strada", "Toyota Corolla", "Honda Civic", "Toyota Hilux", "Peugeot 207"};
 
     static int model = -1;
     /** Coisas que só existem no C4 Lounge: abertura da Citroën, faróis e personalização do render. */
@@ -70,6 +72,33 @@ final class Car {
                 ENGINES = new String[]{"1.0 12V (998 cm³)", "1.0 Turbo 12V (998 cm³)", "1.6 16V (1591 cm³)"};
                 ENGINE_L = new double[]{0.998, 0.998, 1.591};
                 break;
+            case GOL:
+                one("Gol", "GOL", "Volkswagen", "Volkswagen", "hatch", 55, 12.0, 8.4,
+                        new String[]{"1.0 12V (999 cm³)", "1.6 8V (1598 cm³)"}, new double[]{0.999, 1.598});
+                break;
+            case STRADA:
+                one("Strada", "STRADA", "Fiat", "Fiat/Stellantis", "cd", 55, 11.5, 8.0,
+                        new String[]{"1.3 Firefly (1332 cm³)", "1.0 Turbo (999 cm³)", "1.4 Fire (1368 cm³)"},
+                        new double[]{1.332, 0.999, 1.368});
+                break;
+            case COROLLA:
+                one("Corolla", "COROLLA", "Toyota", "Toyota", "sedan", 60, 11.0, 7.7,
+                        new String[]{"1.8 16V (1798 cm³)", "2.0 16V (1987 cm³)"}, new double[]{1.798, 1.987});
+                break;
+            case CIVIC:
+                one("Civic", "CIVIC", "Honda", "Honda", "sedan", 50, 10.5, 7.3,
+                        new String[]{"1.8 16V (1799 cm³)", "2.0 16V (1998 cm³)"}, new double[]{1.799, 1.998});
+                break;
+            case HILUX:
+                // só flex: a conta de consumo pelo OBD vale para gasolina e etanol, não para diesel
+                one("Hilux", "HILUX", "Toyota", "Toyota", "cd", 80, 8.5, 6.0,
+                        new String[]{"2.7 16V Flex (2694 cm³)"}, new double[]{2.694});
+                break;
+            case P207:
+                one("Peugeot 207", "PEUGEOT 207", "Peugeot", "Peugeot/PSA", "hatch", 50, 11.5, 8.0,
+                        new String[]{"1.4 8V Flex (1360 cm³)", "1.6 16V Flex (1587 cm³)"},
+                        new double[]{1.360, 1.587});
+                break;
             default:
                 NAME = "C4 Lounge"; UPPER = "C4 LOUNGE";
                 MAKER = "Citroën"; MAKER_GROUP = "Citroën/PSA";
@@ -84,7 +113,21 @@ final class Car {
         }
     }
 
-    /** Opções "modelo_cor" para cada modelo nas 6 cores (Onix e HB20). */
+    /** Carro com um modelo só, nas 6 cores. */
+    private static void one(String name, String upper, String maker, String group, String key, double tankL,
+                            double gas, double eth, String[] engines, double[] engineL) {
+        NAME = name; UPPER = upper;
+        MAKER = maker; MAKER_GROUP = group;
+        models(new String[]{key}, new String[]{name});
+        CARD_ZOOM = 0.86f;
+        CHOICE_TITLE = "Cor do carro"; CHOICE_ITEM = "Cor do carro";
+        tank(tankL);
+        DEFAULT_GAS = gas; DEFAULT_ETH = eth;
+        ENGINES = engines;
+        ENGINE_L = engineL;
+    }
+
+    /** Opções "modelo_cor" para cada modelo nas 6 cores (menos o C4). */
     private static void models(String[] keys, String[] names) {
         KEYS = new String[keys.length * CORES.length];
         NAMES = new String[KEYS.length];
