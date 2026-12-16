@@ -91,6 +91,8 @@ final class PanelHome {
 
     // Mapa
     private MapView map;
+    private View mapCard;
+    private TextView cardAppChip;
     private View searchPill, recenter, quickRow, navRow, sheet, results, zoomBox;
     private TextView segMaps, segWaze, statusPill;
     private LinearLayout banner;
@@ -252,6 +254,7 @@ final class PanelHome {
 
     private View buildMap() {
         RoundFrame card = new RoundFrame(a, px(16), 0xFF1A1D21);
+        mapCard = card;
         card.blockSwipe = true; // arrastar no mapa mexe no mapa, não troca o visual
         // Rota na cor de destaque; com o destaque branco, azul (branco some no mapa).
         int lum = ((accent >> 16) & 0xFF) + ((accent >> 8) & 0xFF) + (accent & 0xFF);
@@ -290,6 +293,20 @@ final class PanelHome {
         seg.addView(segWaze, new LinearLayout.LayoutParams(-2, -1));
         card.addView(seg, at(-2, px(48), Gravity.TOP | Gravity.RIGHT, 0, 16, 16, 0));
         paintSeg();
+
+        // Waze / celular (ZLINK) numa janela em cima do cartão
+        cardAppChip = chip(-1, "");
+        cardAppChip.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { openCardApp(); }
+        });
+        cardAppChip.setOnLongClickListener(new View.OnLongClickListener() {
+            @Override public boolean onLongClick(View v) {
+                chooseCardApp(true);
+                return true;
+            }
+        });
+        paintCardApp();
+        card.addView(cardAppChip, at(-2, px(44), Gravity.TOP | Gravity.RIGHT, 0, 76, 16, 0));
 
         // Aviso (calculando, erro)
         statusPill = text("", 14, false, TEXT);
@@ -388,6 +405,100 @@ final class PanelHome {
         card.addView(buildSheet(), at(px(440), -2, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0, 16));
         card.addView(buildResults(), at(px(420), -2, Gravity.TOP | Gravity.LEFT, 16, 76, 0, 16));
         return card;
+    }
+
+    // ------------------------------------------------------------ app no cartão (janela livre)
+
+    private String cardAppLabel() {
+        String pkg = prefs.cardApp();
+        if (pkg == null) return null;
+        try {
+            return String.valueOf(a.getPackageManager().getApplicationLabel(a.getPackageManager().getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return null; // desinstalado
+        }
+    }
+
+    private void paintCardApp() {
+        if (cardAppChip == null) return;
+        String l = cardAppLabel();
+        cardAppChip.setText(l == null ? "Celular / app no mapa" : l + " no mapa");
+    }
+
+    /** Toque: abre o app escolhido em cima do cartão. Segurar: troca o app. */
+    private void openCardApp() {
+        if (cardAppLabel() == null) {
+            chooseCardApp(false);
+            return;
+        }
+        if (!AppWindow.supported(a)) {
+            explainCardApp();
+            return;
+        }
+        launchCardApp();
+    }
+
+    private void launchCardApp() {
+        int[] at = new int[2];
+        mapCard.getLocationOnScreen(at);
+        android.graphics.Rect r = new android.graphics.Rect(at[0], at[1], at[0] + mapCard.getWidth(), at[1] + mapCard.getHeight());
+        try {
+            if (!AppWindow.open(a, prefs.cardApp(), r)) {
+                Toast.makeText(a, "Esse app não está mais instalado. Segure o botão para escolher outro", Toast.LENGTH_LONG).show();
+            }
+        } catch (Exception e) {
+            Toast.makeText(a, "Não deu para abrir: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void chooseCardApp(final boolean thenOpen) {
+        final List<AppWindow.App> apps = AppWindow.apps(a);
+        String[] names = new String[apps.size()];
+        for (int i = 0; i < names.length; i++) names[i] = apps.get(i).label;
+        new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Qual app abrir em cima do mapa?")
+                .setItems(names, new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        prefs.setCardApp(apps.get(which).pkg);
+                        paintCardApp();
+                        openCardApp();
+                    }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    /** As janelas livres vêm desligadas: explica como ligar (uma vez só, nas opções do desenvolvedor). */
+    private void explainCardApp() {
+        boolean forced = AppWindow.forced(a);
+        new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Falta ligar uma opção da central")
+                .setMessage("Para o " + cardAppLabel() + " abrir dentro do cartão do mapa, ligue uma vez:\n\n"
+                        + "1. Configurações → Sobre → toque 7 vezes em \"Número da versão\".\n"
+                        + "2. Volte e entre em \"Opções do desenvolvedor\".\n"
+                        + "3. Ligue \"Ativar janelas de formato livre\""
+                        + (forced ? "" : " e \"Forçar atividades a serem redimensionáveis\"") + ".\n"
+                        + "4. Reinicie a central.\n\nSem isso, o app abre em tela cheia.")
+                .setPositiveButton("Abrir opções", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Exception e) {
+                            try {
+                                a.startActivity(new Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                            } catch (Exception e2) {
+                                Toast.makeText(a, "Abra as Configurações da central", Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    }
+                })
+                .setNeutralButton("Abrir em tela cheia", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { launchCardApp(); }
+                })
+                .setNegativeButton("Cancelar", null)
+                .show();
     }
 
     private LinearLayout.LayoutParams spaced() {
