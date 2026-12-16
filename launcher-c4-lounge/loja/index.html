@@ -124,6 +124,9 @@ summary::-webkit-details-marker{display:none}
 summary:after{content:"+";color:var(--acc2);font-weight:400;font-size:24px;line-height:1;transition:transform .2s}
 details[open] summary:after{transform:rotate(45deg)}
 details p{color:var(--mut);margin-top:12px;font-size:16px}
+details .shot{display:block;width:100%;height:auto;margin-top:14px;border-radius:12px}
+.offer .alt{margin-top:18px;font-size:15px;color:var(--mut)}
+.offer .alt a{color:#6aa3ff}
 
 footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;border-top:1px solid rgba(255,255,255,.04)}
 
@@ -338,6 +341,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
             <li>Não funciona na central de fábrica do C4 Lounge, só em central Android</li>
             <li>Se a sua central tiver outra tela ou outro Android, pergunte antes de comprar</li>
             <li>A câmera de ré continua sendo a da sua central</li>
+            <li>Central com tela em pé (estilo Tesla) tem versão própria, veja em Dúvidas</li>
           </ul>
         </div>
       </div>
@@ -352,6 +356,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
         <p class="sub">Pagamento único. Acesso no seu e-mail assim que o pagamento é aprovado.</p>
         <a class="btn lg js-buy" href="#comprar" id="buy-main">Comprar agora</a>
         <div class="pay"><span>Pix</span><span>Cartão de crédito</span></div>
+        <p class="alt js-buy-v" hidden>Sua central tem tela em pé (estilo Tesla)? <a href="#">Compre a versão tela em pé</a></p>
       </div>
     </div>
   </section>
@@ -363,6 +368,12 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
         <details>
           <summary>Preciso tirar a central do carro para instalar?</summary>
           <p>Não. É um app (arquivo APK). Você baixa na própria central ou copia para um pendrive, instala e escolhe como tela inicial quando a central perguntar.</p>
+        </details>
+        <details>
+          <summary>Funciona em central de tela em pé (estilo Tesla)?</summary>
+          <p>Sim. Tem uma versão própria para tela em pé, com as mesmas telas arrumadas na vertical. Ela se ajusta às telas mais comuns desses modelos, de 9,7" a 13,6" (1024×768 e 1920×1080). É vendida separada, pelo mesmo preço.</p>
+          <img class="shot" src="img/tela-em-pe.webp" width="1180" height="512" loading="lazy" alt="Telas Garagem, Painel e Clássico numa central de tela em pé">
+          <p class="js-buy-v" hidden><a class="btn" href="#">Comprar a versão tela em pé</a></p>
         </details>
         <details>
           <summary>Vou perder alguma função da central?</summary>
@@ -409,6 +420,15 @@ var CHECKOUT = '/comprar/';
 if (CHECKOUT) {
   document.querySelectorAll('.js-buy').forEach(function (a) {
     a.href = CHECKOUT; a.rel = 'noopener';
+  });
+}
+
+// Versão tela em pé (estilo Tesla): produto separado na Kiwify. Vazio = links escondidos.
+var CHECKOUT_V = '';
+if (CHECKOUT_V) {
+  document.querySelectorAll('.js-buy-v').forEach(function (el) {
+    el.hidden = false;
+    var a = el.querySelector('a'); a.href = CHECKOUT_V; a.rel = 'noopener';
   });
 }
 
