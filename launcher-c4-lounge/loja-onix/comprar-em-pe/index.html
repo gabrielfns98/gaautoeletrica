@@ -9,7 +9,7 @@
 <script>
 // Página de passagem: conta o clique em "Comprar" da versão em pé (visita a
 // /comprar-em-pe no Vercel Web Analytics) e segue para o checkout da Kiwify.
-var CHECKOUT = ''; // link da Kiwify do Onix (tela em pé)
+var CHECKOUT = 'https://pay.kiwify.com.br/SKafPS0'; // link da Kiwify do Onix (tela em pé)
 (function () {
   var off = false;
   try { off = localStorage.getItem('naoContar') === '1'; } catch (e) {}
@@ -26,6 +26,6 @@ var CHECKOUT = ''; // link da Kiwify do Onix (tela em pé)
 </script>
 </head>
 <body>
-<p>Indo para o pagamento… <a href="/" id="go" style="color:#6aa3ff">toque aqui se não abrir</a></p>
+<p>Indo para o pagamento… <a href="https://pay.kiwify.com.br/SKafPS0" id="go" style="color:#6aa3ff">toque aqui se não abrir</a></p>
 </body>
 </html>
