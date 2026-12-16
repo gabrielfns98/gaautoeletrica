@@ -19,6 +19,8 @@ final class Car {
     static final String[] KEYS = {"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
     static final String[] NAMES = {"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
     /** Título da escolha e o item no menu Visual. */
+    /** Tamanho do carro no cartão do visual Painel (1 = como o render do C4). */
+    static final float CARD_ZOOM = 1f;
     static final String CHOICE_TITLE = "Cor do carro", CHOICE_ITEM = "Cor do carro (render 3D)";
 
     /** Tanque em litros para cada opção acima. */

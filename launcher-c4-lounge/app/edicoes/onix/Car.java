@@ -11,6 +11,8 @@ final class Car {
      *  garage_render_on_plus. Renders 3D no mesmo estúdio e ângulo do C4 (tools/onix_render.py). */
     static final String[] KEYS = {"hatch", "plus"};
     static final String[] NAMES = {"Onix hatch", "Onix Plus (sedã)"};
+    /** Tamanho do carro no cartão do visual Painel (1 = como o render do C4). */
+    static final float CARD_ZOOM = 0.86f;
     static final String CHOICE_TITLE = "Modelo do Onix", CHOICE_ITEM = "Modelo do carro";
 
     static final double[] TANK_L = {44, 44};

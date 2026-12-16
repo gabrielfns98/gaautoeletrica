@@ -310,6 +310,14 @@ final class GarageBackdrop extends View {
             // Igual à prévia: 560×315 num cartão de 524 de largura, em (-34, -43).
             float s = w * (560f / 524f) / DW;
             float l = -w * 34f / 524f, t = -w * 43f / 524f;
+            if (Car.CARD_ZOOM != 1f) {
+                // Carro mais alto que o C4 (Onix hatch): diminui com as rodas no mesmo lugar,
+                // para o teto não passar por cima do texto do cartão.
+                float cx = (RENDER_CAR[0] + RENDER_CAR[2]) / 2f, by = RENDER_CAR[3];
+                float px = l + cx * s, py = t + by * s;
+                s *= Car.CARD_ZOOM;
+                l = px - cx * s; t = py - by * s;
+            }
             photoRect.set(l, t, l + DW * s, t + DH * s);
             return s;
         }
