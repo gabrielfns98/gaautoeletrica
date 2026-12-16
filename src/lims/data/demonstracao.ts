@@ -134,6 +134,12 @@ const PESSOAS: Array<[string, string, string, string[]]> = [
   ['Otávio Brandão Mendes', 'papel-admin', 'Diretor de Operações', []],
 ];
 
+/** O registro do RT: o da unidade de que ele é o responsável técnico, ou o sorteado. */
+function registroDoRt(nome: string, sorteado: string): string {
+  const unidade = unidades.find((u) => u.responsavelTecnico.replace(/^Dra?\.\s+/, '') === nome);
+  return unidade?.crq ?? sorteado;
+}
+
 export const usuarios: Usuario[] = PESSOAS.map(([nome, papelId, cargo, habilitacoes], i) => ({
   id: `usr-${String(i + 1).padStart(2, '0')}`,
   nome,
@@ -145,8 +151,10 @@ export const usuarios: Usuario[] = PESSOAS.map(([nome, papelId, cargo, habilitac
   ultimoAcesso: diasAtras(inteiro(0, 9), inteiro(7, 19)),
   iniciais: iniciais(nome),
   // Só responsável técnico tem registro no conselho, e é o dele que sai
-  // no laudo que ele assina — não o da unidade.
-  crq: papelId === 'papel-rt' ? `CRQ ${inteiro(2, 15)}ª Região nº ${inteiro(10_000, 99_999)}` : undefined,
+  // no laudo que ele assina — não o da unidade. Quem é o RT cadastrado
+  // de uma unidade tem o mesmo registro que ela mostra. O sorteio é
+  // feito mesmo assim, para não mudar o resto da massa de demonstração.
+  crq: papelId === 'papel-rt' ? registroDoRt(nome, `CRQ ${inteiro(2, 15)}ª Região nº ${inteiro(10_000, 99_999)}`) : undefined,
   habilitacoes: habilitacoes as GrupoAnaliseId[],
   mfa: i < 4 || papelId === 'papel-admin' || papelId === 'papel-financeiro',
 }));

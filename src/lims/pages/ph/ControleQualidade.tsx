@@ -24,6 +24,14 @@ import { data as fData, dataHora, numero, tempoRelativo } from '../../lib/format
 import { Indicador, Pilula, Secao, Tabela, Vazio } from '../../components/primitivos';
 import type { RegistroCQ } from '../../types';
 
+/** O valor digitado no controle; vazio não é zero, é "ainda não medido". */
+function lerValor(texto: string): number | undefined {
+  const t = texto.trim().replace(',', '.');
+  if (!t) return undefined;
+  const v = Number(t);
+  return Number.isFinite(v) ? v : undefined;
+}
+
 export default function ControleQualidade() {
   const { estado, pode } = useBancada();
   const { registrarCQ } = useAcoes();
@@ -73,15 +81,15 @@ export default function ControleQualidade() {
 
   /** Prévia do veredito antes de gravar. */
   const previa = useMemo(() => {
-    const v = Number(valor.replace(',', '.'));
-    if (!controle || !Number.isFinite(v)) return null;
+    const v = lerValor(valor);
+    if (!controle || v === undefined) return null;
     const historico = [...serie.slice(-9).map((r) => r.valorMedido), v];
     return avaliarCQ(historico, controle.valorAlvo, controle.desvioPadrao);
   }, [valor, controle, serie]);
 
   const gravar = () => {
-    const v = Number(valor.replace(',', '.'));
-    if (!controle || !Number.isFinite(v)) {
+    const v = lerValor(valor);
+    if (!controle || v === undefined) {
       toast.error('Informe o valor medido no controle.');
       return;
     }
