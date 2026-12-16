@@ -226,6 +226,23 @@ public class NavTest {
         check(Places.cleanQuery("Av. Mei Mei, 1740").equals("Avenida Mei Mei, 1740")
                 && Places.cleanQuery("1740 Avenida Mei Mei, Paraíso").equals("Avenida Mei Mei 1740, Paraíso"),
                 "número antes da rua (Waze): " + Places.cleanQuery("1740 Avenida Mei Mei, Paraíso"));
+        ls = Links.parse("Vou chegar em 16:03 ao G.A. Auto Elétrica - 40 Rua Sebastiana Tereza da Silva Montandon, Filinha Mendes. Acompanhe meu percurso no Waze: https://www.waze.com/ul?a=sd3&token=abc");
+        check(ls != null && ls.driving && "G.A. Auto Elétrica".equals(ls.name)
+                && "40 Rua Sebastiana Tereza da Silva Montandon, Filinha Mendes".equals(ls.addr) && ls.arriveMin == 16 * 60 + 3,
+                "viagem do Waze com hífen: " + (ls == null ? null : ls.name + " / " + ls.addr + " / " + ls.arriveMin));
+        List<String> tq = Places.tripQueries(ls.name, ls.addr);
+        check(tq.get(0).equals("Rua Sebastiana Tereza da Silva Montandon 40, Filinha Mendes")
+                && tq.contains("Rua Sebastiana Tereza da Silva Montandon 40") && tq.contains("Rua Sebastiana Tereza da Silva Montandon")
+                && !tq.contains("G.A. Auto Elétrica"), "buscas da viagem: " + tq);
+        Places.Place far = new Places.Place("AUTO ELÉTRICA DAMIÃO", "Edf Shcsw Qmsw 2 CJ A, Sudoeste e Octogonal", -15.8, -47.9);
+        check(!Places.matches("G.A. Auto Elétrica, Rua Sebastiana Tereza da Silva Montandon 40, Filinha Mendes", far), "não aceita outra auto elétrica");
+        check(Places.matches("Rua Sebastiana Tereza da Silva Montandon 40",
+                new Places.Place("Rua Sebastiana Teresa da Silva Montandon", "Uberaba", -19.7, -47.9)), "aceita a rua (Tereza/Teresa)");
+        check(!Places.matches("Rua Sebastiana Tereza da Silva Montandon",
+                new Places.Place("Rua Sebastiana Constancia da Silva", "Santa Tereza, Parnamirim", -5.9, -35.3)), "não aceita rua parecida");
+        check(Links.tripRadius(-1, 600) == 150000 && Links.tripRadius(16 * 60 + 3, 15 * 60 + 57) == 32000
+                && Links.tripRadius(10, 23 * 60 + 50) == 60000 && Links.tripRadius(600, 601) == 150000, "raio pela hora de chegada");
+        check(Places.tripQueries("Av. Mei Mei, 1740", "1740 Avenida Mei Mei, Paraíso").get(0).equals("Avenida Mei Mei 1740, Paraíso"), "viagem até endereço");
         ls = Links.parse("Oficina X: https://waze.com/ul/h6vjbr9k2q");
         check(ls != null && !ls.driving, "link de lugar não é viagem");
         check(Links.canOpen("https://waze.com/ul/abc") && !Links.canOpen("geo:1,2") && !Links.canOpen(null), "canOpen");

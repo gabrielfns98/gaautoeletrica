@@ -1446,7 +1446,11 @@ final class PanelHome {
             return;
         }
         if (sh.driving && sh.text != null) {
-            received = sh; // o link é da viagem, não do lugar: o destino vem do texto
+            if (saveKey == null) {
+                searchTrip(sh); // o link é da viagem, não do lugar: o destino vem do texto
+                return;
+            }
+            received = sh;
             search(sh.text, saveKey);
             return;
         }
@@ -1478,6 +1482,69 @@ final class PanelHome {
         }
         openResults("Esse link não traz um lugar. Tente o endereço ou segure o dedo no mapa");
         showReceived(sh);
+    }
+
+    /**
+     * Viagem compartilhada pelo Waze/Maps: acha o destino perto do carro (a chegada que o app
+     * disse limita a distância). Se o mapa aberto não tem o endereço, não chuta um lugar longe:
+     * avisa e deixa as setas do Waze no painel.
+     */
+    private void searchTrip(final Links.Shared sh) {
+        double[] p = position();
+        if (p == null) p = prefs.lastLocation();
+        final String fp = followPkg;
+        final String dest = sh.name != null ? sh.name : sh.text;
+        openResults("Procurando \"" + dest + "\" perto de você…");
+        NavClient.searchNear(Places.tripQueries(dest, sh.addr), p[0], p[1], tripRadius(sh.arriveMin),
+                new NavClient.Callback<List<Places.Place>>() {
+                    @Override public void done(List<Places.Place> list, String error) {
+                        if (results.getVisibility() != View.VISIBLE) return;
+                        followPkg = null;
+                        if (list != null && !list.isEmpty()) {
+                            Places.Place best = list.get(0);
+                            Places.Place p = new Places.Place(dest, best.name.equals(dest) ? best.detail
+                                    : best.name + (best.detail.isEmpty() ? "" : ", " + best.detail), best.lat, best.lon);
+                            followPkg = fp;
+                            choose(p, null);
+                            return;
+                        }
+                        tripNotOnMap(sh, fp, error);
+                    }
+                });
+    }
+
+    /** Até onde o destino pode estar, pela hora de chegada que o app disse. */
+    static double tripRadius(int arriveMin) {
+        java.util.Calendar c = java.util.Calendar.getInstance();
+        return Links.tripRadius(arriveMin, c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE));
+    }
+
+    private void tripNotOnMap(final Links.Shared sh, final String pkg, String error) {
+        final boolean waze = !NavNotifications.MAPS.equals(pkg);
+        final String app = waze ? "Waze" : "Google Maps";
+        String dest = sh.name != null ? sh.name : sh.text;
+        resultsTitle.setText(error != null ? error : "O " + app + " está levando você até " + dest);
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(px(18), px(12), px(16), px(12));
+        row.setBackgroundDrawable(dockPressed());
+        row.setClickable(true);
+        row.addView(oneLine("Continuar pelo " + app, 16, true, TEXT));
+        row.addView(text(error != null ? "Sem internet agora, então o trajeto fica só no " + app + "."
+                : "Esse endereço ainda não está no mapa do painel (rua nova ou comércio pequeno), então "
+                + "o trajeto fica só no " + app + ". As setas dele aparecem aqui em cima. Para ver o caminho "
+                + "no mapa, segure o dedo no lugar do destino.", 13, false, DIM));
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                closeResults();
+                openApp(waze ? NavNotifications.WAZE : NavNotifications.MAPS);
+            }
+        });
+        resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        Links.Shared raw = new Links.Shared();
+        raw.raw = sh.raw;
+        raw.driving = true;
+        showReceived(raw);
     }
 
     /** Texto compartilhado que não deu lugar: aparece na lista (para saber o formato do app). */

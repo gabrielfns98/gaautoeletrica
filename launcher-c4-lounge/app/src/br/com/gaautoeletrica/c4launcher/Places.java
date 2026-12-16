@@ -168,6 +168,85 @@ final class Places {
         return uniq;
     }
 
+    /**
+     * Buscas para o destino de uma viagem do Waze/Maps, da mais exata para a mais solta: o
+     * endereço, nome + endereço, só rua e número, só a rua e, por fim, o nome do lugar.
+     * Só valem resultados perto do carro (ver NavClient.searchNear).
+     */
+    static List<String> tripQueries(String name, String addr) {
+        List<String> out = new ArrayList<>();
+        if (addr != null) {
+            String a = cleanQuery(addr);
+            out.add(a);
+            if (name != null && !name.matches(".*\\d.*")) out.add(cleanQuery(name + ", " + addr));
+            String[] p = a.split("\\s*,\\s*");
+            if (p.length > 1) out.add(p[0]);
+            String street = p[0].replaceAll("\\s+\\d+[A-Za-z]?$", "").trim();
+            if (street.length() > 3) out.add(street);
+        }
+        if (name != null && (addr == null || name.matches(".*\\d.*"))) {
+            String n = cleanQuery(name);
+            out.add(n);
+            String[] p = n.split("\\s*,\\s*");
+            if (p.length > 1 && p[0].matches(".*\\d.*")) out.add(p[0]);
+        }
+        List<String> uniq = new ArrayList<>();
+        for (String s : out) if (!s.isEmpty() && !uniq.contains(s)) uniq.add(s);
+        return uniq;
+    }
+
+    private static final java.util.regex.Pattern MARKS = java.util.regex.Pattern.compile("\\p{M}+");
+    private static final String SMALL = " rua avenida alameda travessa rodovia estrada praca largo via de da do das dos e "
+            + "bairro jardim vila residencial parque conjunto ";
+
+    /** Palavras que importam (sem acento, sem "rua", "da", números e letras soltas). */
+    static List<String> words(String s) {
+        List<String> out = new ArrayList<>();
+        if (s == null) return out;
+        String t = MARKS.matcher(java.text.Normalizer.normalize(s.toLowerCase(java.util.Locale.ROOT),
+                java.text.Normalizer.Form.NFD)).replaceAll("");
+        for (String w : t.split("[^a-z0-9]+")) {
+            if (w.length() < 3 || w.matches("\\d+") || SMALL.contains(" " + w + " ")) continue;
+            out.add(w);
+        }
+        return out;
+    }
+
+    /**
+     * O resultado é mesmo o que se buscou? A busca é solta (acha "Auto Elétrica Damião" para
+     * "G.A. Auto Elétrica"): quase todas as palavras buscadas têm que estar no nome/endereço.
+     */
+    static boolean matches(String query, Place p) {
+        List<String> q = words(query);
+        if (q.isEmpty()) return true;
+        List<String> got = words(p.name + " " + p.detail);
+        int hit = 0;
+        for (String w : q) {
+            for (String g : got) {
+                if (g.equals(w) || (w.length() >= 5 && oneEdit(w, g))) {
+                    hit++;
+                    break;
+                }
+            }
+        }
+        return hit * 10 >= q.size() * 8;
+    }
+
+    /** Uma letra trocada, a mais ou a menos ("Tereza" / "Teresa"). */
+    static boolean oneEdit(String a, String b) {
+        int la = a.length(), lb = b.length();
+        if (Math.abs(la - lb) > 1) return false;
+        int i = 0, j = 0, diff = 0;
+        while (i < la && j < lb) {
+            if (a.charAt(i) == b.charAt(j)) { i++; j++; continue; }
+            if (++diff > 1) return false;
+            if (la > lb) i++;
+            else if (lb > la) j++;
+            else { i++; j++; }
+        }
+        return diff + (la - i) + (lb - j) <= 1;
+    }
+
     /** Ordena pela distância até (lat, lon) e preenche Place.distance. */
     static void sortByDistance(List<Place> list, double lat, double lon) {
         for (Place p : list) p.distance = Geo.distance(lat, lon, p.lat, p.lon);

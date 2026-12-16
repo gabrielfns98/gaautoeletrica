@@ -84,6 +84,50 @@ final class NavClient {
         });
     }
 
+    /**
+     * Destino de uma viagem do Waze/Maps: tenta cada busca (da mais exata para a mais solta) só
+     * dentro de maxM metros do carro e só aceita o que bate com o que se buscou. Lista vazia =
+     * esse endereço não está no mapa aberto (rua nova, comércio pequeno).
+     */
+    static void searchNear(final List<String> queries, final double lat, final double lon, final double maxM,
+                           final Callback<List<Places.Place>> cb) {
+        pool.execute(new Runnable() {
+            @Override public void run() {
+                double d = maxM / 111000.0;
+                double dl = d / Math.max(0.2, Math.cos(Math.toRadians(lat)));
+                String bbox = String.format(Locale.US, "&bbox=%.5f,%.5f,%.5f,%.5f", lon - dl, lat - d, lon + dl, lat + d);
+                String box = String.format(Locale.US, "&bounded=1&viewbox=%.5f,%.5f,%.5f,%.5f", lon - dl, lat + d, lon + dl, lat - d);
+                Exception last = null;
+                boolean answered = false;
+                for (String q : queries) {
+                    for (int server = 0; server < 2; server++) {
+                        List<Places.Place> list;
+                        try {
+                            String enc = URLEncoder.encode(q, "UTF-8");
+                            list = server == 0
+                                    ? Places.parsePhoton(get(PHOTON + "?limit=10&q=" + enc
+                                            + String.format(Locale.US, "&lat=%.5f&lon=%.5f", lat, lon) + bbox))
+                                    : Places.parseNominatim(nominatim(NOMINATIM
+                                            + "?format=jsonv2&addressdetails=1&limit=10&countrycodes=br&q=" + enc + box));
+                            answered = true;
+                        } catch (Exception e) {
+                            last = e;
+                            continue;
+                        }
+                        Places.fillDistance(list, lat, lon);
+                        List<Places.Place> ok = new ArrayList<>();
+                        for (Places.Place p : list) if (p.distance <= maxM && Places.matches(q, p)) ok.add(p);
+                        if (!ok.isEmpty()) {
+                            post(cb, ok, null);
+                            return;
+                        }
+                    }
+                }
+                post(cb, null, answered ? null : errorText(last));
+            }
+        });
+    }
+
     /** Postos de combustível em volta (até ~8 km), os mais perto primeiro. */
     static void fuel(final double lat, final double lon, final Callback<List<Places.Place>> cb) {
         pool.execute(new Runnable() {

@@ -28,6 +28,10 @@ final class Links {
         String raw;
         /** "Vou chegar às 16:42 em X. Acompanhe meu percurso": o app já está navegando até X. */
         boolean driving;
+        /** Viagem: o nome do lugar e o endereço separados (addr null se o texto não traz). */
+        String addr;
+        /** Viagem: hora de chegada que o app disse ("16:03" → 16*60+3), -1 se não disse. */
+        int arriveMin = -1;
 
         boolean hasPoint() { return !Double.isNaN(lat); }
     }
@@ -94,7 +98,9 @@ final class Links {
             "(?is)[.!]?\\s*(?:acompanhe|siga|veja|follow|track)\\s+(?:o\\s+)?(?:meu|minha|my)\\s+(?:percurso|viagem|trajeto|rota|drive|trip|route)\\b.*$");
     private static final Pattern ETA = Pattern.compile(
             "(?i)^(?:vou chegar|chegarei|chego|devo chegar|estou chegando|i'll arrive|i will arrive|i'll be|arriving)\\b[^\\n]*?"
-            + "\\d{1,2}[:h]\\d{2}\\s*(?:h|am|pm)?\\s*(?:às|as|à|a|ao|em|no|na|at|to|in)\\s+");
+            + "(\\d{1,2})[:h](\\d{2})\\s*(?:h|am|pm)?\\s*(?:às|as|à|a|ao|em|no|na|at|to|in)\\s+");
+    /** "Nome do lugar - 40 Rua X, Bairro" (o Waze às vezes separa com hífen em vez de "•"). */
+    private static final Pattern DASH = Pattern.compile("\\s+[-–—]\\s+");
 
     /**
      * Texto do Waze ao compartilhar a viagem em andamento ("Vou chegar em 16:42 às Av. X, 1740 •
@@ -109,18 +115,39 @@ final class Links {
         Matcher e = ETA.matcher(t);
         boolean eta = e.find();
         if (!follow && !eta) return false;
-        if (eta) t = t.substring(e.end());
+        if (eta) {
+            int h = Integer.parseInt(e.group(1)), m = Integer.parseInt(e.group(2));
+            if (h < 24 && m < 60) s.arriveMin = h * 60 + m;
+            t = t.substring(e.end());
+        }
         t = t.replaceAll("[\\s.]+$", "").trim();
         if (t.isEmpty()) return false;
         s.driving = true;
         String[] parts = t.split("\\s*[•·|]\\s*");
+        if (parts.length == 1) {
+            // "G.A. Auto Elétrica - 40 Rua X, Bairro": o nome não tem número, o endereço tem.
+            String[] d = DASH.split(t, 2);
+            if (d.length == 2 && !d[0].matches(".*\\d.*") && d[1].matches(".*\\d.*")) parts = d;
+        }
         String name = parts[0].trim();
         String addr = parts.length > 1 ? parts[1].trim() : null;
+        if (addr != null && !addr.isEmpty()) s.addr = addr;
         if (s.name == null) s.name = name;
         // Nome com número já é o endereço; nome de lugar ("Oficina X") vai junto com o endereço.
         if (addr == null || addr.isEmpty() || name.matches(".*\\d.*")) s.text = name;
         else s.text = name + ", " + addr;
         return true;
+    }
+
+    /**
+     * Até onde (metros) o destino de uma viagem pode estar: o que dá para rodar até a hora de
+     * chegada, com folga. Sem hora (ou relógio estranho), 150 km.
+     */
+    static double tripRadius(int arriveMin, int nowMin) {
+        if (arriveMin < 0) return 150000;
+        int left = ((arriveMin - nowMin) % 1440 + 1440) % 1440;
+        if (left > 12 * 60) return 150000;
+        return Math.max(30000, Math.min(600000, left * 2000.0 + 20000));
     }
 
     /** Coordenadas e nome que o próprio link traz (também usado depois de abrir um link curto). */
