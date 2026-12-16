@@ -145,8 +145,7 @@ def frame(level, text_alpha, sub_alpha, glow, fade):
     if text_alpha > 0:
         text_center(d, (cx, cy - 105 * k * s), "C4", F_BIG, mix(TEXT, text_alpha))
         text_center(d, (cx, cy + 92 * k * s), "LOUNGE", F_MODEL, mix(ACCENT, text_alpha), spacing=0.32)
-    if sub_alpha > 0:
-        text_center(d, (cx, cy + r + 62 * k * s), "TENDANCE  ·  2014", F_SMALL, mix(DIM, sub_alpha), spacing=0.45)
+    # Sem a versão (Tendance etc.): serve para qualquer C4 Lounge.
 
     img = img.resize((W, H), Image.LANCZOS)
     if fade < 1:
@@ -255,8 +254,7 @@ def citroen_frame(logo_a, scale, shine, line, text_a, sub_a, fade, glow=0.0):
         d.line([(cx - half, base), (cx + half, base)], fill=ACCENT, width=max(1, int(2 * k * s)))
     if text_a > 0:
         text_center(d, (cx, base + 20 * k * s), "C4 LOUNGE", F_MODEL, mix(TEXT, text_a), spacing=0.32)
-    if sub_a > 0:
-        text_center(d, (cx, base + 76 * k * s), "TENDANCE  ·  2014", F_SMALL, mix(DIM, sub_a), spacing=0.45)
+    # Sem a versão (Tendance etc.): serve para qualquer C4 Lounge.
 
     img = img.resize((W, H), Image.LANCZOS)
     if fade < 1:
