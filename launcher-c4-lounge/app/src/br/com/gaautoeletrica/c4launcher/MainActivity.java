@@ -359,7 +359,7 @@ public class MainActivity extends Activity {
 
         col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
-        col.addView(buildSpeedCard(), new LinearLayout.LayoutParams(-1, px(136)));
+        col.addView(buildSpeedCard(), new LinearLayout.LayoutParams(-1, px(portrait ? 156 : 136)));
 
         LinearLayout media = new LinearLayout(this);
         media.setOrientation(LinearLayout.HORIZONTAL);
@@ -416,7 +416,8 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, -2);
         gl.setMargins(px(4), px(4), 0, 0);
         left.addView(gpsStatus, gl);
-        card.addView(left, new LinearLayout.LayoutParams(-2, -2));
+        // Largura fixa: o número muda (0 a 199) sem empurrar o consumo, e "km/h" nunca corta.
+        card.addView(left, new LinearLayout.LayoutParams(px(176), -2));
 
         View div = new View(this);
         div.setBackgroundColor(Ui.LINE);
