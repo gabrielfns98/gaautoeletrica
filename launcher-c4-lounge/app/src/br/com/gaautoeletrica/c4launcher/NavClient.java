@@ -79,11 +79,17 @@ final class NavClient {
                 PlaceBase base = PlaceBase.get();
                 PlaceBase.Result mine = base != null && pos && cep == null ? base.search(typed, lat, lon) : null;
                 List<Places.Place> own = mine == null ? null : mine.places;
+                // Endereço (rua e número): a base do IBGE acha a casa; o mapa aberto marca o meio da rua.
+                PlaceBase.Result street = base != null && pos && !business ? base.searchAddress(typed, lat, lon) : null;
+                List<Places.Place> exact = new ArrayList<>(), loose = new ArrayList<>();
+                if (street != null) for (Places.Place p : street.places) (p.strong ? exact : loose).add(p);
                 List<Places.Place> list = null;
                 Exception last = null;
-                boolean answered = own != null && !own.isEmpty(); // achou ou algum servidor respondeu
-                // Achou a empresa certinho na base: não precisa esperar a internet.
-                boolean enough = business && mine != null && mine.strong >= 3;
+                boolean answered = (own != null && !own.isEmpty()) || (street != null && !street.places.isEmpty());
+                // Achou a empresa ou a casa certinho na base (perto ou na cidade digitada): não precisa
+                // esperar a internet. Rua igual só em outra cidade longe: pergunta à internet também.
+                boolean enough = (business && mine != null && mine.strong >= 3)
+                        || (!exact.isEmpty() && Places.hasNumber(exact.get(0).name) && Places.isNear(exact.get(0), Places.NEAR_M));
                 List<Places.Place> g = null;
                 if (!enough) {
                     // Google (pelo Android): perto do carro primeiro, depois no Brasil todo.
@@ -102,7 +108,7 @@ final class NavClient {
                 // Junta sem cortar ainda: o Google do Android, quando não acha nada perto, devolve
                 // lugares com o mesmo nome no Brasil todo, e eles não podem empurrar os de perto.
                 list = Places.merge(g, list, 40);
-                if (list.isEmpty() && !enough && (own == null || own.isEmpty())) {
+                if (list.isEmpty() && !enough && (own == null || own.isEmpty()) && exact.isEmpty() && loose.isEmpty()) {
                     List<String> tries = new ArrayList<>();
                     tries.add(q);
                     tries.addAll(Places.simpler(q));
@@ -118,6 +124,8 @@ final class NavClient {
                         }
                     }
                 }
+                // A casa certinha primeiro; depois a internet; depois o que é parecido.
+                list = Places.merge(Places.merge(exact, list, 40), loose, 40);
                 list = Places.mergeLocal(own, list, typed, business);
                 if (list != null && !list.isEmpty()) {
                     if (pos) {

@@ -20,6 +20,7 @@ final class Places {
         boolean base;   // veio da base de lugares do launcher (PlaceBase)
         boolean strong; // da base e bate todas as palavras pelo nome (ou pelo tipo)
         boolean target; // está na cidade que a pessoa digitou ("pizzaria em Franca"): conta como perto
+        boolean addr;   // da base de endereços do IBGE (rua e número), não de empresas
 
         Place(String name, String detail, double lat, double lon) {
             this.name = name; this.detail = detail; this.lat = lat; this.lon = lon;
@@ -305,6 +306,11 @@ final class Places {
     static boolean looksLikeAddress(String q) {
         if (q == null) return false;
         return q.matches("(?s).*\\d.*") || STREET.matcher(q).find();
+    }
+
+    /** "Rua Artur Machado, 500": o título termina no número da casa. */
+    static boolean hasNumber(String title) {
+        return title != null && title.matches("(?s).*,\\s*\\d+$");
     }
 
     /** Ordena pela distância até (lat, lon) e preenche Place.distance. */

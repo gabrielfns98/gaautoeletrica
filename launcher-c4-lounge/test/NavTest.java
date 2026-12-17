@@ -336,6 +336,7 @@ public class NavTest {
         check(Links.canOpen("https://waze.com/ul/abc") && !Links.canOpen("geo:1,2") && !Links.canOpen(null), "canOpen");
 
         placeBase();
+        addresses();
 
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
         if (fails > 0) System.exit(1);
@@ -436,6 +437,145 @@ public class NavTest {
             PlaceBase.Manifest fm = fresh.manifest(false);
             for (PlaceBase.Region reg : fm.regions) {
                 if ((reg.name + ".lug").equals(got[0].getName())) check(fresh.leaf(fm, reg) == null && !got[0].exists(), "região estragada é apagada");
+            }
+        }
+    }
+
+    static String str(byte[] b) {
+        return b == null ? null : new String(b, StandardCharsets.UTF_8).trim();
+    }
+
+    static String words(Streets.Query q) {
+        StringBuilder sb = new StringBuilder();
+        for (byte[] w : q.words) sb.append(sb.length() > 0 ? "+" : "").append(str(w));
+        return sb.toString();
+    }
+
+    static String show(PlaceBase.Result r) {
+        if (r.places.isEmpty()) return "nada";
+        Places.Place p = r.places.get(0);
+        return p.name + " · " + p.detail + (p.strong ? " (certo)" : "") + String.format(java.util.Locale.US, " %.5f,%.5f", p.lat, p.lon);
+    }
+
+    static boolean at(PlaceBase.Result r, String name, double lat, double lon, double meters) {
+        if (r.places.isEmpty()) return false;
+        Places.Place p = r.places.get(0);
+        return p.name.equals(name) && p.addr && Geo.distance(p.lat, p.lon, lat, lon) < meters;
+    }
+
+    /** Endereços (rua e número) na base do IBGE, com os arquivos de verdade (lugares/<versão>/e/). */
+    static void addresses() throws Exception {
+        System.out.println("== Base de endereços (IBGE): o que se digitou");
+        Streets.Query q = Streets.query("Rua 7");
+        check(q != null && q.number == -1 && words(q).equals("7") && " rua".equals(new String(q.type, StandardCharsets.UTF_8)),
+                "\"Rua 7\": o 7 é o nome da rua, não o número");
+        q = Streets.query("Avenida 7 de Setembro 100");
+        check(q != null && q.number == 100 && words(q).equals("7+setembro"), "\"Avenida 7 de Setembro 100\": número 100 (" + (q == null ? null : words(q)) + ")");
+        q = Streets.query("Rua Sete de Setembro");
+        check(q != null && q.number == -1 && words(q).equals("7+setembro"), "\"Sete de Setembro\" = \"7 de Setembro\"");
+        q = Streets.query("Rua XV de Novembro, 200, Curitiba");
+        check(q != null && q.number == 200 && words(q).equals("15+novembro") && q.rest.equals("Curitiba"), "XV = 15, cidade depois do número");
+        q = Streets.query("Rodovia BR 050");
+        check(q != null && q.number == -1, "\"BR 050\" não é número de casa");
+        q = Streets.query("Rua Artur Machado, 500, Centro, Uberaba - MG");
+        check(q != null && q.number == 500 && q.rest.equals("Centro, Uberaba") && words(q).equals("artur+machado"),
+                "rua, número, bairro e cidade com vírgula (" + (q == null ? null : q.rest) + ")");
+        q = Streets.query("R. Dr. Fulano de Tal nº 120 - Centro");
+        check(q != null && q.number == 120 && words(q).equals("doutor+fulano+tal") && q.rest.equals("Centro"),
+                "\"R. Dr.\" e \"nº\": " + (q == null ? null : words(q) + " | " + q.rest));
+        q = Streets.query("Avenida Leopoldino de Oliveira 3500 Uberaba");
+        check(q != null && q.number == 3500 && q.rest.equals("Uberaba"), "número no meio: o resto é a cidade");
+        check(Streets.number("sete").equals("7") && Streets.number("xv").equals("15") && Streets.number("ix").equals("9")
+                        && Streets.number("primeiro").equals("1") && Streets.number("civil").equals("civil") && Streets.number("i").equals("i"),
+                "números por extenso e romanos");
+
+        System.out.println("== Base de endereços (IBGE): busca");
+        java.io.File data = new java.io.File("../lugares").getCanonicalFile();
+        java.io.File[] vers = data.listFiles();
+        if (vers == null || vers.length == 0) return;
+        String url = new java.io.File(vers[0], "manifesto.txt").toURI().toString();
+        java.io.File tmp = Files.createTempDirectory("enderecos").toFile();
+        PlaceBase pb = new PlaceBase(tmp, url);
+        PlaceBase.Manifest m = pb.manifest(false);
+        int with = 0;
+        for (PlaceBase.Region reg : m.regions) if (reg.abytes > 0) with++;
+        check(m.hasAddresses && m.addrCredit != null && m.addrCredit.contains("IBGE") && with > 800,
+                "manifesto: endereços do IBGE em " + with + " regiões");
+        double ula = -19.7472, ulo = -47.9319; // centro de Uberaba
+        long t0 = System.currentTimeMillis();
+        PlaceBase.Result r = pb.searchAddress("Rua Artur Machado, 500", ula, ulo);
+        long ms = System.currentTimeMillis() - t0;
+        check(at(r, "Rua Artur Machado, 500", -19.74597, -47.93308, 30) && r.places.get(0).strong
+                        && r.places.get(0).detail.equals("Uberaba"),
+                "a casa, não o meio da rua: " + show(r) + " (" + ms + " ms, baixando)");
+        double[] p500 = {r.places.get(0).lat, r.places.get(0).lon};
+        r = pb.searchAddress("Rua Artur Machado, 520", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).strong && Geo.distance(p500[0], p500[1], r.places.get(0).lat, r.places.get(0).lon) < 60,
+                "número vizinho fica do lado (" + (r.places.isEmpty() ? "-" : Math.round(Geo.distance(p500[0], p500[1], r.places.get(0).lat, r.places.get(0).lon)) + " m") + ")");
+        r = pb.searchAddress("Rua Artur Machado, 90000", ula, ulo);
+        check(!r.places.isEmpty() && !r.places.get(0).strong && r.places.get(0).detail.contains("número aproximado"),
+                "número que não existe: avisa que é aproximado (" + show(r) + ")");
+        r = pb.searchAddress("Rua Artur Machado", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Rua Artur Machado") && r.places.get(0).distance < 500,
+                "sem número: o ponto da rua mais perto do carro");
+        r = pb.searchAddress("Rua Artur Machado 500 Uberaba", ula, ulo);
+        check(at(r, "Rua Artur Machado, 500", -19.74597, -47.93308, 30), "cidade no fim (sem vírgula): " + show(r));
+        r = pb.searchAddress("R. Major Eustáquio 1200", ula, ulo);
+        check(r.places.size() >= 1 && r.places.get(0).name.equals("Rua Major Eustáquio, 1200") && r.places.get(0).strong
+                && r.places.get(0).detail.equals("Uberaba"), "\"R.\" e acento: " + show(r));
+        r = pb.searchAddress("Av Santos Dumont 2000", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).strong && r.places.get(0).detail.equals("Uberaba") && r.places.get(0).distance < 5000,
+                "\"Santos Dumont\": a de Uberaba, não Dumont (SP) nem Barretos: " + show(r));
+        r = pb.searchAddress("Rua Manoel Borges 300", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Rua Coronel Manoel Borges, 300") && r.places.get(0).strong,
+                "sem o título: acha a \"Rua Coronel Manoel Borges\"");
+        r = pb.searchAddress("Avenida 7 de Setembro 100", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Rua Sete de Setembro, 100") && r.places.get(0).distance < 1000,
+                "\"7 de Setembro\" acha \"Sete de Setembro\" perto: " + show(r));
+        r = pb.searchAddress("Rua Augusta 500, São Paulo", ula, ulo);
+        check(at(r, "Rua Augusta, 500", -23.55148, -46.65080, 100) && r.places.get(0).strong && r.places.get(0).target
+                        && "São Paulo - SP".equals(r.city) && r.places.get(0).detail.equals("São Paulo - SP"),
+                "cidade digitada longe do carro: " + show(r));
+        r = pb.searchAddress("Avenida Paulista 1000 São Paulo", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Avenida Paulista, 1000") && r.places.get(0).strong
+                && r.places.get(0).lat < -23.5 && r.places.get(0).lat > -23.6, "\"Avenida Paulista 1000 São Paulo\": " + show(r));
+        double spla = -23.5614, splo = -46.6559; // carro na Av. Paulista
+        r = pb.searchAddress("Rua Artur Machado Uberaba", spla, splo);
+        check(at(r, "Rua Artur Machado", -19.7464, -47.9334, 2000) && r.places.get(0).detail.equals("Uberaba - MG"),
+                "cidade grudada no nome, carro em São Paulo: " + show(r));
+        r = pb.searchAddress("Rua Voluntários da Pátria 1500, Franca", ula, ulo);
+        check(r.strong == 0, "rua que não existe na cidade digitada: nada certinho (a internet busca)");
+        r = pb.searchAddress("Rua 7", ula, ulo);
+        check(r.places.isEmpty() || !r.places.get(0).name.matches(".*, 7$"), "\"Rua 7\" não vira o número 7");
+
+        // Manifesto antigo (sem endereços): a busca de endereço não faz nada e as empresas continuam.
+        java.io.File old = Files.createTempDirectory("antigo").toFile();
+        StringBuilder sb = new StringBuilder();
+        for (String line : Files.readAllLines(new java.io.File(vers[0], "manifesto.txt").toPath(), StandardCharsets.UTF_8)) {
+            if (line.startsWith("credito_enderecos\t")) continue;
+            String[] c = line.split("\t", -1);
+            if (c.length == 9) line = String.join("\t", java.util.Arrays.copyOf(c, 7));
+            sb.append(line).append('\n');
+        }
+        Files.write(new java.io.File(old, "manifesto.txt").toPath(), sb.toString().getBytes(StandardCharsets.UTF_8));
+        PlaceBase pbOld = new PlaceBase(Files.createTempDirectory("antigo-dados").toFile(), new java.io.File(old, "manifesto.txt").toURI().toString());
+        PlaceBase.Manifest mo = pbOld.manifest(false);
+        check(mo != null && !mo.hasAddresses && mo.regions.length == m.regions.length && pbOld.searchAddress("Rua Artur Machado, 500", ula, ulo).places.isEmpty(),
+                "manifesto sem endereços: lê as regiões e não busca endereço");
+
+        // Endereços estragados no aparelho (mesmo tamanho, conteúdo errado): apaga e não quebra.
+        java.io.File[] got = new java.io.File(tmp, vers[0].getName()).listFiles((dir, name) -> name.endsWith(".end"));
+        check(got != null && got.length > 0, "endereços guardados no aparelho (" + (got == null ? 0 : got.length) + " regiões)");
+        if (got != null && got.length > 0) {
+            byte[] junk = new byte[(int) got[0].length()];
+            java.util.Arrays.fill(junk, (byte) 7);
+            Files.write(got[0].toPath(), junk);
+            PlaceBase fresh = new PlaceBase(tmp, url);
+            PlaceBase.Manifest fm = fresh.manifest(false);
+            for (PlaceBase.Region reg : fm.regions) {
+                if ((reg.name + ".end").equals(got[0].getName())) {
+                    check(fresh.streets(fm, reg) == null && !got[0].exists(), "endereços estragados são apagados");
+                }
             }
         }
     }

@@ -1829,8 +1829,11 @@ final class PanelHome {
         shown = pins; // o toque no pino i abre shown.get(i)
         // Os pinos ficam à direita da lista de resultados.
         map.setPins(pins.isEmpty() ? null : pins, new int[]{px(436), px(64), px(60), px(16)});
-        boolean base = false;
-        for (Places.Place p : list) base |= p.base;
+        boolean base = false, addr = false;
+        for (Places.Place p : list) {
+            base |= p.base && !p.addr;
+            addr |= p.addr;
+        }
         for (int i = 0; i < near; i++) addPlaceRow(list.get(i), String.valueOf(i + 1), saveKey);
         if (near < list.size()) {
             TextView h = text("Mais longe", 13, true, FAINT);
@@ -1839,9 +1842,11 @@ final class PanelHome {
             for (int i = near; i < list.size(); i++) addPlaceRow(list.get(i), null, saveKey);
         }
         if (q != null) addOtherWays(q, false);
-        if (base) {
-            // Crédito da base aberta de lugares (as licenças pedem).
-            TextView c = text(PlaceBase.CREDIT, 11, false, FAINT);
+        if (base || addr) {
+            // Crédito das bases abertas de lugares e de endereços (as licenças pedem).
+            String credit = base && addr ? PlaceBase.ADDR_CREDIT + "\n" + PlaceBase.CREDIT
+                    : addr ? PlaceBase.ADDR_CREDIT : PlaceBase.CREDIT;
+            TextView c = text(credit, 11, false, FAINT);
             c.setPadding(px(18), px(10), px(18), px(12));
             resultsList.addView(c, new LinearLayout.LayoutParams(-1, -2));
         }

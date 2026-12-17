@@ -40,14 +40,16 @@ final class PlaceBase {
     /** A rota /lugares do site leva ao manifesto da versão atual no GitHub. */
     static final String MANIFEST_URL = "https://carlauncher-br.vercel.app/lugares";
     static final String CREDIT = "Empresas: Overture Maps Foundation (Meta, Microsoft, Foursquare e outros)";
+    static final String ADDR_CREDIT = "Endereços: IBGE (Cadastro Nacional de Endereços)";
 
     static final double SEARCH_KM = 45;        // a busca olha as regiões até aqui do carro
     static final int SEARCH_REGIONS = 40;      // e no máximo tantas regiões
     static final double CITY_KM = 25;          // "pizzaria em Franca": até aqui do centro de Franca
     static final double PREFETCH_KM = 50;      // baixa sozinho as regiões até aqui do carro
     static final long PREFETCH_BYTES = 8000000L;   // por vez (no máximo ~8 MB)
-    static final long DISK_MAX = 60000000L;    // guardado no aparelho (tira as mais longe)
+    static final long DISK_MAX = 90000000L;    // guardado no aparelho (tira as mais longe)
     static final int MEM_RECORDS = 100000;     // lugares na memória (~10 MB)
+    static final int MEM_ANCHORS = 400000;     // casas-âncora dos endereços na memória (~5 MB)
     static final long MANIFEST_AGE = 7L * 24 * 3600 * 1000;
     private static final int TOP = 80;         // melhores guardados por busca
     private static final Charset UTF8 = Charset.forName("UTF-8");
@@ -66,6 +68,9 @@ final class PlaceBase {
     private volatile Manifest manifest;
     private final LinkedHashMap<String, Leaf> mem = new LinkedHashMap<String, Leaf>(16, 0.75f, true);
     private int memRecords;
+    private final LinkedHashMap<String, Streets> memStreets = new LinkedHashMap<String, Streets>(16, 0.75f, true);
+    private int memAnchors;
+    private long manifestTry; // última vez que tentou baixar o manifesto (sem internet: não insiste)
     private final ExecutorService worker = Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
         @Override public Thread newThread(Runnable r) {
             Thread t = new Thread(r, "lugares");
@@ -89,6 +94,7 @@ final class PlaceBase {
     static final class Region {
         String name;
         int x0, y0, x1, y1, count, bytes; // posição em 1e-5 grau
+        int acount, abytes;               // endereços (âncoras) e tamanho do e/<região>.end; 0 = sem
     }
 
     static final class City {
@@ -98,6 +104,8 @@ final class PlaceBase {
 
     static final class Manifest {
         String version, base, credit; // base: endereço da pasta da versão (termina em /)
+        String addrCredit;            // crédito da base de endereços (null = manifesto sem endereços)
+        boolean hasAddresses;         // alguma região tem e/<região>.end
         long fetchedAt;
         String[] catLabel;            // [0] = sem categoria
         byte[][][] catWords;          // palavras dobradas de cada categoria (rótulo + extras)
@@ -126,6 +134,8 @@ final class PlaceBase {
                     m.version = p[1];
                 } else if (p[0].equals("credito")) {
                     m.credit = p[1];
+                } else if (p[0].equals("credito_enderecos")) {
+                    m.addrCredit = p[1];
                 } else if (p[0].equals("categorias")) {
                     int n = Integer.parseInt(p[1]);
                     m.catLabel = new String[n + 1];
@@ -152,6 +162,11 @@ final class PlaceBase {
                         r.y1 = Integer.parseInt(c[4]);
                         r.count = Integer.parseInt(c[5]);
                         r.bytes = Integer.parseInt(c[6]);
+                        if (c.length >= 9) { // colunas novas: endereços (launcher antigo não lê)
+                            r.acount = Integer.parseInt(c[7]);
+                            r.abytes = Integer.parseInt(c[8]);
+                            m.hasAddresses |= r.abytes > 0;
+                        }
                         if (!r.name.matches("[0-9]{1,24}")) throw new IOException("região inválida");
                         m.regions[k] = r;
                     }
@@ -394,43 +409,62 @@ final class PlaceBase {
         Query what;          // a busca sem a cidade (para buscar lá)
     }
 
+    /** A sigla do estado, se a última palavra (dobrada) é uma. */
+    private static String ufOf(byte[] w) {
+        if (w.length != 3) return null;
+        String s = new String(w, UTF8).trim().toUpperCase(java.util.Locale.ROOT);
+        return " AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO ".contains(" " + s + " ") ? s : null;
+    }
+
+    /**
+     * Cidade escrita no fim de all[0..end) (até 5 palavras; com a sigla, só desse estado): a de
+     * mesmo nome mais perto do carro (até 150 km) ou, longe, a maior. Sobram pelo menos minLeft
+     * palavras antes dela. start[0] = onde a cidade começa. null se não tem cidade no fim.
+     */
+    static City cityAtEnd(byte[][] all, int end, String uf, Manifest m, double lat, double lon, int minLeft, int[] start) {
+        if (m == null || m.byName == null) return null;
+        for (int len = Math.min(5, end - minLeft); len >= 1; len--) {
+            StringBuilder sb = new StringBuilder();
+            for (int k = end - len; k < end; k++) sb.append(new String(all[k], UTF8));
+            List<City> same = m.byName.get(sb.toString().trim());
+            if (same == null) continue;
+            City best = null;
+            double bestScore = Double.NEGATIVE_INFINITY;
+            for (City c : same) {
+                if (uf != null && !uf.equals(c.uf)) continue;
+                double km = Geo.distance(lat, lon, c.y / 1e5, c.x / 1e5) / 1000;
+                // A de mesmo nome mais perto do carro; longe, a maior.
+                double s = (Double.isNaN(km) ? 0 : km < 150 ? 1e9 - km : 0) + c.count;
+                if (s > bestScore) {
+                    bestScore = s;
+                    best = c;
+                }
+            }
+            if (best != null) {
+                if (start != null) start[0] = end - len;
+                return best;
+            }
+        }
+        return null;
+    }
+
+    /** A cidade no fim de um texto ("Centro, Uberaba", "Franca SP"), ou null. */
+    static City cityIn(String text, Manifest m, double lat, double lon) {
+        byte[][] all = words(fold(text));
+        int end = all.length;
+        String uf = end >= 2 ? ufOf(all[end - 1]) : null;
+        if (uf != null) end--;
+        return cityAtEnd(all, end, uf, m, lat, lon, 0, null);
+    }
+
     static Query query(String text, Manifest m, double lat, double lon) {
         byte[][] all = words(fold(text));
         String uf = null;
         int end = all.length;
-        if (end >= 2 && all[end - 1].length == 3) {
-            String w = new String(all[end - 1], UTF8).trim().toUpperCase(java.util.Locale.ROOT);
-            if (" AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO ".contains(" " + w + " ")) {
-                uf = w;
-                end--;
-            }
-        }
-        City city = null;
-        int cityStart = end;
-        if (m != null && m.byName != null) {
-            for (int len = Math.min(5, end - 1); len >= 1 && city == null; len--) {
-                StringBuilder sb = new StringBuilder();
-                for (int k = end - len; k < end; k++) sb.append(new String(all[k], UTF8));
-                List<City> same = m.byName.get(sb.toString().trim());
-                if (same == null) continue;
-                City best = null;
-                double bestScore = Double.NEGATIVE_INFINITY;
-                for (City c : same) {
-                    if (uf != null && !uf.equals(c.uf)) continue;
-                    double km = Geo.distance(lat, lon, c.y / 1e5, c.x / 1e5) / 1000;
-                    // A de mesmo nome mais perto do carro; longe, a maior.
-                    double s = (Double.isNaN(km) ? 0 : km < 150 ? 1e9 - km : 0) + c.count;
-                    if (s > bestScore) {
-                        bestScore = s;
-                        best = c;
-                    }
-                }
-                if (best != null) {
-                    city = best;
-                    cityStart = end - len;
-                }
-            }
-        }
+        if (end >= 2 && (uf = ufOf(all[end - 1])) != null) end--;
+        int[] st = {end};
+        City city = cityAtEnd(all, end, uf, m, lat, lon, 1, st);
+        int cityStart = city != null ? st[0] : end;
         if (city == null && uf != null) end++; // a sigla não era de cidade: volta a ser palavra
         Query q = build(Arrays.copyOfRange(all, 0, end), m);
         if (city != null) {
@@ -682,6 +716,152 @@ final class PlaceBase {
         return res;
     }
 
+    /** Um trecho de rua que bate com o endereço digitado. */
+    private static final class Cand {
+        Streets S;
+        int g, alt;
+        int[] pos;      // x, y (1e-5 grau), como (0 casa da base, 1 conta, 2 fora da numeração)
+        double score;
+        boolean strong, target;
+    }
+
+    /**
+     * Endereço com rua (e número) na base do IBGE: "Rua Artur Machado, 500" vai na casa, não
+     * no meio da rua. Perto do carro ou na cidade digitada ("..., 500, Franca"). Os fortes
+     * batem a rua e o número existe naquele trecho. Chamar fora da tela (faz rede e disco).
+     */
+    Result searchAddress(String text, double lat, double lon) {
+        Result res = new Result();
+        if (text == null || Double.isNaN(lat)) return res;
+        long deadline = System.currentTimeMillis() + 8000;
+        Manifest m = manifest(false);
+        if (m == null || !m.hasAddresses) return res;
+        Streets.Query q = Streets.query(text);
+        if (q == null) return res;
+        City city = q.rest.isEmpty() ? null : cityIn(q.rest, m, lat, lon);
+        res = searchStreets(m, q, city, lat, lon, deadline);
+        if (res.strong == 0 && city == null && q.raw.length >= 3) {
+            // "Rua Artur Machado Uberaba": a cidade grudada no nome da rua. Só se não achou a rua
+            // inteira (muita rua termina com nome de cidade: Machado, Oliveira, Santos Dumont).
+            int[] st = new int[1];
+            City c = cityAtEnd(q.raw, q.raw.length, null, m, lat, lon, 2, st);
+            byte[][] w = c == null ? new byte[0][] : Streets.nameWords(Arrays.copyOfRange(q.raw, 0, st[0]), q.type != null ? 1 : 0);
+            if (w.length > 0) {
+                q.words = w;
+                Result again = searchStreets(m, q, c, lat, lon, deadline + 2000);
+                if (again.strong > 0) return again;
+            }
+        }
+        return res;
+    }
+
+    private Result searchStreets(Manifest m, Streets.Query q, City city, double lat, double lon, long deadline) {
+        Result res = new Result();
+        boolean far = city != null && Geo.distance(lat, lon, city.y / 1e5, city.x / 1e5) > CITY_KM * 1000;
+        List<Region> here = near(m, lat, lon, SEARCH_KM, SEARCH_REGIONS);
+        List<Region> there = null;
+        if (far) {
+            there = near(m, city.y / 1e5, city.x / 1e5, 15, 12);
+            here.removeAll(there);
+            ensureStreets(m, there, there.size(), 4000000L, deadline - 3000);
+            res.city = city.name + " - " + city.uf;
+        }
+        ensureStreets(m, here, 8, 3000000L, deadline - 2000);
+        prefetch(lat, lon);
+        List<Cand> cands = new ArrayList<Cand>();
+        if (there != null) res.ready |= scanStreets(m, there, q, city, true, lat, lon, cands, deadline);
+        res.ready |= scanStreets(m, here, q, city, false, lat, lon, cands, deadline);
+        Collections.sort(cands, new Comparator<Cand>() {
+            @Override public int compare(Cand a, Cand b) {
+                if (a.strong != b.strong) return a.strong ? -1 : 1;
+                return Double.compare(b.score, a.score);
+            }
+        });
+        for (Cand c : cands) {
+            if (res.places.size() >= 6) break;
+            Streets S = c.S;
+            String name = S.names[S.gStreet[c.g]][c.alt];
+            double plat = c.pos[1] / 1e5, plon = c.pos[0] / 1e5;
+            boolean dup = false;
+            for (Places.Place o : res.places) {
+                double d = Geo.distance(o.lat, o.lon, plat, plon);
+                if (o.name.startsWith(name) && (d < 150 || (c.pos[2] == 2 && d < 5000))) {
+                    dup = true;
+                    break;
+                }
+            }
+            if (dup) continue;
+            double meters = Geo.distance(lat, lon, plat, plon);
+            String cityName = S.cityName[S.gCity[c.g]], uf = S.cityUf[S.gCity[c.g]];
+            String where = cityName == null ? null
+                    : (c.target || meters > 60000) && uf != null && !uf.isEmpty() ? cityName + " - " + uf : cityName;
+            StringBuilder d = new StringBuilder(where == null ? "" : where);
+            if (q.number >= 0 && c.pos[2] == 2) d.append(d.length() > 0 ? " · " : "").append("número aproximado");
+            Places.Place p = new Places.Place(Streets.title(name, q.number), d.toString(), plat, plon);
+            p.distance = meters;
+            p.base = true;
+            p.addr = true;
+            p.strong = c.strong;
+            p.target = c.target;
+            res.places.add(p);
+            if (c.strong) res.strong++;
+        }
+        return res;
+    }
+
+    private boolean scanStreets(Manifest m, List<Region> regions, Streets.Query q, City city, boolean target,
+                                double lat, double lon, List<Cand> out, long deadline) {
+        boolean any = false;
+        double olat = target ? city.y / 1e5 : lat, olon = target ? city.x / 1e5 : lon;
+        for (Region r : regions) {
+            if (System.currentTimeMillis() > deadline) break;
+            if (r.abytes <= 0) continue;
+            Streets S = streets(m, r);
+            if (S == null) continue;
+            any = true;
+            // Cada rua uma vez (vários trechos usam o mesmo nome).
+            double[] ms = null;
+            int[] alt = null;
+            for (int k = 0; k < S.names.length; k++) {
+                double best = 0;
+                int ba = 0;
+                for (int a = 0; a < S.words[k].length; a++) {
+                    double sc = Streets.match(q, S.words[k][a], S.types[k][a]) - (a > 0 ? 0.5 : 0);
+                    if (sc > best) {
+                        best = sc;
+                        ba = a;
+                    }
+                }
+                if (best <= 0) continue;
+                if (ms == null) {
+                    ms = new double[S.names.length];
+                    alt = new int[S.names.length];
+                }
+                ms[k] = best;
+                alt[k] = ba;
+            }
+            if (ms == null) continue;
+            for (int g = 0; g < S.groups(); g++) {
+                double sc = ms[S.gStreet[g]];
+                if (sc <= 0) continue;
+                boolean inCity = city != null && city.key.equals(S.cityKey[S.gCity[g]]);
+                if (target && !inCity) continue;
+                int[] pos = S.position(g, q.number, olat, olon);
+                double from = Geo.distance(olat, olon, pos[1] / 1e5, pos[0] / 1e5) / 1000;
+                Cand c = new Cand();
+                c.S = S;
+                c.g = g;
+                c.alt = alt[S.gStreet[g]];
+                c.pos = pos;
+                c.target = target;
+                c.score = sc + (q.number < 0 ? 0 : pos[2] == 2 ? -3 : 3) + (inCity ? 4 : 0) - 1.5 * log2(1 + from);
+                c.strong = sc >= 7.5 && (q.number < 0 || pos[2] != 2) && (city == null || inCity);
+                out.add(c);
+            }
+        }
+        return any;
+    }
+
     /** Os lugares de um tipo mais perto do carro (ex.: postos). Lista vazia se não tem a base. */
     List<Places.Place> nearestOf(String label, double lat, double lon, double maxKm, int max) {
         List<Places.Place> out = new ArrayList<Places.Place>();
@@ -837,13 +1017,20 @@ final class PlaceBase {
             m = loadManifest();
             if (m != null) manifest = m;
         }
-        if (m == null || (refresh && System.currentTimeMillis() - m.fetchedAt > MANIFEST_AGE)) {
+        long now = System.currentTimeMillis();
+        boolean noAddr = m != null && !m.hasAddresses && now - manifestTry > 600000L;
+        if (m == null || noAddr || (refresh && now - m.fetchedAt > MANIFEST_AGE)) {
+            manifestTry = now;
             try {
                 Manifest got = fetchManifest();
                 if (m != null && !m.version.equals(got.version)) {
                     synchronized (mem) {
                         mem.clear();
                         memRecords = 0;
+                    }
+                    synchronized (memStreets) {
+                        memStreets.clear();
+                        memAnchors = 0;
                     }
                 }
                 manifest = m = got;
@@ -926,6 +1113,75 @@ final class PlaceBase {
         }
     }
 
+    private File streetsFile(Manifest m, Region r) {
+        return new File(new File(dir, m.version), r.name + ".end");
+    }
+
+    private boolean onDiskStreets(Manifest m, Region r) {
+        File f = streetsFile(m, r);
+        return f.isFile() && f.length() == r.abytes;
+    }
+
+    /** Os endereços da região (memória ou aparelho); null se não tem ou ainda não foram baixados. */
+    Streets streets(Manifest m, Region r) {
+        if (r.abytes <= 0) return null;
+        String key = m.version + "/" + r.name;
+        synchronized (memStreets) {
+            Streets S = memStreets.get(key);
+            if (S != null) return S;
+        }
+        if (!onDiskStreets(m, r)) return null;
+        try {
+            Streets S = Streets.parse(gunzip(readFile(streetsFile(m, r)), r.abytes), r);
+            rememberStreets(key, S);
+            return S;
+        } catch (IOException e) {
+            streetsFile(m, r).delete(); // estragado: baixa de novo depois
+            return null;
+        }
+    }
+
+    private void rememberStreets(String key, Streets S) {
+        synchronized (memStreets) {
+            Streets old = memStreets.put(key, S);
+            if (old != null) memAnchors -= old.anchors;
+            memAnchors += S.anchors;
+            Iterator<Map.Entry<String, Streets>> it = memStreets.entrySet().iterator();
+            while (memAnchors > MEM_ANCHORS && memStreets.size() > 1 && it.hasNext()) {
+                Map.Entry<String, Streets> e = it.next();
+                if (e.getValue() == S) continue;
+                memAnchors -= e.getValue().anchors;
+                it.remove();
+            }
+        }
+    }
+
+    private void ensureStreets(Manifest m, List<Region> regions, int count, long maxBytes, long deadline) {
+        long got = 0;
+        for (int k = 0; k < regions.size() && k < count; k++) {
+            Region r = regions.get(k);
+            if (r.abytes <= 0 || onDiskStreets(m, r)) continue;
+            if (got + r.abytes > maxBytes || System.currentTimeMillis() > deadline) break;
+            try {
+                downloadStreets(m, r, true);
+                got += r.abytes;
+            } catch (IOException e) {
+                break; // sem internet: busca no que já tem
+            }
+        }
+    }
+
+    private void downloadStreets(Manifest m, Region r, boolean keep) throws IOException {
+        byte[] gz = fetch(m.base + "e/" + r.name + ".end", r.abytes + 1, null);
+        if (gz.length != r.abytes) throw new IOException("endereços incompletos");
+        Streets S = Streets.parse(gunzip(gz, r.abytes), r); // confere antes de guardar
+        File f = streetsFile(m, r);
+        File parent = f.getParentFile();
+        if (!parent.isDirectory() && !parent.mkdirs()) throw new IOException("sem espaço");
+        writeFile(f, gz);
+        if (keep) rememberStreets(m.version + "/" + r.name, S);
+    }
+
     /**
      * Garante as primeiras `count` regiões da lista no aparelho (baixa as que faltam), sem
      * passar de maxBytes nem do horário limite.
@@ -989,11 +1245,17 @@ final class PlaceBase {
         if (m == null) return false;
         long got = 0;
         for (Region r : near(m, lat, lon, PREFETCH_KM, 400)) {
-            if (onDisk(m, r)) continue;
-            if (got + r.bytes > PREFETCH_BYTES) break;
             try {
-                download(m, r, false);
-                got += r.bytes;
+                if (!onDisk(m, r)) {
+                    if (got + r.bytes > PREFETCH_BYTES) break;
+                    download(m, r, false);
+                    got += r.bytes;
+                }
+                if (r.abytes > 0 && !onDiskStreets(m, r)) {
+                    if (got + r.abytes > PREFETCH_BYTES) break;
+                    downloadStreets(m, r, false);
+                    got += r.abytes;
+                }
             } catch (IOException e) {
                 return false;
             }
@@ -1010,7 +1272,10 @@ final class PlaceBase {
         for (File f : files) total += f.length();
         if (total <= DISK_MAX) return;
         Map<String, Region> byName = new HashMap<String, Region>();
-        for (Region r : m.regions) byName.put(r.name + ".lug", r);
+        for (Region r : m.regions) {
+            byName.put(r.name + ".lug", r);
+            byName.put(r.name + ".end", r);
+        }
         final Map<File, Double> far = new HashMap<File, Double>();
         for (File f : files) {
             Region r = byName.get(f.getName());
