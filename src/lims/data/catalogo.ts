@@ -459,7 +459,7 @@ export const tiposEquipamento: TipoEquipamento[] = [
 export const modelosLaudo: ModeloLaudo[] = [
   {
     id: 'mdl-geral', nome: 'Padrão do laboratório',
-    cabecalho: 'Laudo emitido eletronicamente — confira pelo código de verificação.',
+    cabecalho: 'Laudo emitido eletronicamente, com código de verificação.',
     ordemParametros: [], agrupamento: 'nenhum', layout: 'generico',
     mostrarTabelaReferencia: false,
     observacaoIds: ['obs-01', 'obs-02', 'obs-03'],

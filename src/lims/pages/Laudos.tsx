@@ -485,7 +485,7 @@ function PreVisualizacao({
             {laudo.hashDocumento && (
               <p className="mt-4 flex items-center gap-2 text-[0.68rem] text-muted-foreground sem-impressao">
                 <ShieldCheck className="h-3.5 w-3.5" />
-                Verificação pública pelo código <span className="num text-foreground">{laudo.hashDocumento}</span>
+                Código de verificação <span className="num text-foreground">{laudo.hashDocumento}</span>
                 {laudo.emitidoEm && ` · emitido ${tempoRelativo(laudo.emitidoEm)}`}
               </p>
             )}

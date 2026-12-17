@@ -158,7 +158,7 @@ Proficiência: os programas interlaboratoriais (PAQLF/Embrapa, IAC) e as rodadas
     palavras: ['laudo', 'laudos', 'assinar', 'emitir', 'pdf', 'imprimir', 'baixar', 'modelo de laudo', 'foliar', 'analitico', 'analítico', 'lq', '< lq', 'enviar laudo', 'enviar ao cliente', 'mandar para o cliente'],
     texto: `Menu Laudos: clique no laudo para abrir. Só resultado aprovado entra no laudo; se não houver nenhum, o sistema avisa em vez de desenhar tabela vazia.
 O laudo nasce quando a amostra é liberada (Resultados → Lista → Liberar resultados, ou a aprovação na Revisão) e fica esperando a assinatura.
-Assinar e emitir: assina com o usuário que está operando (precisa ser Responsável Técnico) e gera o código de verificação pública.
+Assinar e emitir: assina com o usuário que está operando (precisa ser Responsável Técnico) e gera o código de verificação.
 Enviar ao cliente: aparece depois de assinado e registra o envio para o e-mail do cliente cadastrado em Clientes.
 Imprimir / salvar PDF: abre a caixa de impressão do navegador; escolha "Salvar como PDF". O arquivo já vem com o número do laudo.
 O formato vem do modelo configurado em Cadastros → Modelo do Laudo: Analítico (fertilizantes, com garantia), Tecido Vegetal (foliar, com barra de suficiência) ou genérico. Resultado abaixo do limite de quantificação sai como "< LQ".`,

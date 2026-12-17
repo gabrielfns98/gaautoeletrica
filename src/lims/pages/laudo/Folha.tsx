@@ -161,7 +161,7 @@ export function FolhaLaudo({
         <div className="mt-8 flex flex-wrap items-end justify-between gap-6 border-t border-[hsl(var(--line-soft))] pt-6">
           <p className="max-w-sm text-[0.62rem] leading-relaxed text-muted-foreground">
             {modelo.rodape?.trim()
-              || 'Este documento tem validade apenas na íntegra. A autenticidade pode ser conferida no portal do laboratório pelo código de verificação.'}
+              || 'Este documento tem validade apenas na íntegra. A autenticidade pode ser confirmada com o laboratório, pelo número do laudo e o código de verificação.'}
           </p>
           <div className="shrink-0 text-center">
             <div className="mb-1.5 h-10 w-44 border-b border-[hsl(var(--line-strong))]" />

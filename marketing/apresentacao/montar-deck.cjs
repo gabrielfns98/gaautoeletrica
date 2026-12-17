@@ -561,7 +561,7 @@ async function montar() {
     decisao(2, 1, 'REVISÃO (RT)', ['Resultado', 'aprovado?']);
     s.addShape(F.ellipse, { x: sx(2) + 0.1, y: LINHA[1] - 0.04, w: 0.34, h: 0.34, fill: { color: C.accent1 }, line: { type: 'none' }, objectName: 'Número 6' });
     texto(s, '6', { x: sx(2) + 0.1, y: LINHA[1] - 0.04, w: 0.34, h: 0.34, fontSize: 12, bold: true, color: C.background1, align: 'center', valign: 'middle' });
-    await no(1, 1, { n: 7, papel: 'RESP. TÉCNICO', tit: 'Laudo', sub: 'assinado e verificável' });
+    await no(1, 1, { n: 7, papel: 'RESP. TÉCNICO', tit: 'Laudo', sub: 'assinado e emitido' });
     await no(0, 1, { iconeBadge: 'Mail', papel: 'ENTREGA', tit: 'Laudo ao cliente', sub: 'PDF por e-mail' });
     seta(sx(3) + NW, cy(1), G, 0, { inverter: true, nome: 'Bancada para resultados' });
     seta(sx(2) + NW, cy(1), G, 0, { inverter: true, nome: 'Resultados para revisão' });
@@ -841,7 +841,7 @@ async function montar() {
   /* ---- Etapa 7: laudo ---- */
   {
     const s = novo('CONTEUDO', 'O fluxo da amostra');
-    cabecalho(s, 'ETAPA 7 · LAUDO', 'Laudo assinado e verificável',
+    cabecalho(s, 'ETAPA 7 · LAUDO', 'Laudo assinado, pronto para o cliente',
       'Só resultado aprovado entra no laudo, e a assinatura do responsável técnico gera um código de verificação.');
     trilha(s, 7);
     const hImg = ALTURA;
