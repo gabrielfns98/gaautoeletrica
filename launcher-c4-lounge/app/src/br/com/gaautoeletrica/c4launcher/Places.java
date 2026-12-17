@@ -247,6 +247,44 @@ final class Places {
         return diff + (la - i) + (lb - j) <= 1;
     }
 
+    /** Até onde um resultado da busca conta como "perto do carro". */
+    static final double NEAR_M = 50000;
+
+    /**
+     * Os de perto primeiro, na ordem que chegaram (a mais relevante); os de longe depois, do mais
+     * perto ao mais longe. Sem a distância (sem GPS), conta como perto.
+     */
+    static List<Place> nearFirst(List<Place> list, double maxM) {
+        List<Place> near = new ArrayList<>(), far = new ArrayList<>();
+        for (Place p : list) (isNear(p, maxM) ? near : far).add(p);
+        Collections.sort(far, new Comparator<Place>() {
+            @Override public int compare(Place a, Place b) { return Double.compare(a.distance, b.distance); }
+        });
+        near.addAll(far);
+        return near;
+    }
+
+    static boolean isNear(Place p, double maxM) {
+        return Double.isNaN(p.distance) || p.distance <= maxM;
+    }
+
+    /** Quantos do começo da lista (já em nearFirst) estão perto. */
+    static int countNear(List<Place> list, double maxM) {
+        int n = 0;
+        while (n < list.size() && isNear(list.get(n), maxM)) n++;
+        return n;
+    }
+
+    private static final java.util.regex.Pattern STREET = java.util.regex.Pattern.compile(
+            "(?iu)^\\s*(rua|r\\.|avenida|av\\.?|alameda|al\\.|travessa|tv\\.|rodovia|rod\\.|estrada|estr\\.|"
+                    + "pra[çc]a|p[çc]\\.|largo|viela|beco|via|rodoanel|br|[a-z]{2}-\\d)(\\s|-|\\d|$)");
+
+    /** Parece endereço (tem número, CEP ou começa com Rua, Avenida...), não nome de empresa. */
+    static boolean looksLikeAddress(String q) {
+        if (q == null) return false;
+        return q.matches("(?s).*\\d.*") || STREET.matcher(q).find();
+    }
+
     /** Ordena pela distância até (lat, lon) e preenche Place.distance. */
     static void sortByDistance(List<Place> list, double lat, double lon) {
         for (Place p : list) p.distance = Geo.distance(lat, lon, p.lat, p.lon);

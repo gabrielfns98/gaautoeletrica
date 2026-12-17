@@ -1508,9 +1508,10 @@ final class PanelHome {
                     choose(best, null); // viagem do Waze: segue o destino sem pedir para escolher
                     return;
                 }
-                resultsTitle.setText(saveKey == null ? "Resultados" : "Escolha o endereço para salvar");
-                showList(list, saveKey);
-                if (saveKey == null) addOtherWays(q, false);
+                int near = Places.countNear(list, Places.NEAR_M);
+                resultsTitle.setText(saveKey != null ? "Escolha o endereço para salvar"
+                        : near == 0 ? "Nada com esse nome perto de você" : "Resultados");
+                showList(list, saveKey, saveKey == null ? q : null);
             }
         });
     }
@@ -1708,26 +1709,42 @@ final class PanelHome {
     }
 
     /**
-     * O mapa aberto não tem todo comércio (a oficina do bairro costuma estar só no Google e no
-     * Waze): oferece procurar lá e as outras formas de chegar no lugar.
+     * Empresa pelo nome: o cadastro do Google Meu Negócio está no Google Maps (e o Waze acha a
+     * maioria). A busca de empresas do Google não pode ser usada dentro de app de carro, então o
+     * launcher abre a deles já com o texto, perto de onde o carro está. top: botões em cima da
+     * lista (nome de empresa, ou nada perto); senão, embaixo dos resultados.
      */
-    private void addOtherWays(final String q, boolean empty) {
-        final boolean waze = prefs.navApp() == Prefs.NAV_WAZE;
+    private void addOtherWays(final String q, boolean top) {
+        boolean maps = installed(NavNotifications.MAPS), waze = installed(NavNotifications.WAZE);
+        if (!maps && !waze) maps = true; // nenhum dos dois: tenta outro app de mapa
+        String ask = top ? "" : "Não achou? ";
+        if (maps) addElsewhereRow(q, false, ask + "Procurar no Google Maps",
+                "Empresas cadastradas no Google (Meu Negócio), perto de você");
+        if (waze) addElsewhereRow(q, true, (maps ? "" : ask) + "Procurar no Waze", "Abre o Waze já com essa busca");
+    }
+
+    private void addElsewhereRow(final String q, final boolean waze, String title, String detail) {
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setPadding(px(14), px(12), px(16), px(12));
         row.setBackgroundDrawable(dockPressed());
         row.setClickable(true);
-        FrameLayout ic = new FrameLayout(a);
-        ic.setBackgroundDrawable(Ui.rect(CHIP, 0, 0, px(13)));
-        ic.addView(new Glyph(a, Glyph.SEARCH, TEXT), new FrameLayout.LayoutParams(px(14), px(14), Gravity.CENTER));
-        row.addView(ic, new LinearLayout.LayoutParams(px(26), px(26)));
+        Drawable d = appIcon(waze ? NavNotifications.WAZE : NavNotifications.MAPS);
+        if (d != null) {
+            ImageView iv = new ImageView(a);
+            iv.setImageDrawable(d);
+            row.addView(iv, new LinearLayout.LayoutParams(px(26), px(26)));
+        } else {
+            FrameLayout ic = new FrameLayout(a);
+            ic.setBackgroundDrawable(Ui.rect(CHIP, 0, 0, px(13)));
+            ic.addView(new Glyph(a, Glyph.SEARCH, TEXT), new FrameLayout.LayoutParams(px(14), px(14), Gravity.CENTER));
+            row.addView(ic, new LinearLayout.LayoutParams(px(26), px(26)));
+        }
         LinearLayout col = new LinearLayout(a);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(oneLine((empty ? "Procurar" : "Não é nenhum desses? Procurar") + " no " + (waze ? "Waze" : "Google Maps"), 16, true, TEXT));
-        TextView dt = text("Comércio pequeno costuma estar só lá. Achou? Toque em Compartilhar → Rota no " + Car.NAME + " "
-                + "para ver o trajeto aqui também. Ou segure o dedo no mapa, no lugar do destino.", 13, false, DIM);
+        col.addView(text(title, 16, true, TEXT));
+        TextView dt = text(detail, 13, false, DIM);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
         dl.setMargins(0, px(3), 0, 0);
         col.addView(dt, dl);
@@ -1798,40 +1815,62 @@ final class PanelHome {
     }
 
     private void showList(final List<Places.Place> list, final String saveKey) {
+        showList(list, saveKey, null);
+    }
+
+    /**
+     * Os de perto numerados, com pino no mapa; os de longe embaixo, em "Mais longe", sem pino
+     * (senão o mapa se afasta até outro estado). q: o que foi digitado, para os botões de
+     * procurar no Google Maps/Waze (null = sem eles).
+     */
+    private void showList(final List<Places.Place> list, final String saveKey, final String q) {
         resultsList.removeAllViews();
-        shown = list;
+        int near = Places.countNear(list, Places.NEAR_M);
+        List<Places.Place> pins = new java.util.ArrayList<>(list.subList(0, near));
+        shown = pins; // o toque no pino i abre shown.get(i)
         // Os pinos ficam à direita da lista de resultados.
-        map.setPins(list, new int[]{px(436), px(64), px(60), px(16)});
-        for (int i = 0; i < list.size(); i++) {
-            final Places.Place p = list.get(i);
-            LinearLayout row = new LinearLayout(a);
-            row.setOrientation(LinearLayout.HORIZONTAL);
-            row.setGravity(Gravity.CENTER_VERTICAL);
-            row.setPadding(px(14), px(10), px(16), px(10));
-            row.setBackgroundDrawable(dockPressed());
-            row.setClickable(true);
-            TextView n = text(String.valueOf(i + 1), 13, true, 0xFF0B0C0E);
-            n.setGravity(Gravity.CENTER);
-            n.setBackgroundDrawable(Ui.rect(0xFFFFB13B, 0, 0, px(13)));
-            row.addView(n, new LinearLayout.LayoutParams(px(26), px(26)));
-            LinearLayout col = new LinearLayout(a);
-            col.setOrientation(LinearLayout.VERTICAL);
-            col.addView(oneLine(p.name, 16, true, TEXT));
-            if (p.detail != null && !p.detail.isEmpty()) {
-                TextView dt = oneLine(p.detail, 13, false, DIM);
-                LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
-                dl.setMargins(0, px(3), 0, 0);
-                col.addView(dt, dl);
-            }
-            LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
-            cl.setMargins(px(12), 0, px(10), 0);
-            row.addView(col, cl);
-            if (!Double.isNaN(p.distance)) row.addView(text(Geo.fmtDistance(p.distance), 13, false, DIM));
-            row.setOnClickListener(new View.OnClickListener() {
-                @Override public void onClick(View v) { choose(p, saveKey); }
-            });
-            resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        map.setPins(pins.isEmpty() ? null : pins, new int[]{px(436), px(64), px(60), px(16)});
+        boolean top = q != null && (near == 0 || !Places.looksLikeAddress(q));
+        if (top) addOtherWays(q, true);
+        for (int i = 0; i < near; i++) addPlaceRow(list.get(i), String.valueOf(i + 1), saveKey);
+        if (q != null && !top) addOtherWays(q, false);
+        if (near < list.size()) {
+            TextView h = text("Mais longe", 13, true, FAINT);
+            h.setPadding(px(18), px(14), px(18), px(4));
+            resultsList.addView(h, new LinearLayout.LayoutParams(-1, -2));
+            for (int i = near; i < list.size(); i++) addPlaceRow(list.get(i), null, saveKey);
         }
+    }
+
+    /** Uma linha da lista; number null = lugar longe (sem pino no mapa). */
+    private void addPlaceRow(final Places.Place p, String number, final String saveKey) {
+        LinearLayout row = new LinearLayout(a);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(px(14), px(10), px(16), px(10));
+        row.setBackgroundDrawable(dockPressed());
+        row.setClickable(true);
+        TextView n = text(number != null ? number : "", 13, true, 0xFF0B0C0E);
+        n.setGravity(Gravity.CENTER);
+        n.setBackgroundDrawable(Ui.rect(number != null ? 0xFFFFB13B : CHIP, 0, 0, px(13)));
+        row.addView(n, new LinearLayout.LayoutParams(px(26), px(26)));
+        LinearLayout col = new LinearLayout(a);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.addView(oneLine(p.name, 16, true, number != null ? TEXT : SOFT));
+        if (p.detail != null && !p.detail.isEmpty()) {
+            TextView dt = oneLine(p.detail, 13, false, DIM);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, -2);
+            dl.setMargins(0, px(3), 0, 0);
+            col.addView(dt, dl);
+        }
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(0, -2, 1f);
+        cl.setMargins(px(12), 0, px(10), 0);
+        row.addView(col, cl);
+        if (!Double.isNaN(p.distance)) row.addView(text(Geo.fmtDistance(p.distance), 13, false, DIM));
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { choose(p, saveKey); }
+        });
+        resultsList.addView(row, new LinearLayout.LayoutParams(-1, -2));
     }
 
     /** Calcula a rota até o lugar e mostra a prévia (Iniciar / Waze / cancelar). */

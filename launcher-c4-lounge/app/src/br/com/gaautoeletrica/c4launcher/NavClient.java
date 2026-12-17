@@ -79,7 +79,9 @@ final class NavClient {
                 } catch (Exception e) {
                     last = e;
                 }
-                list = Places.merge(g, list, 12);
+                // Junta sem cortar ainda: o Google do Android, quando não acha nada perto, devolve
+                // lugares com o mesmo nome no Brasil todo, e eles não podem empurrar os de perto.
+                list = Places.merge(g, list, 40);
                 if (list.isEmpty()) {
                     List<String> tries = new ArrayList<>();
                     tries.add(q);
@@ -97,7 +99,12 @@ final class NavClient {
                     }
                 }
                 if (list != null && !list.isEmpty()) {
-                    if (pos) Places.fillDistance(list, lat, lon);
+                    if (pos) {
+                        // Perto do carro primeiro; o mesmo nome em outra cidade fica para o fim.
+                        Places.fillDistance(list, lat, lon);
+                        list = Places.nearFirst(list, Places.NEAR_M);
+                    }
+                    while (list.size() > 12) list.remove(list.size() - 1);
                     post(cb, list, null);
                 } else if (answered) {
                     post(cb, null, "Nada encontrado. Tente só a rua e a cidade, ou o nome do lugar");

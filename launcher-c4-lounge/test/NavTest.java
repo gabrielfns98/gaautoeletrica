@@ -297,6 +297,32 @@ public class NavTest {
         List<Places.Place> mg = Places.merge(g1, o1, 12);
         check(mg.size() == 2 && mg.get(0).name.equals("Padaria A") && mg.get(1).name.equals("Padaria B"), "juntar sem repetir");
         check(Places.merge(null, o1, 1).size() == 1, "juntar: limite");
+        // Nome de empresa que o Google do Android não acha perto: o mesmo nome em outro estado
+        // não pode vir antes do que está perto do carro (Uberaba).
+        List<Places.Place> mix = new ArrayList<>();
+        mix.add(new Places.Place("Oficina Silva", "Porto Alegre", -30.03, -51.23));  // ~1.300 km
+        mix.add(new Places.Place("Oficina Silva", "Uberlândia", -18.92, -48.28));    // ~95 km
+        mix.add(new Places.Place("Oficina Silva", "Centro, Uberaba", -19.75, -47.93)); // ~6 km
+        mix.add(new Places.Place("Rua Silva", "Uberaba", -19.70, -47.91));            // ~1 km
+        Places.fillDistance(mix, -19.7472, -47.9381);
+        List<Places.Place> nf = Places.nearFirst(mix, Places.NEAR_M);
+        check(nf.get(0).detail.equals("Centro, Uberaba") && nf.get(1).name.equals("Rua Silva")
+                && nf.get(2).detail.equals("Uberlândia") && nf.get(3).detail.equals("Porto Alegre"),
+                "busca: perto primeiro (na ordem que veio), longe depois pela distância");
+        check(Places.countNear(nf, Places.NEAR_M) == 2, "busca: dois perto");
+        List<Places.Place> farOnly = Places.nearFirst(new ArrayList<>(mix.subList(0, 2)), Places.NEAR_M);
+        check(Places.countNear(farOnly, Places.NEAR_M) == 0 && farOnly.get(0).detail.equals("Uberlândia"),
+                "busca: nada perto");
+        List<Places.Place> noGps = new ArrayList<>();
+        noGps.add(new Places.Place("Padaria", "", -19.7, -47.9));
+        check(Places.countNear(Places.nearFirst(noGps, Places.NEAR_M), Places.NEAR_M) == 1, "busca: sem GPS conta como perto");
+        // Nome de empresa x endereço (decide se o Google Maps/Waze aparece em cima).
+        String[] firms = {"Oficina da Neide", "padaria pão quente", "Auto Elétrica", "Bradesco", "Brasil Auto Peças",
+                "Ruas e Cia"};
+        for (String f : firms) check(!Places.looksLikeAddress(f), "empresa: " + f);
+        String[] addrs = {"Rua das Flores 40", "Av. Leopoldino de Oliveira", "avenida santos dumont", "R. Tristão de Castro",
+                "38082-000", "BR-050", "MG-427 km 5", "Praça Rui Barbosa", "Alameda Ipê, 12", "Posto 10"};
+        for (String ad2 : addrs) check(Places.looksLikeAddress(ad2), "endereço: " + ad2);
         // CEP.
         check("38082000".equals(Places.cep("38082-000")) && "38082000".equals(Places.cep("rua x 40 38082000"))
                 && Places.cep("(34) 99999-0000") == null && Places.cep("123.456.789-00") == null, "CEP: acha só CEP");
