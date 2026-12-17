@@ -497,6 +497,12 @@ final class PanelHome {
     private static boolean askedCover;
 
     private void askCoverPermission() {
+        android.app.ActivityManager am = (android.app.ActivityManager) a.getSystemService(Context.ACTIVITY_SERVICE);
+        if (am != null && am.isLowRamDevice()) {
+            // Android 10 "de pouca memória": o sistema trava a opção Sobrepor a outros apps.
+            Toast.makeText(a, "Esta central não deixa cobrir a barrinha (Android de pouca memória)", Toast.LENGTH_LONG).show();
+            return;
+        }
         new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Esconder a barrinha com o X")
                 .setMessage("Para o painel cobrir a barrinha de cima da janela (com o quadradinho e o X), "

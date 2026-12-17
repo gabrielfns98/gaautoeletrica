@@ -60,7 +60,9 @@ final class AppWindow {
         return "Android " + Build.VERSION.RELEASE
                 + " · recurso " + (c.getPackageManager().hasSystemFeature("android.software.freeform_window_management") ? "sim" : "não")
                 + " · janelas livres " + (setting(c, "enable_freeform_support") != 0 ? "sim" : "não")
-                + " · forçar " + (forced(c) ? "sim" : "não") + " · " + lastHow;
+                + " · forçar " + (forced(c) ? "sim" : "não") + " · " + lastHow
+                + " · pouca memória " + (lowRam(c) ? "sim" : "não")
+                + " · sobrepor " + (CardCover.allowed(c) ? "sim" : "não");
     }
 
     /** Windowing mode "freeform" do Android (constante oculta no SDK). */
@@ -76,6 +78,11 @@ final class AppWindow {
     /** "Forçar atividades a serem redimensionáveis" (apps que só abrem em tela cheia). */
     static boolean forced(Context c) {
         return setting(c, "force_resizable_activities") != 0;
+    }
+
+    static boolean lowRam(Context c) {
+        android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
+        return am != null && am.isLowRamDevice();
     }
 
     private static int setting(Context c, String key) {
