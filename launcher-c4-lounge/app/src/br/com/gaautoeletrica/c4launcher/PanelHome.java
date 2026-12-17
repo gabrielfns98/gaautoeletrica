@@ -439,11 +439,19 @@ final class PanelHome {
     }
 
     private void launchCardApp() {
+        launchInCard(prefs.cardApp());
+    }
+
+    private void launchInCard(String pkg) {
         int[] at = new int[2];
         mapCard.getLocationOnScreen(at);
         android.graphics.Rect r = new android.graphics.Rect(at[0], at[1], at[0] + mapCard.getWidth(), at[1] + mapCard.getHeight());
+        // A janela livre do Android 10 tem uma barra de título (42 dp: botões de 32 + margens)
+        // dentro da própria janela: sobe a janela essa altura para o app em si cobrir o cartão
+        // inteiro, e a barra fica por cima da linha da data.
+        r.top -= Math.round(AppWindow.CAPTION_DP * a.getResources().getDisplayMetrics().density);
         try {
-            if (!AppWindow.open(a, prefs.cardApp(), r)) {
+            if (!AppWindow.open(a, pkg, r)) {
                 Toast.makeText(a, "Esse app não está mais instalado. Segure o botão para escolher outro", Toast.LENGTH_LONG).show();
             }
         } catch (Exception e) {
@@ -481,8 +489,8 @@ final class PanelHome {
                         + "formato livre\" e \"Forçar atividades a serem redimensionáveis\" estão ligadas e reinicie "
                         + "a central de verdade (só desligar o carro não reinicia).\n\nManda um print desta mensagem:\n" + AppWindow.details(a))
                 .setPositiveButton("Ok", null)
-                .setNeutralButton("Abrir opções", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { openDevOptions(); }
+                .setNeutralButton("Testar com Configurações", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { launchInCard("com.android.settings"); }
                 })
                 .show();
     }

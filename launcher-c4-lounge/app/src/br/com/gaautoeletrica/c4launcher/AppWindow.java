@@ -24,6 +24,9 @@ import java.util.Locale;
 final class AppWindow {
     private AppWindow() {}
 
+    /** Altura da barra de título das janelas livres no Android 10 (decor_caption.xml). */
+    static final int CAPTION_DP = 42;
+
     /** Quando abriu o app no cartão (para saber se ele cobriu a tela toda). */
     static long launchedAt;
     private static boolean covered;
@@ -98,12 +101,12 @@ final class AppWindow {
                 // Sem o modo "livre" pedido, a tela cheia ganha e a área é ignorada. A mesma
                 // informação vai direto no pacote de opções (é o que o método oculto faz).
                 b.putInt("android.activity.windowingMode", FREEFORM);
-                lastHow = mode ? "método" : "pacote";
+                lastHow = (mode ? "método" : "pacote") + " " + bounds.toShortString();
                 launchedAt = System.currentTimeMillis();
                 a.startActivity(i, b);
                 return true;
-            } catch (Throwable ignored) {
-                // cai para o jeito normal
+            } catch (Throwable e) {
+                lastHow = "erro " + e.getClass().getSimpleName() + ": " + e.getMessage(); // cai para o jeito normal
             }
         }
         a.startActivity(i);
