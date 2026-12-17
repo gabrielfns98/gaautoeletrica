@@ -6,7 +6,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Lugares da busca (Nominatim / OpenStreetMap). */
+/** Lugares da busca (Google pelo Android, Photon e Nominatim do OpenStreetMap, CEP pelo ViaCEP). */
 final class Places {
     private Places() {}
 
@@ -261,6 +261,85 @@ final class Places {
             if (!empty(v)) return v;
         }
         return null;
+    }
+
+    /**
+     * Endereço que veio do geocodificador do Android (nas centrais com serviços do Google, é a
+     * busca do Google: acha número da casa, rua nova e muitos comércios que o mapa aberto não tem).
+     * feature = nome do lugar ou o número; street/number = rua e número; area = bairro.
+     */
+    static Place fromAddress(String feature, String street, String number, String area, String city,
+                             String state, double lat, double lon) {
+        String streetNum = empty(street) ? null : empty(number) ? street : street + ", " + number;
+        boolean poi = !empty(feature) && !feature.matches("[\\d\\s-]+[A-Za-z]?") && !feature.equals(street)
+                && !feature.equals(number) && !feature.equals(streetNum) && !feature.equals(area)
+                && !feature.equals(city) && !feature.equals(state);
+        String title, detail;
+        if (poi) {
+            title = feature;
+            detail = join(streetNum, area, city);
+        } else if (streetNum != null) {
+            title = streetNum;
+            detail = join(area, city, null);
+        } else if (!empty(area)) {
+            title = area;
+            detail = join(city, state, null);
+        } else {
+            title = !empty(city) ? city : !empty(feature) ? feature : "Lugar";
+            detail = empty(state) || title.equals(state) ? "" : state;
+        }
+        return new Place(title, detail, lat, lon);
+    }
+
+    /** Junta duas listas (a primeira na frente), sem repetir o mesmo lugar (a menos de 60 m e mesmo nome ou endereço). */
+    static List<Place> merge(List<Place> first, List<Place> more, int max) {
+        List<Place> out = new ArrayList<>();
+        if (first != null) out.addAll(first);
+        if (more != null) {
+            for (Place p : more) {
+                boolean dup = false;
+                for (Place q : out) {
+                    if (Geo.distance(p.lat, p.lon, q.lat, q.lon) < 60
+                            || (p.name.equalsIgnoreCase(q.name) && Geo.distance(p.lat, p.lon, q.lat, q.lon) < 400)) {
+                        dup = true;
+                        break;
+                    }
+                }
+                if (!dup) out.add(p);
+            }
+        }
+        while (out.size() > max) out.remove(out.size() - 1);
+        return out;
+    }
+
+    private static final java.util.regex.Pattern CEP = java.util.regex.Pattern.compile("(?<![\\d.])(\\d{5})[-.\\s]?(\\d{3})(?![\\d.])");
+
+    /** CEP digitado ("38082-000", "38082000"), só os 8 números, ou null. */
+    static String cep(String q) {
+        if (q == null) return null;
+        java.util.regex.Matcher m = CEP.matcher(q);
+        return m.find() ? m.group(1) + m.group(2) : null;
+    }
+
+    /**
+     * Resposta do ViaCEP mais o que a pessoa digitou junto (o número) virando uma busca:
+     * "Rua X 40, Bairro, Cidade - UF". null se o CEP não existe.
+     */
+    static String fromViaCep(String json, String typed) {
+        Object o = Json.parse(json);
+        if (o == null || Json.str(o, "erro") != null) return null;
+        String street = Json.str(o, "logradouro"), area = Json.str(o, "bairro");
+        String city = Json.str(o, "localidade"), uf = Json.str(o, "uf");
+        if (empty(city)) return null;
+        String rest = typed == null ? "" : CEP.matcher(typed).replaceAll(" ");
+        java.util.regex.Matcher n = java.util.regex.Pattern.compile("(?<![\\d-])(\\d{1,5}[A-Za-z]?)(?![\\d-])").matcher(rest);
+        String number = n.find() ? n.group(1) : null;
+        StringBuilder sb = new StringBuilder();
+        if (!empty(street)) sb.append(street).append(number != null ? " " + number : "").append(", ");
+        if (!empty(area)) sb.append(area).append(", ");
+        sb.append(city);
+        if (!empty(uf)) sb.append(" - ").append(uf);
+        return sb.toString();
     }
 
     private static boolean empty(String s) { return s == null || s.trim().isEmpty(); }

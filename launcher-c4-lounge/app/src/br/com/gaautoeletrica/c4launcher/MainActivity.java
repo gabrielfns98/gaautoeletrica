@@ -81,6 +81,7 @@ public class MainActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         prefs = new Prefs(this);
+        NavClient.init(this);
         Ui.loadFonts(this);
         locationManager = (LocationManager) getSystemService(LOCATION_SERVICE);
 

@@ -1,5 +1,8 @@
 package br.com.gaautoeletrica.c4launcher;
 
+import android.content.Context;
+import android.location.Address;
+import android.location.Geocoder;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -17,7 +20,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Busca de lugares (Nominatim) e rotas (OSRM), os dois do OpenStreetMap, gratuitos e sem chave.
+ * Busca de lugares e rotas (OSRM), gratuitos e sem chave. A busca tenta primeiro o geocodificador
+ * do Android (nas centrais com serviços do Google é a busca do Google) e junta com o Photon e o
+ * Nominatim do OpenStreetMap; CEP vira endereço pelo ViaCEP.
  * O Nominatim pede no máximo 1 busca por segundo: as buscas esperam a vez.
  */
 final class NavClient {
@@ -34,6 +39,10 @@ final class NavClient {
     private static final ExecutorService routePool = Executors.newSingleThreadExecutor();
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static long lastSearchAt;
+    private static Context app;
+
+    /** Guarda o contexto para o geocodificador do Android (chamar no onCreate). */
+    static void init(Context c) { app = c.getApplicationContext(); }
 
     /**
      * Lugares com esse nome ou endereço, o mais relevante primeiro (com a distância até o carro).
@@ -43,11 +52,25 @@ final class NavClient {
     static void search(final String query, final double lat, final double lon, final Callback<List<Places.Place>> cb) {
         pool.execute(new Runnable() {
             @Override public void run() {
-                String q = Places.cleanQuery(query);
+                String typed = query.trim();
+                String cep = Places.cep(typed);
+                if (cep != null) {
+                    // CEP: o ViaCEP diz a rua, o bairro e a cidade; busca isso (com o número digitado).
+                    try {
+                        String a = Places.fromViaCep(get("https://viacep.com.br/ws/" + cep + "/json/"), typed);
+                        if (a != null) typed = a;
+                    } catch (Exception ignored) {
+                    }
+                }
+                String q = Places.cleanQuery(typed);
                 boolean pos = !Double.isNaN(lat);
                 List<Places.Place> list = null;
                 Exception last = null;
                 boolean answered = false; // algum servidor respondeu (mesmo sem achar nada)
+                // Google (pelo Android): perto do carro primeiro, depois no Brasil todo.
+                List<Places.Place> g = pos ? google(typed, lat, lon, 1.0) : null;
+                if (g == null || g.isEmpty()) g = google(typed, lat, lon, 0);
+                if (g != null && !g.isEmpty()) answered = true;
                 try {
                     String u = PHOTON + "?limit=12&q=" + URLEncoder.encode(q, "UTF-8")
                             + (pos ? String.format(Locale.US, "&lat=%.5f&lon=%.5f", lat, lon) : "");
@@ -56,7 +79,8 @@ final class NavClient {
                 } catch (Exception e) {
                     last = e;
                 }
-                if (list == null || list.isEmpty()) {
+                list = Places.merge(g, list, 12);
+                if (list.isEmpty()) {
                     List<String> tries = new ArrayList<>();
                     tries.add(q);
                     tries.addAll(Places.simpler(q));
@@ -100,6 +124,17 @@ final class NavClient {
                 Exception last = null;
                 boolean answered = false;
                 for (String q : queries) {
+                    List<Places.Place> g = google(q, lat, lon, d * 1.2);
+                    if (g != null) {
+                        answered |= !g.isEmpty();
+                        Places.fillDistance(g, lat, lon);
+                        List<Places.Place> ok = new ArrayList<>();
+                        for (Places.Place p : g) if (p.distance <= maxM && Places.matches(q, p)) ok.add(p);
+                        if (!ok.isEmpty()) {
+                            post(cb, ok, null);
+                            return;
+                        }
+                    }
                     for (int server = 0; server < 2; server++) {
                         List<Places.Place> list;
                         try {
@@ -263,6 +298,33 @@ final class NavClient {
                 else post(cb, null, last != null ? errorText(last) : "O link não trouxe o lugar");
             }
         });
+    }
+
+    /**
+     * Busca pelo geocodificador do Android. box = meia largura em graus da área em volta do carro
+     * (0 = sem área). null se a central não tem esse serviço (sem serviços do Google) ou sem rede.
+     */
+    private static List<Places.Place> google(String q, double lat, double lon, double box) {
+        if (app == null || !Geocoder.isPresent()) return null;
+        try {
+            Geocoder geo = new Geocoder(app, new Locale("pt", "BR"));
+            List<Address> got = box > 0 && !Double.isNaN(lat)
+                    ? geo.getFromLocationName(q, 8, lat - box, lon - box, lat + box, lon + box)
+                    : geo.getFromLocationName(q, 8);
+            List<Places.Place> out = new ArrayList<>();
+            if (got == null) return out;
+            for (Address a : got) {
+                if (!a.hasLatitude() || !a.hasLongitude()) continue;
+                String cc = a.getCountryCode();
+                if (cc != null && !cc.equalsIgnoreCase("BR")) continue;
+                String city = a.getLocality() != null ? a.getLocality() : a.getSubAdminArea();
+                out.add(Places.fromAddress(a.getFeatureName(), a.getThoroughfare(), a.getSubThoroughfare(),
+                        a.getSubLocality(), city, a.getAdminArea(), a.getLatitude(), a.getLongitude()));
+            }
+            return out;
+        } catch (Exception e) {
+            return null; // "Service not Available": segue só com o mapa aberto
+        }
     }
 
     private static String viewbox(double lat, double lon, double d) {

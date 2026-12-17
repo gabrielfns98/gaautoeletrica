@@ -243,6 +243,34 @@ public class NavTest {
         check(Links.tripRadius(-1, 600) == 150000 && Links.tripRadius(16 * 60 + 3, 15 * 60 + 57) == 32000
                 && Links.tripRadius(10, 23 * 60 + 50) == 60000 && Links.tripRadius(600, 601) == 150000, "raio pela hora de chegada");
         check(Places.tripQueries("Av. Mei Mei, 1740", "1740 Avenida Mei Mei, Paraíso").get(0).equals("Avenida Mei Mei 1740, Paraíso"), "viagem até endereço");
+
+        // Busca do Google pelo Android: comércio, endereço com número e bairro.
+        Places.Place ga = Places.fromAddress("G.A. Auto Elétrica", "Rua Sebastiana Tereza da Silva Montandon", "40",
+                "Filinha Mendes", null, "Minas Gerais", -19.7, -47.9);
+        check(ga.name.equals("G.A. Auto Elétrica") && ga.detail.equals("Rua Sebastiana Tereza da Silva Montandon, 40 · Filinha Mendes"), "google: comércio " + ga.name + " | " + ga.detail);
+        Places.Place ad = Places.fromAddress("40", "Rua Sebastiana Tereza da Silva Montandon", "40", "Filinha Mendes", "Uberaba", "Minas Gerais", -19.7, -47.9);
+        check(ad.name.equals("Rua Sebastiana Tereza da Silva Montandon, 40") && ad.detail.equals("Filinha Mendes · Uberaba"), "google: endereço " + ad.name + " | " + ad.detail);
+        check(Places.matches("Rua Sebastiana Tereza da Silva Montandon 40, Filinha Mendes", ad), "google: endereço bate com a busca");
+        Places.Place city = Places.fromAddress("Uberaba", null, null, null, "Uberaba", "Minas Gerais", -19.7, -47.9);
+        check(city.name.equals("Uberaba") && city.detail.equals("Minas Gerais"), "google: cidade " + city.name + " | " + city.detail);
+        check(Places.fromAddress("38082-000", "Rua X", null, null, "Uberaba", "MG", 0, 0).name.equals("Rua X"), "google: CEP não vira nome");
+        // Juntar Google + mapa aberto sem repetir.
+        List<Places.Place> g1 = new ArrayList<>();
+        g1.add(new Places.Place("Padaria A", "", -19.70000, -47.90000));
+        List<Places.Place> o1 = new ArrayList<>();
+        o1.add(new Places.Place("Padaria A", "", -19.70010, -47.90010)); // 15 m: o mesmo
+        o1.add(new Places.Place("Padaria B", "", -19.71000, -47.90000));
+        List<Places.Place> mg = Places.merge(g1, o1, 12);
+        check(mg.size() == 2 && mg.get(0).name.equals("Padaria A") && mg.get(1).name.equals("Padaria B"), "juntar sem repetir");
+        check(Places.merge(null, o1, 1).size() == 1, "juntar: limite");
+        // CEP.
+        check("38082000".equals(Places.cep("38082-000")) && "38082000".equals(Places.cep("rua x 40 38082000"))
+                && Places.cep("(34) 99999-0000") == null && Places.cep("123.456.789-00") == null, "CEP: acha só CEP");
+        String via = "{\"cep\":\"38082-000\",\"logradouro\":\"Rua das Flores\",\"bairro\":\"Centro\",\"localidade\":\"Uberaba\",\"uf\":\"MG\"}";
+        check("Rua das Flores 40, Centro, Uberaba - MG".equals(Places.fromViaCep(via, "38082-000, 40")), "ViaCEP com número: " + Places.fromViaCep(via, "38082-000, 40"));
+        check("Rua das Flores, Centro, Uberaba - MG".equals(Places.fromViaCep(via, "38082-000")), "ViaCEP sem número");
+        check(Places.fromViaCep("{\"erro\": true}", "00000-000") == null, "ViaCEP: CEP que não existe");
+        check("Uberaba - MG".equals(Places.fromViaCep("{\"logradouro\":\"\",\"bairro\":\"\",\"localidade\":\"Uberaba\",\"uf\":\"MG\"}", "38000000")), "ViaCEP: CEP da cidade");
         ls = Links.parse("Oficina X: https://waze.com/ul/h6vjbr9k2q");
         check(ls != null && !ls.driving, "link de lugar não é viagem");
         check(Links.canOpen("https://waze.com/ul/abc") && !Links.canOpen("geo:1,2") && !Links.canOpen(null), "canOpen");
