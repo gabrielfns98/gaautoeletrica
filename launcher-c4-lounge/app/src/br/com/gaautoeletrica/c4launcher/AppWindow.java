@@ -37,6 +37,10 @@ final class AppWindow {
     static String retryPkg;
     /** A última abertura foi a nova tentativa depois de fechar o app. */
     static boolean lastWasRetry;
+    /** App que está (ou deveria estar) aberto no cartão; null = cartão com o nosso mapa. */
+    static String cardActive;
+    /** Apps já abertos no cartão nesta sessão: a janela livre deles pode ser reaproveitada. */
+    static final java.util.Set<String> opened = new java.util.HashSet<>();
 
     /** A tela inicial sumiu logo depois de abrir: o app veio em tela cheia, não na janela. */
     static void onHostStop() {
@@ -47,6 +51,7 @@ final class AppWindow {
     static boolean consumeCovered() {
         boolean c = covered;
         covered = false;
+        if (c) cardActive = null;
         return c;
     }
 
@@ -94,7 +99,8 @@ final class AppWindow {
         if (Build.VERSION.SDK_INT >= 24 && bounds != null) {
             // Janela nova mesmo se o app já estiver aberto em tela cheia (o Android reaproveita a
             // tarefa antiga e ignora a área).
-            i.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
+            // Se já abriu no cartão antes, reaproveita aquela janela (senão cada toque criaria outra).
+            if (!opened.contains(pkg)) i.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
             try {
                 ActivityOptions o = ActivityOptions.makeBasic();
                 ActivityOptions.class.getMethod("setLaunchBounds", Rect.class).invoke(o, bounds);
@@ -112,6 +118,7 @@ final class AppWindow {
                 lastHow = (mode ? "método" : "pacote") + " " + bounds.toShortString();
                 launchedAt = System.currentTimeMillis();
                 a.startActivity(i, b);
+                opened.add(pkg);
                 return true;
             } catch (Throwable e) {
                 lastHow = "erro " + e.getClass().getSimpleName() + ": " + e.getMessage(); // cai para o jeito normal

@@ -446,17 +446,98 @@ final class PanelHome {
         int[] at = new int[2];
         mapCard.getLocationOnScreen(at);
         android.graphics.Rect r = new android.graphics.Rect(at[0], at[1], at[0] + mapCard.getWidth(), at[1] + mapCard.getHeight());
-        // A janela livre do Android 10 tem uma barra de título (42 dp: botões de 32 + margens)
-        // dentro da própria janela: sobe a janela essa altura para o app em si cobrir o cartão
-        // inteiro, e a barra fica por cima da linha da data.
-        r.top -= Math.round(AppWindow.CAPTION_DP * a.getResources().getDisplayMetrics().density);
         try {
             if (!AppWindow.open(a, pkg, r)) {
                 Toast.makeText(a, "Esse app não está mais instalado. Segure o botão para escolher outro", Toast.LENGTH_LONG).show();
+                return;
             }
         } catch (Exception e) {
             Toast.makeText(a, "Não deu para abrir: " + e.getMessage(), Toast.LENGTH_LONG).show();
+            return;
         }
+        AppWindow.cardActive = pkg;
+        coverCaption(pkg, r);
+    }
+
+    /**
+     * A barra de título (quadradinho e X) do Android fica no alto da janela, 42 dp: cobre com a
+     * nossa faixa, no visual do cartão. Precisa de "Sobrepor a outros apps" (pede uma vez).
+     */
+    private void coverCaption(final String pkg, final android.graphics.Rect r) {
+        if (!CardCover.allowed(a)) {
+            if (!askedCover) {
+                askedCover = true;
+                mapCard.postDelayed(new Runnable() {
+                    @Override public void run() { askCoverPermission(); }
+                }, 1200);
+            }
+            return;
+        }
+        int h = Math.round(AppWindow.CAPTION_DP * a.getResources().getDisplayMetrics().density);
+        Drawable icon = null;
+        try {
+            icon = a.getPackageManager().getApplicationIcon(pkg);
+        } catch (Exception ignored) {
+            // sem ícone
+        }
+        final android.graphics.Rect bar = new android.graphics.Rect(r.left, r.top, r.right, r.top + h);
+        final Drawable ic = icon;
+        // Um instante depois: a janela do app precisa aparecer antes (a faixa fica por cima dela).
+        mapCard.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (pkg.equals(AppWindow.cardActive)) {
+                    CardCover.show(a, bar, labelOf(pkg), ic, new Runnable() {
+                        @Override public void run() { closeCard(); }
+                    });
+                }
+            }
+        }, 400);
+    }
+
+    private static boolean askedCover;
+
+    private void askCoverPermission() {
+        new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Esconder a barrinha com o X")
+                .setMessage("Para o painel cobrir a barrinha de cima da janela (com o quadradinho e o X), "
+                        + "permita \"Sobrepor a outros apps\" para o " + Car.NAME + " na próxima tela. Depois volte "
+                        + "e toque de novo no botão do mapa.")
+                .setPositiveButton("Permitir", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) {
+                        try {
+                            a.startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + a.getPackageName())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                        } catch (Exception e) {
+                            Toast.makeText(a, "Abra Configurações → Apps → " + Car.NAME + " → Sobrepor a outros apps",
+                                    Toast.LENGTH_LONG).show();
+                        }
+                    }
+                })
+                .setNegativeButton("Agora não", null)
+                .show();
+    }
+
+    /** X da nossa faixa: tira o app do cartão (a tela inicial vem para a frente e cobre a janela). */
+    private void closeCard() {
+        AppWindow.cardActive = null;
+        CardCover.hide(a);
+        try {
+            a.startActivity(new Intent(a, a.getClass()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                    | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+        } catch (Exception ignored) {
+            // segue: o botão Início da central faz o mesmo
+        }
+    }
+
+    /** Voltou para a tela inicial com um app no cartão: traz a janela dele de volta. */
+    void reopenCard() {
+        final String pkg = AppWindow.cardActive;
+        if (pkg == null || mapCard == null) return;
+        mapCard.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (pkg.equals(AppWindow.cardActive) && mapCard.getWidth() > 0) launchInCard(pkg);
+            }
+        }, 500);
     }
 
     private void chooseCardApp(final boolean thenOpen) {
