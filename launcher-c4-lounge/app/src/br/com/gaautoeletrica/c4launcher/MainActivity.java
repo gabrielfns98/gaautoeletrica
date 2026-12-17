@@ -255,7 +255,7 @@ public class MainActivity extends Activity {
     /** Tela em pé (centrais estilo Tesla). */
     private boolean portrait;
 
-    private float sp(float v) { return v * k; }
+    private float sp(float v) { return Ui.t(v) * k; }
 
     private void buildUi() {
         accent = prefs.accent();
@@ -312,8 +312,9 @@ public class MainActivity extends Activity {
         row.setPadding(px(36), px(30), px(30), px(28));
         root.addView(row, new FrameLayout.LayoutParams(-1, -1));
 
-        // Em pé: relógio e cartões em cima, os atalhos embaixo.
-        row.addView(buildLeft(), portrait ? new LinearLayout.LayoutParams(-1, 0, 0.5f)
+        // Em pé: relógio e cartões em cima (na altura que precisarem, para os botões de música
+        // não serem cortados), os atalhos embaixo com o resto.
+        row.addView(buildLeft(), portrait ? new LinearLayout.LayoutParams(-1, -2)
                 : new LinearLayout.LayoutParams(0, -1, 0.37f));
         View divider = new View(this);
         divider.setBackgroundColor(Ui.LINE);
@@ -374,9 +375,9 @@ public class MainActivity extends Activity {
         brand.addView(model);
         col.addView(brand);
 
-        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        col.addView(new View(this), gap(10));
 
-        clock = Ui.text(this, "00:00", sp(portrait ? 96 : 124), Ui.light(), Ui.TEXT);
+        clock = Ui.text(this, "00:00", sp(portrait ? 80 : 124), Ui.light(), Ui.TEXT);
         Ui.tracking(clock, -0.02f);
         clock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openClockApp(); }
@@ -388,19 +389,24 @@ public class MainActivity extends Activity {
         dlp.setMargins(px(4), px(6), 0, 0);
         col.addView(date, dlp);
 
-        col.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
+        col.addView(new View(this), gap(14));
 
         col.addView(buildSpeedCard(), new LinearLayout.LayoutParams(-1, px(portrait ? 156 : 148)));
 
         LinearLayout media = new LinearLayout(this);
         media.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, px(84));
+        LinearLayout.LayoutParams ml = new LinearLayout.LayoutParams(-1, px(portrait ? 68 : 84));
         ml.setMargins(0, px(14), 0, 0);
         media.addView(mediaButton(Glyph.PREV, KeyEvent.KEYCODE_MEDIA_PREVIOUS, "Faixa anterior"), weight(0, 7));
         media.addView(mediaButton(Glyph.PLAY, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, "Tocar ou pausar"), weight(7, 7));
         media.addView(mediaButton(Glyph.NEXT, KeyEvent.KEYCODE_MEDIA_NEXT, "Próxima faixa"), weight(7, 0));
         col.addView(media, ml);
         return col;
+    }
+
+    /** Espaço que estica (deitada) ou fixo (em pé, onde esta coluna tem a altura do que contém). */
+    private LinearLayout.LayoutParams gap(int portraitDp) {
+        return portrait ? new LinearLayout.LayoutParams(1, px(portraitDp)) : new LinearLayout.LayoutParams(1, 0, 1f);
     }
 
     private LinearLayout.LayoutParams weight(int left, int right) {
@@ -690,7 +696,8 @@ public class MainActivity extends Activity {
 
         TextView hint = Ui.text(this, "Toque longo num atalho para trocar o app", sp(14), Ui.medium(), Ui.TEXT_FAINT);
         hint.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        col.addView(hint, new LinearLayout.LayoutParams(-1, px(22)));
+        hint.setMinHeight(px(22));
+        col.addView(hint, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout grid = new LinearLayout(this);
         grid.setOrientation(LinearLayout.VERTICAL);
@@ -788,6 +795,7 @@ public class MainActivity extends Activity {
         final java.util.List<Integer> acts = new java.util.ArrayList<>();
         items.add("Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other); acts.add(0);
         items.add("Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar"); acts.add(1);
+        items.add("Tamanho das letras: " + textSizeName(prefs.textSize()) + "  ·  trocar"); acts.add(14);
         if (Car.C4) {
             items.add("Ver a abertura agora"); acts.add(2);
             items.add("Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar")); acts.add(3);
@@ -830,6 +838,9 @@ public class MainActivity extends Activity {
                                 break;
                             case 13:
                                 chooseHomeData();
+                                break;
+                            case 14:
+                                chooseTextSize();
                                 break;
                             case 3:
                                 prefs.setBootSplash(!on);
@@ -969,7 +980,7 @@ public class MainActivity extends Activity {
             android.widget.TextView tv = new android.widget.TextView(this);
             tv.setText(ReverseProbe.report());
             tv.setTextIsSelectable(true);
-            tv.setTextSize(13);
+            tv.setTextSize(Ui.t(13));
             tv.setTypeface(android.graphics.Typeface.MONOSPACE);
             int pad = Ui.dp(this, 16);
             tv.setPadding(pad, pad, pad, pad);
@@ -1084,6 +1095,34 @@ public class MainActivity extends Activity {
         }
         rebuild();
         customizeCar();
+    }
+
+    private static String textSizeName(int v) {
+        for (int i = 0; i < Prefs.TEXT_SIZES.length; i++) if (Prefs.TEXT_SIZES[i] == v) return Prefs.TEXT_SIZE_NAMES[i];
+        return v + "%";
+    }
+
+    /** Letras maiores nas telas do app (as pequenas crescem mais; números grandes quase não mudam). */
+    private void chooseTextSize() {
+        int cur = 0;
+        String[] names = new String[Prefs.TEXT_SIZES.length];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = Prefs.TEXT_SIZE_NAMES[i] + (i == 0 ? "" : "  (+" + (Prefs.TEXT_SIZES[i] - 100) + "%)");
+            if (Prefs.TEXT_SIZES[i] == prefs.textSize()) cur = i;
+        }
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Tamanho das letras")
+                .setSingleChoiceItems(names, cur, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        prefs.setTextSize(Prefs.TEXT_SIZES[which]);
+                        Ui.textBoost = Prefs.TEXT_SIZES[which] / 100f;
+                        d.dismiss();
+                        rebuild();
+                        chooseTextSize();
+                    }
+                })
+                .setPositiveButton("Pronto", null)
+                .show();
     }
 
     /** Troca o nível do brilho à noite e mostra por 4 s como fica. */
@@ -1608,7 +1647,9 @@ public class MainActivity extends Activity {
         iconBox.addView(glyph, new FrameLayout.LayoutParams(px(58), px(58), Gravity.CENTER));
         tileIcons[i] = icon;
         tileGlyphs[i] = glyph;
-        tile.addView(iconBox, new LinearLayout.LayoutParams(px(76), px(76)));
+        // Em pé com letras maiores o atalho é mais baixo: ícone um pouco menor para o título caber.
+        int iconSize = portrait && Ui.textBoost > 1f ? 64 : 76;
+        tile.addView(iconBox, new LinearLayout.LayoutParams(px(iconSize), px(iconSize)));
         tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         TextView title = Ui.text(this, slot.title.toUpperCase(PT_BR), sp(17), Ui.bold(), Ui.TEXT);
@@ -1626,6 +1667,8 @@ public class MainActivity extends Activity {
         sl.setMargins(0, px(5), 0, 0);
         tile.addView(sub, sl);
         tileSubtitles[i] = sub;
+        // Em pé com letras maiores não cabe o nome do app embaixo do título: fica só o título.
+        if (portrait && Ui.textBoost > 1f) sub.setVisibility(View.GONE);
 
         tile.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openTile(i); }

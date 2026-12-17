@@ -30,7 +30,7 @@ final class Sparkline extends View {
         grid.setColor(Ui.LINE);
         grid.setStrokeWidth(Math.max(1, Ui.dp(c, 1) / 2f));
         label.setColor(Ui.TEXT_FAINT);
-        label.setTextSize(Ui.dp(c, 11));
+        label.setTextSize(Ui.dp(c, Ui.t(11)));
         label.setTypeface(Ui.medium());
     }
 

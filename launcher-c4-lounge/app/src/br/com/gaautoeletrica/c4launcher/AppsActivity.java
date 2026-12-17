@@ -54,6 +54,8 @@ public class AppsActivity extends Activity {
 
     private int px(float dp) { return Ui.dp(this, dp * k); }
 
+    private float sp(float v) { return Ui.t(v) * k; }
+
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -79,14 +81,14 @@ public class AppsActivity extends Activity {
         LinearLayout titles = new LinearLayout(this);
         titles.setOrientation(LinearLayout.VERTICAL);
         TextView kicker = Ui.text(this, slot == null ? Car.UPPER : "ESCOLHER APP PARA O ATALHO",
-                14 * k, Ui.bold(), accent);
+                sp(14), Ui.bold(), accent);
         Ui.tracking(kicker, 0.2f);
         titles.addView(kicker);
-        TextView title = Ui.text(this, slot == null ? "Todos os apps" : slot.title, 34 * k, Ui.medium(), Ui.TEXT);
+        TextView title = Ui.text(this, slot == null ? "Todos os apps" : slot.title, sp(34), Ui.medium(), Ui.TEXT);
         LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(-2, -2);
         tl.setMargins(0, px(4), 0, 0);
         titles.addView(title, tl);
-        status = Ui.text(this, "Carregando…", 13 * k, Ui.medium(), Ui.TEXT_FAINT);
+        status = Ui.text(this, "Carregando…", sp(13), Ui.medium(), Ui.TEXT_FAINT);
         LinearLayout.LayoutParams stl = new LinearLayout.LayoutParams(-2, -2);
         stl.setMargins(0, px(6), 0, 0);
         titles.addView(status, stl);
@@ -160,7 +162,7 @@ public class AppsActivity extends Activity {
         b.setBackgroundDrawable(Ui.panel(this, accent, false));
         b.setClickable(true);
         b.addView(new Glyph(this, glyph, accent), new LinearLayout.LayoutParams(px(24), px(24)));
-        TextView t = Ui.text(this, label, 16 * k, Ui.bold(), Ui.TEXT);
+        TextView t = Ui.text(this, label, sp(16), Ui.bold(), Ui.TEXT);
         Ui.tracking(t, 0.14f);
         LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(-2, -2);
         l.setMargins(px(12), 0, 0, 0);
@@ -245,7 +247,7 @@ public class AppsActivity extends Activity {
                 ImageView icon = new ImageView(AppsActivity.this);
                 icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 cell.addView(icon, new LinearLayout.LayoutParams(px(68), px(68)));
-                TextView label = Ui.text(AppsActivity.this, "", 15 * k, Ui.medium(), Ui.TEXT);
+                TextView label = Ui.text(AppsActivity.this, "", sp(15), Ui.medium(), Ui.TEXT);
                 label.setGravity(Gravity.CENTER);
                 label.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-1, -2);

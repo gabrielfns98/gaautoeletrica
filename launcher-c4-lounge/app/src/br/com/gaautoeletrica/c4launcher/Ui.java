@@ -35,7 +35,55 @@ final class Ui {
 
     private static Typeface light, medium, bold;
 
+    /** Ajuste "Tamanho das letras" (1 = normal), lido das preferências a cada tela aberta. */
+    static float textBoost = 1f;
+
+    /**
+     * Tamanho de letra (na grade da tela) com o ajuste "Tamanho das letras": as letras pequenas
+     * crescem o ajuste inteiro; números e títulos grandes quase não mudam (não estouram a tela).
+     */
+    static float t(float v) { return t(v, 1f); }
+
+    /** Idem, com só uma parte do ajuste (telas cheias, como a do OBD2, onde não cabe tudo maior). */
+    static float t(float v, float share) {
+        if (textBoost == 1f) return v;
+        float w = v <= 16 ? 1f : v >= 30 ? 0f : (30 - v) / 14f;
+        return v * (1 + (textBoost - 1) * share * w);
+    }
+
+    /**
+     * Com as letras maiores: texto de uma linha que não cabe na largura diminui até caber, no
+     * mínimo até o tamanho normal (daí em diante corta com "…", como antes do ajuste).
+     */
+    static void fit(final TextView t) {
+        if (textBoost <= 1f) return;
+        final float[] min = {-1};
+        t.addOnLayoutChangeListener(new android.view.View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(android.view.View v, int l, int top, int r, int b,
+                                                 int ol, int ot, int or, int ob) {
+                final float size = t.getTextSize();
+                if (min[0] < 0) min[0] = size / textBoost;
+                int avail = r - l - t.getCompoundPaddingLeft() - t.getCompoundPaddingRight();
+                CharSequence s = t.getText();
+                if (avail <= 0 || s == null || s.length() == 0) return;
+                float need = t.getPaint().measureText(s, 0, s.length());
+                if (need <= avail + 0.5f) return;
+                final float fitted = Math.max(min[0], size * avail / need * 0.97f);
+                if (fitted >= size - 0.5f) return;
+                t.post(new Runnable() {
+                    @Override public void run() {
+                        float old = t.getTextSize();
+                        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, fitted);
+                        int mw = t.getMinWidth(); // espaço reservado pelo tracking() encolhe junto
+                        if (mw > 0 && old > 0) t.setMinWidth(Math.round(mw * fitted / old));
+                    }
+                });
+            }
+        });
+    }
+
     static void loadFonts(Context c) {
+        textBoost = new Prefs(c).textSize() / 100f;
         if (light != null) return;
         try {
             light = Typeface.createFromAsset(c.getAssets(), "fonts/Saira-Light.ttf");
@@ -86,6 +134,7 @@ final class Ui {
         t.setIncludeFontPadding(false);
         t.setSingleLine(true);
         t.setGravity(Gravity.CENTER_VERTICAL);
+        fit(t);
         return t;
     }
 

@@ -224,7 +224,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
 
     private TextView text(String s, float size, android.graphics.Typeface tf, int color) {
         TextView t = Ui.text(this, s, size, tf, color);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, size * k);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.t(size) * k);
         return t;
     }
 
@@ -555,7 +555,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
         TextView t = new TextView(this);
         t.setText(ManobraLog.has() ? ManobraLog.take() : "(nenhuma ré anotada ainda)");
         t.setTypeface(android.graphics.Typeface.MONOSPACE);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, 15 * k);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, Ui.t(15) * k);
         t.setTextColor(TEXT);
         t.setTextIsSelectable(true);
         int p = px(18);
@@ -786,7 +786,7 @@ public class ManobraActivity extends Activity implements TextureView.SurfaceText
                     c.drawArc(r, secs[si][0], secs[si][1], false, arc);
                 }
             }
-            txt.setTextSize(14 * k);
+            txt.setTextSize(Ui.t(14) * k);
             txt.setColor(0xFF56616C);
             c.drawText("Sensores: ainda sem leitura da central", cx, ry + 124 * u * 0.62f + 40 * k, txt);
         }

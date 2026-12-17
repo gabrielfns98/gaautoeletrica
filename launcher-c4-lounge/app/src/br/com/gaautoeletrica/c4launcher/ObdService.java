@@ -13,6 +13,7 @@ import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.IBinder;
+import android.os.SystemClock;
 
 import java.io.Closeable;
 import java.io.IOException;
@@ -127,6 +128,10 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private static volatile ObdService instance;
     private final Object wake = new Object();
     private boolean kicked;
+    /** Pode ligar o Bluetooth sozinho uma vez a cada vez que a central liga ou acorda. */
+    private volatile boolean btAutoOn = true;
+
+    static final String BT_OFF = "O Bluetooth da central está desligado. Ligue nos ajustes de Bluetooth da central";
 
     /**
      * Tenta conectar agora, sem esperar o fim da pausa entre tentativas
@@ -145,8 +150,11 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private final BroadcastReceiver wakeUp = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String a = i.getAction();
-            if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)
-                    && i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return;
+            if (BluetoothAdapter.ACTION_STATE_CHANGED.equals(a)) {
+                if (i.getIntExtra(BluetoothAdapter.EXTRA_STATE, -1) != BluetoothAdapter.STATE_ON) return;
+            } else {
+                btAutoOn = true; // central acordou: pode ligar o Bluetooth de novo, como ao abrir o Torque
+            }
             kick();
         }
     };
@@ -299,7 +307,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         } else if (Prefs.BLE.equals(prefs.obdKind())) {
             BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
             if (a == null) throw new IOException("Esta central não tem Bluetooth Android padrão. Use um adaptador Wi-Fi");
-            if (!a.isEnabled()) throw new IOException("Bluetooth da central desligado");
+            if (!turnOnBluetooth(a)) throw new IOException(BT_OFF);
             if (Build.VERSION.SDK_INT < 18) throw new IOException("Esta central não tem Bluetooth 4.0 (BLE)");
             BleLink l = new BleLink();
             conn = l;
@@ -342,10 +350,15 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         java.util.List<BluetoothDevice> bt = new java.util.ArrayList<>();
         java.util.List<String> pairedNames = new java.util.ArrayList<>();
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
-        if (a != null && a.isEnabled()) {
+        boolean btOn = turnOnBluetooth(a);
+        // Mesmo com o Android dizendo "desligado" olha os pareados: em algumas centrais o
+        // Bluetooth funciona assim mesmo (o desligado de verdade devolve a lista vazia).
+        if (a != null) {
             try {
                 java.util.List<BluetoothDevice> other = new java.util.ArrayList<>();
-                for (BluetoothDevice d : a.getBondedDevices()) {
+                java.util.Set<BluetoothDevice> bonded = a.getBondedDevices();
+                if (bonded == null) bonded = java.util.Collections.emptySet();
+                for (BluetoothDevice d : bonded) {
                     String nm = d.getName();
                     boolean phone = notObd(d);
                     pairedNames.add((nm == null ? d.getAddress() : nm) + (phone ? " (celular/som, ignorado)" : ""));
@@ -354,7 +367,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                     else if (uncategorized(d)) other.add(d);
                 }
                 bt.addAll(other);
-            } catch (SecurityException ignored) {}
+            } catch (RuntimeException ignored) {}
         }
         // Começa por um candidato diferente a cada rodada, para um aparelho que
         // só parece OBD não travar a busca nos outros.
@@ -366,7 +379,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         boolean noLocation = false;
         // A busca por aparelhos novos ocupa o rádio da central por ~20 s e atrapalha o Wi-Fi e o
         // som do celular (é o mesmo chip): só sem adaptador salvo e no máximo 3 vezes por partida.
-        if (a != null && a.isEnabled() && !stopped && !prefs.obdConfigured() && discoveries < 3
+        if (a != null && btOn && !stopped && !prefs.obdConfigured() && discoveries < 3
                 && System.currentTimeMillis() - lastDiscovery > DISCOVERY_EVERY_MS) {
             lastDiscovery = System.currentTimeMillis();
             discoveries++;
@@ -408,7 +421,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         }
         if (!failIfNone) return false;
         if (a == null) throw new IOException("Esta central não tem Bluetooth Android padrão. Use um adaptador Wi-Fi");
-        if (!a.isEnabled()) throw new IOException("Bluetooth da central desligado");
+        if (!btOn && !bluetoothOn(a)) throw new IOException(BT_OFF);
         if (noLocation) {
             throw new IOException("Permita a Localização para o launcher (Ajustes do Android > Apps > " + Car.NAME + ") "
                     + "para ele achar o OBD2, ou pareie o OBD2 no Bluetooth da central (senha 1234)");
@@ -556,8 +569,10 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private BluetoothSocket connectBluetooth(String mac) throws IOException {
         BluetoothAdapter a = BluetoothAdapter.getDefaultAdapter();
         if (a == null) throw new IOException("Esta central não tem Bluetooth Android padrão. Use um adaptador Wi-Fi");
-        if (!a.isEnabled()) throw new IOException("Bluetooth desligado");
-        a.cancelDiscovery();
+        // Desligado: liga (adaptador Bluetooth salvo) e tenta mesmo assim, porque em algumas
+        // centrais o Android diz "desligado" e o Bluetooth funciona.
+        turnOnBluetooth(a);
+        try { a.cancelDiscovery(); } catch (RuntimeException ignored) {}
         BluetoothDevice d = a.getRemoteDevice(mac);
         IOException last = null;
         for (int attempt = 0; attempt < 3 && !stopped; attempt++) {
@@ -581,7 +596,48 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 closeQuietly(s);
             }
         }
+        if (!bluetoothOn(a)) throw new IOException(BT_OFF, last);
         throw new IOException("Adaptador não respondeu. Está ligado na tomada OBD e pareado?", last);
+    }
+
+    private static boolean bluetoothOn(BluetoothAdapter a) {
+        try {
+            return a != null && a.isEnabled();
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Liga o Bluetooth da central se estiver desligado, como o Torque faz: em muitas centrais o
+     * Bluetooth "do Android" fica desligado (o do telefone do carro é outro). Só para quem usa
+     * OBD2 Bluetooth: com o adaptador Bluetooth salvo, uma vez a cada vez que a central liga ou
+     * acorda; sem adaptador salvo, quando a pessoa abre a tela do OBD2. Espera até ~10 s.
+     */
+    private boolean turnOnBluetooth(BluetoothAdapter a) {
+        if (a == null) return false;
+        if (bluetoothOn(a)) return true;
+        String k = prefs.obdKind();
+        if (Prefs.WIFI.equals(k)) return false;
+        boolean savedBt = Prefs.BT.equals(k) || Prefs.BLE.equals(k);
+        if (!Obd.btWanted && !(savedBt && btAutoOn)) return false;
+        Obd.btWanted = false;
+        btAutoOn = false;
+        Obd.setStatus("Ligando o Bluetooth da central…", false);
+        try {
+            if (!a.enable()) return false;
+        } catch (RuntimeException e) {
+            return false; // sem permissão nesta central
+        }
+        for (int i = 0; i < 50 && !stopped; i++) {
+            SystemClock.sleep(200);
+            if (bluetoothOn(a)) {
+                Obd.setStatus("Bluetooth da central ligado. Procurando o OBD2…", false);
+                SystemClock.sleep(1500); // recém-ligado: a lista de pareados ainda está carregando
+                return true;
+            }
+        }
+        return bluetoothOn(a);
     }
 
     // ------------------------------------------------------------ ObdEngine.Params

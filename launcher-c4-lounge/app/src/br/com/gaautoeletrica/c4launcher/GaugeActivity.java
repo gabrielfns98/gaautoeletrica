@@ -25,7 +25,8 @@ public class GaugeActivity extends Activity {
 
     private int px(float dp) { return Ui.dp(this, dp * k); }
 
-    private float sp(float v) { return v * k; }
+    /** Tela cheia: só metade do ajuste "Tamanho das letras" (inteiro não cabe nos quadros de baixo). */
+    private float sp(float v) { return Ui.t(v, 0.5f) * k; }
 
     @Override
     protected void onCreate(Bundle saved) {

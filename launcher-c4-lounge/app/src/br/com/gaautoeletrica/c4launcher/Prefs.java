@@ -317,6 +317,14 @@ final class Prefs {
 
     void setSpeedLimit(int v) { p.edit().putInt("speed_limit", v).apply(); }
 
+    /** Tamanho das letras em % (100 = normal), do menu Visual. */
+    static final int[] TEXT_SIZES = {100, 115, 130, 145};
+    static final String[] TEXT_SIZE_NAMES = {"Normal", "Grande", "Maior", "Muito grande"};
+
+    int textSize() { return p.getInt("text_size", 100); }
+
+    void setTextSize(int v) { p.edit().putInt("text_size", v).apply(); }
+
     /** Brilho à noite em %; 0 = desligado. */
     int nightLevel() { return p.getInt("night_level", 0); }
 

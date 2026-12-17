@@ -14,6 +14,11 @@ final class Obd {
     /** O usuário tocou em DESCONECTAR: não reconecta sozinho até ele conectar de novo. */
 
     static volatile boolean userStopped;
+    /**
+     * A pessoa abriu a tela do OBD2: se o Bluetooth da central estiver desligado, o serviço pode
+     * ligar sozinho (uma vez), como o Torque faz.
+     */
+    static volatile boolean btWanted;
     static volatile String status = "Desconectado";
     static volatile String info = "";
     static volatile ObdEngine.Reading last;

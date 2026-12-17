@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.text.InputType;
 import android.view.Gravity;
@@ -60,7 +61,8 @@ public class ObdActivity extends Activity {
 
     private int px(float dp) { return Ui.dp(this, dp * k); }
 
-    private float sp(float v) { return v * k; }
+    /** Tela cheia: só metade do ajuste "Tamanho das letras" (inteiro não cabe nos quadros). */
+    private float sp(float v) { return Ui.t(v, 0.5f) * k; }
 
     // ------------------------------------------------------------ ciclo de vida
 
@@ -97,6 +99,11 @@ public class ObdActivity extends Activity {
         }
         Obd.addListener(refresher);
         handler.post(ticker);
+        // Abriu a tela do OBD2: se o Bluetooth da central estiver desligado, o serviço liga (como o Torque).
+        if (!openedFor && !prefs.obdConfigured() || Prefs.BT.equals(prefs.obdKind()) || Prefs.BLE.equals(prefs.obdKind())) {
+            Obd.btWanted = true;
+            if (Obd.running && !Obd.connected) ObdService.kick();
+        }
         if (!prefs.obdConfigured() && !prefs.autoConnect() && !openedFor) {
             handler.postDelayed(new Runnable() {
                 @Override public void run() { if (!isFinishing() && !prefs.obdConfigured()) chooseAdapter(); }
@@ -737,7 +744,7 @@ public class ObdActivity extends Activity {
         TextView best = new TextView(this);
         best.setText(adv.headline());
         best.setTextColor(accent);
-        best.setTextSize(19);
+        best.setTextSize(Ui.t(19));
         best.setTypeface(Ui.bold());
         box.addView(best);
         TextView costs = new TextView(this);
@@ -745,7 +752,7 @@ public class ObdActivity extends Activity {
                 + "\nCom os preços salvos. \"Medido\" = média real deste carro; \"estimado\" = calculado até rodar "
                 + Ui.num(FuelPlan.MIN_KM, 0) + " km com esse combustível.");
         costs.setTextColor(Ui.TEXT_DIM);
-        costs.setTextSize(14);
+        costs.setTextSize(Ui.t(14));
         costs.setPadding(0, px(4), 0, px(10));
         box.addView(costs);
 
@@ -759,7 +766,7 @@ public class ObdActivity extends Activity {
                 + "até o automático da bomba e informe os litros: o app compara com o que ele estimou e se ajusta. "
                 + "Funciona melhor se o abastecimento anterior também foi de tanque cheio.");
         help.setTextColor(Ui.TEXT_DIM);
-        help.setTextSize(15);
+        help.setTextSize(Ui.t(15));
         box.addView(help);
 
         final RadioGroup fuel = new RadioGroup(this);
@@ -769,7 +776,7 @@ public class ObdActivity extends Activity {
             RadioButton rb = new RadioButton(this);
             rb.setText(names[i]);
             rb.setId(100 + i);
-            rb.setTextSize(17);
+            rb.setTextSize(Ui.t(17));
             rb.setPadding(0, 0, px(24), 0);
             fuel.addView(rb);
         }
@@ -780,7 +787,7 @@ public class ObdActivity extends Activity {
 
         final android.widget.CheckBox full = new android.widget.CheckBox(this);
         full.setText("Enchi o tanque (até o automático da bomba)");
-        full.setTextSize(16);
+        full.setTextSize(Ui.t(16));
         full.setChecked(true);
         box.addView(full);
 
@@ -884,7 +891,7 @@ public class ObdActivity extends Activity {
         TextView t = new TextView(this);
         t.setText(text);
         t.setTextColor(Ui.TEXT_DIM);
-        t.setTextSize(13);
+        t.setTextSize(Ui.t(13));
         t.setPadding(0, px(12), 0, 0);
         return t;
     }
@@ -893,7 +900,7 @@ public class ObdActivity extends Activity {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setText(value);
-        e.setTextSize(18);
+        e.setTextSize(Ui.t(18));
         e.setSingleLine(true);
         e.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_DECIMAL);
         e.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789.,"));
@@ -1060,13 +1067,16 @@ public class ObdActivity extends Activity {
         final List<String[]> options = new ArrayList<>(); // {kind, address, name}
         BluetoothAdapter bt = BluetoothAdapter.getDefaultAdapter();
         String btNote = null;
+        boolean btOn = false;
         if (bt == null) {
             btNote = "Esta central não tem Bluetooth Android padrão: use um adaptador Wi-Fi.";
-        } else if (!bt.isEnabled()) {
-            btNote = "O Bluetooth está desligado.";
         } else {
+            try { btOn = bt.isEnabled(); } catch (RuntimeException ignored) {}
+            // Desligado: liga sozinho (como o Torque) e volta para esta lista quando ligar.
+            if (!btOn && !btTried && turnOnBluetooth(bt)) return;
             try {
                 Set<BluetoothDevice> bonded = bt.getBondedDevices();
+                if (bonded == null) bonded = new java.util.HashSet<>();
                 List<BluetoothDevice> obdFirst = new ArrayList<>(), others = new ArrayList<>();
                 int phones = 0;
                 for (BluetoothDevice d : bonded) {
@@ -1083,11 +1093,17 @@ public class ObdActivity extends Activity {
                     labels.add("Bluetooth:  " + name);
                     options.add(new String[]{Prefs.BT, d.getAddress(), name});
                 }
-                if (obdFirst.isEmpty() && btNote == null) btNote = "Nenhum aparelho Bluetooth pareado.";
-            } catch (SecurityException e) {
+                if (obdFirst.isEmpty() && !btOn) {
+                    btNote = "O Bluetooth da central está desligado e o app não conseguiu ligar. "
+                            + "Ligue nos ajustes de Bluetooth da central e volte aqui.";
+                } else if (obdFirst.isEmpty() && btNote == null) {
+                    btNote = "Nenhum aparelho Bluetooth pareado.";
+                }
+            } catch (RuntimeException e) {
                 btNote = "Sem permissão para ver os aparelhos Bluetooth.";
             }
         }
+        btTried = false;
         labels.add(0, "Procurar sozinho (inclui Bluetooth 4.0 / BLE)");
         options.add(0, new String[]{"auto", null, null});
         labels.add("Wi-Fi:  adaptador ELM327 Wi-Fi…");
@@ -1123,14 +1139,45 @@ public class ObdActivity extends Activity {
                     }
                 })
                 .setNegativeButton("CANCELAR", null);
-        if (btNote != null) b.setMessage(btNote + "\nPareie o adaptador nos ajustes de Bluetooth (senha 1234 ou 0000).");
+        if (btNote != null) b.setMessage(btNote + (btOn ? "\nPareie o adaptador nos ajustes de Bluetooth (senha 1234 ou 0000)." : ""));
         b.show();
+    }
+
+    /** Já tentou ligar o Bluetooth nesta abertura da lista (não fica tentando em volta). */
+    private boolean btTried;
+
+    /** Liga o Bluetooth da central e reabre a lista de adaptadores quando ligar (até ~10 s). */
+    private boolean turnOnBluetooth(final BluetoothAdapter bt) {
+        btTried = true;
+        try {
+            if (!bt.enable()) return false;
+        } catch (RuntimeException e) {
+            return false;
+        }
+        Toast.makeText(this, "Ligando o Bluetooth da central…", Toast.LENGTH_SHORT).show();
+        final long t0 = SystemClock.elapsedRealtime();
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (isFinishing()) return;
+                boolean on;
+                try { on = bt.isEnabled(); } catch (RuntimeException e) { on = false; }
+                long t = SystemClock.elapsedRealtime() - t0;
+                if (!on && t < 10000) {
+                    handler.postDelayed(this, 400);
+                } else if (on && t < 1500) {
+                    handler.postDelayed(this, 1500 - t); // a lista de pareados ainda está carregando
+                } else {
+                    chooseAdapter();
+                }
+            }
+        }, 400);
+        return true;
     }
 
     private void editWifi() {
         final EditText e = new EditText(this);
         e.setSingleLine(true);
-        e.setTextSize(18);
+        e.setTextSize(Ui.t(18));
         String cur = Prefs.WIFI.equals(prefs.obdKind()) ? prefs.obdAddress() : "192.168.0.10:35000";
         e.setText(cur);
         LinearLayout box = new LinearLayout(this);
@@ -1140,7 +1187,7 @@ public class ObdActivity extends Activity {
         help.setText("Conecte a central na rede Wi-Fi do adaptador (geralmente \"WiFi_OBDII\") e informe o "
                 + "endereço. O padrão da maioria é 192.168.0.10:35000.");
         help.setTextColor(Ui.TEXT_DIM);
-        help.setTextSize(15);
+        help.setTextSize(Ui.t(15));
         box.addView(help);
         box.addView(e);
         new AlertDialog.Builder(this, DIALOG_THEME)
@@ -1173,7 +1220,7 @@ public class ObdActivity extends Activity {
             return;
         }
         faultText = new TextView(this);
-        faultText.setTextSize(17);
+        faultText.setTextSize(Ui.t(17));
         faultText.setTextColor(Ui.TEXT);
         faultText.setLineSpacing(0, 1.15f);
         faultText.setPadding(px(28), px(12), px(28), px(8));
@@ -1629,7 +1676,7 @@ public class ObdActivity extends Activity {
         final EditText date = new EditText(this);
         date.setHint("Ex.: 15/03/2026");
         date.setText(it.lastAt > 0 ? dateFmt().format(new Date(it.lastAt)) : "");
-        date.setTextSize(18);
+        date.setTextSize(Ui.t(18));
         date.setSingleLine(true);
         date.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_DATE);
         date.setKeyListener(android.text.method.DigitsKeyListener.getInstance("0123456789/"));

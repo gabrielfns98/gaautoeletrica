@@ -139,7 +139,7 @@ final class PanelHome {
     private TextView text(String s, float size, boolean med, int color) {
         TextView t = new TextView(a);
         t.setText(s);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, size * k);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Ui.t(size) * k);
         t.setTypeface(med ? medium : regular);
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
@@ -150,6 +150,7 @@ final class PanelHome {
         TextView t = text(s, size, med, color);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
+        Ui.fit(t);
         return t;
     }
 
@@ -275,7 +276,7 @@ final class PanelHome {
         // Busca
         TextView search = chip(Glyph.SEARCH, "Buscar destino");
         search.setTextColor(DIM);
-        search.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 16 * k);
+        search.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Ui.t(16) * k);
         search.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { showSearch(null); }
         });
@@ -920,6 +921,7 @@ final class PanelHome {
         hd.addView(carStatus, sl);
         if (car.isRender() && Car.C4 && !portrait) {
             TextView hint = text("Toque no carro para os faróis", 12, false, FAINT);
+            hint.setMaxWidth(px(170)); // letra grande: quebra a linha em vez de passar por cima do carro
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);
             hl.setMargins(0, px(10), 0, 0);
             hd.addView(hint, hl);
@@ -1686,7 +1688,7 @@ final class PanelHome {
         e.setSingleLine(true);
         e.setHint(saveKey == null ? "Endereço, lugar, ou link do Maps/Waze" : "Endereço completo (rua, número, cidade)");
         e.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
-        e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 20 * k);
+        e.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Ui.t(20) * k);
         FrameLayout box = new FrameLayout(a);
         box.setPadding(px(24), px(8), px(24), 0);
         box.addView(e);
