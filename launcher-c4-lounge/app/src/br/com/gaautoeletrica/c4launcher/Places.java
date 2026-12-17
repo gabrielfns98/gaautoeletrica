@@ -22,6 +22,7 @@ final class Places {
         boolean target; // está na cidade que a pessoa digitou ("pizzaria em Franca"): conta como perto
         boolean addr;   // da base de endereços do IBGE (rua e número), não de empresas
         boolean similar; // endereço da base sem uma das palavras digitadas: confere o nome na lista
+        boolean moved;   // empresa com o pino longe do próprio endereço: posição pela rua do endereço
 
         Place(String name, String detail, double lat, double lon) {
             this.name = name; this.detail = detail; this.lat = lat; this.lon = lon;

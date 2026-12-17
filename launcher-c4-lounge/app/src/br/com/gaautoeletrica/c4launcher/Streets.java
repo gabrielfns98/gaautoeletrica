@@ -4,8 +4,10 @@ import java.io.IOException;
 import java.nio.charset.Charset;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Endereços de uma região (arquivo e/&lt;região&gt;.end da base de lugares): as ruas com as
@@ -325,6 +327,29 @@ final class Streets {
         return q;
     }
 
+    /**
+     * Endereço que não começa pela rua ("Ipiranga, Rua São Luís, 40"): põe a parte que começa
+     * com Rua/Avenida/... na frente ("Rua São Luís, 40, Ipiranga"). Se nenhuma começa, fica igual.
+     */
+    static String streetFirst(String addr) {
+        if (addr == null) return null;
+        String[] parts = addr.split("\\s*,\\s*|\\s+-\\s+");
+        if (parts.length < 2 || startsWithType(parts[0])) return addr;
+        for (int j = 1; j < parts.length; j++) {
+            if (!startsWithType(parts[j])) continue;
+            StringBuilder b = new StringBuilder(parts[j]);
+            for (int k = j + 1; k < parts.length; k++) b.append(", ").append(parts[k]);
+            for (int k = 0; k < j; k++) b.append(", ").append(parts[k]);
+            return b.toString();
+        }
+        return addr;
+    }
+
+    private static boolean startsWithType(String part) {
+        byte[][] w = PlaceBase.words(PlaceBase.fold(Places.cleanQuery(part)));
+        return w.length > 1 && type(w[0]) != null;
+    }
+
     private static String join(String[] tk, int from, int to) {
         StringBuilder sb = new StringBuilder();
         for (int i = from; i < to; i++) {
@@ -495,6 +520,77 @@ final class Streets {
     private double meters(int i, int j, double cosLat) {
         double dx = (x[j] - x[i]) * cosLat * 1.1132, dy = (y[j] - y[i]) * 1.1057;
         return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    /** Distância (m) do ponto até o trecho g: a linha pelas casas, em ordem de número. */
+    double distanceTo(int g, double lat, double lon) {
+        int a = gStart[g], b = gStart[g + 1] - 1;
+        double cl = Math.cos(Math.toRadians(lat));
+        double best = Double.MAX_VALUE;
+        double px = (x[a] / 1e5 - lon) * cl * 111320, py = (y[a] / 1e5 - lat) * 110570;
+        if (a == b) return Math.sqrt(px * px + py * py);
+        for (int i = a + 1; i <= b; i++) {
+            double qx = (x[i] / 1e5 - lon) * cl * 111320, qy = (y[i] / 1e5 - lat) * 110570;
+            double dx = qx - px, dy = qy - py, len = dx * dx + dy * dy;
+            double t = len == 0 ? 0 : Math.max(0, Math.min(1, -(px * dx + py * dy) / len));
+            double cx = px + t * dx, cy = py + t * dy;
+            best = Math.min(best, Math.sqrt(cx * cx + cy * cy));
+            px = qx;
+            py = qy;
+        }
+        return best;
+    }
+
+    private Map<String, int[]> index; // palavra (como em words) → ruas que a têm em algum nome
+
+    /** Ruas que têm alguma das palavras, igualzinho (índice feito na primeira vez). */
+    synchronized int[] streetsWith(byte[][] ws) {
+        if (index == null) {
+            Map<String, List<Integer>> tmp = new HashMap<String, List<Integer>>();
+            for (int k = 0; k < words.length; k++) {
+                for (byte[][] alias : words[k]) {
+                    for (byte[] w : alias) {
+                        String key = new String(w, UTF8);
+                        List<Integer> l = tmp.get(key);
+                        if (l == null) tmp.put(key, l = new ArrayList<Integer>(2));
+                        if (l.isEmpty() || l.get(l.size() - 1) != k) l.add(k);
+                    }
+                }
+            }
+            index = new HashMap<String, int[]>(tmp.size() * 2);
+            for (Map.Entry<String, List<Integer>> e : tmp.entrySet()) {
+                List<Integer> l = e.getValue();
+                int[] arr = new int[l.size()];
+                for (int i = 0; i < arr.length; i++) arr[i] = l.get(i);
+                index.put(e.getKey(), arr);
+            }
+        }
+        boolean[] seen = new boolean[words.length];
+        int n = 0;
+        for (byte[] w : ws) {
+            int[] arr = index.get(new String(w, UTF8));
+            if (arr == null) continue;
+            for (int k : arr) if (!seen[k]) { seen[k] = true; n++; }
+        }
+        int[] out = new int[n];
+        for (int k = 0, o = 0; k < seen.length; k++) if (seen[k]) out[o++] = k;
+        return out;
+    }
+
+    private int[][] groupsOf; // rua → seus trechos
+
+    /** Os trechos (grupos) da rua k. */
+    synchronized int[] groupsOf(int k) {
+        if (groupsOf == null) {
+            int[] cnt = new int[names.length];
+            for (int g = 0; g < gStreet.length; g++) cnt[gStreet[g]]++;
+            int[][] go = new int[names.length][];
+            for (int r = 0; r < names.length; r++) go[r] = new int[cnt[r]];
+            int[] fill = new int[names.length];
+            for (int g = 0; g < gStreet.length; g++) go[gStreet[g]][fill[gStreet[g]]++] = g;
+            groupsOf = go;
+        }
+        return groupsOf[k];
     }
 
     /** Menor e maior número do trecho. */

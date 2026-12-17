@@ -69,6 +69,11 @@ final class PlaceBase {
     private final LinkedHashMap<String, Leaf> mem = new LinkedHashMap<String, Leaf>(16, 0.75f, true);
     private int memRecords;
     private final LinkedHashMap<String, Streets> memStreets = new LinkedHashMap<String, Streets>(16, 0.75f, true);
+    // Pino de empresa conferido com o endereço: {x, y} novo, ou PIN_OK (o pino serve).
+    private final LinkedHashMap<String, int[]> pins = new LinkedHashMap<String, int[]>(64, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<String, int[]> e) { return size() > 3000; }
+    };
+    private static final int[] PIN_OK = new int[0];
     private int memAnchors;
     private long manifestTry; // última vez que tentou baixar o manifesto (sem internet: não insiste)
     private final ExecutorService worker = Executors.newSingleThreadExecutor(new java.util.concurrent.ThreadFactory() {
@@ -220,6 +225,46 @@ final class PlaceBase {
         String name(int i) { return new String(raw, name[i], name[i + 1] - 1 - name[i], UTF8); }
 
         String street(int i) { return new String(raw, street[i], street[i + 1] - 1 - street[i], UTF8); }
+
+        private Map<Long, Integer> spots; // ponto → quantos lugares estão nele
+
+        /** Quantos lugares da região estão exatamente no mesmo ponto que i (pino "padrão" da cidade). */
+        synchronized int sameSpot(int i) {
+            if (spots == null) {
+                Map<Long, Integer> sp = new HashMap<Long, Integer>(n * 2);
+                for (int k = 0; k < n; k++) {
+                    Long key = ((long) x[k] << 32) ^ (y[k] & 0xffffffffL);
+                    Integer c = sp.get(key);
+                    sp.put(key, c == null ? 1 : c + 1);
+                }
+                spots = sp;
+            }
+            Integer c = spots.get(((long) x[i] << 32) ^ (y[i] & 0xffffffffL));
+            return c == null ? 0 : c;
+        }
+
+        private Map<String, int[]> byName; // nome dobrado → lugares com esse nome
+
+        /** Os lugares da região com exatamente o mesmo nome (dobrado) que i, ele incluído. */
+        synchronized int[] sameName(int i) {
+            if (byName == null) {
+                Map<String, int[]> m = new HashMap<String, int[]>(n * 2);
+                for (int k = 0; k < n; k++) {
+                    String key = new String(folded, fold[k], fold[k + 1] - fold[k], UTF8);
+                    int[] old = m.get(key);
+                    if (old == null) {
+                        m.put(key, new int[]{k});
+                    } else {
+                        int[] more = Arrays.copyOf(old, old.length + 1);
+                        more[old.length] = k;
+                        m.put(key, more);
+                    }
+                }
+                byName = m;
+            }
+            int[] r = byName.get(new String(folded, fold[i], fold[i + 1] - fold[i], UTF8));
+            return r == null ? new int[]{i} : r;
+        }
     }
 
     static Leaf parseLeaf(byte[] b, Region r) throws IOException {
@@ -928,8 +973,12 @@ final class PlaceBase {
         return n;
     }
 
-    /** Os melhores viram Place (sem repetir o mesmo nome a menos de 150 m). Devolve quantos são fortes. */
-    static int toPlaces(Manifest m, PriorityQueue<Hit> top, double lat, double lon, List<Places.Place> out, int max) {
+    /**
+     * Os melhores viram Place (sem repetir o mesmo nome a menos de 150 m), com o pino conferido
+     * com o endereço (pinFor). Devolve quantos são fortes.
+     */
+    int toPlaces(Manifest m, PriorityQueue<Hit> top, double lat, double lon, List<Places.Place> out, int max) {
+        long deadline = System.currentTimeMillis() + 4000;
         List<Hit> list = new ArrayList<Hit>(top);
         Collections.sort(list, new Comparator<Hit>() {
             @Override public int compare(Hit a, Hit b) {
@@ -944,6 +993,11 @@ final class PlaceBase {
             int i = h.i;
             double plat = L.y[i] / 1e5, plon = L.x[i] / 1e5;
             String name = L.name(i);
+            int[] fix = System.currentTimeMillis() < deadline ? pinFor(m, L, i, deadline) : null;
+            if (fix != null) {
+                plat = fix[1] / 1e5;
+                plon = fix[0] / 1e5;
+            }
             boolean dup = false;
             for (Places.Place o : out) {
                 if (o.name.equalsIgnoreCase(name) && Geo.distance(o.lat, o.lon, plat, plon) < 150) {
@@ -969,10 +1023,171 @@ final class PlaceBase {
             p.base = true;
             p.strong = h.strong;
             p.target = h.target;
+            p.moved = fix != null;
             out.add(p);
             if (h.strong) strong++;
         }
         return strong;
+    }
+
+    static final double PIN_M = 800;  // pino a mais que isso da rua do próprio endereço: vale a rua (a base do
+                                      // IBGE não tem casa em todo trecho: mais perto que isso, o pino pode estar certo)
+    static final double PIN_KM = 10;  // a rua do endereço é procurada até aqui do pino (cidade errada no cadastro: não muda)
+    static final double SHORT_M = 1500; // sem número: só rua curta (dá para saber o ponto) ou pino "padrão" da cidade
+    private static final String ROADS = " rodovia estrada anel contorno marginal ";
+    private static final java.util.regex.Pattern ROAD =
+            java.util.regex.Pattern.compile("(?i)\\bkm\\.?\\s*\\d|\\b(br|mg|sp|go|rj|pr|ba|rs|sc|es|ms|mt|df|to|ro|pa)\\s*-?\\s*\\d{3}\\b");
+
+    /** Uma rua (nome e cidade) da base do IBGE que bate com o endereço da empresa. */
+    private static final class Way {
+        double score, meters = Double.MAX_VALUE; // nota; metros do pino até a rua
+        int[] pos;                                // onde fica o endereço: x, y, como
+        double posMeters = Double.MAX_VALUE;
+        final List<int[]> spans = new ArrayList<int[]>(); // trechos: menor número, maior, x, y
+        int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE;
+
+        /** Tamanho da rua (m): diagonal da caixa das casas. */
+        double extent() {
+            return Geo.distance(y0 / 1e5, x0 / 1e5, y1 / 1e5, x1 / 1e5);
+        }
+    }
+
+    /**
+     * Empresa com o pino longe da rua do próprio endereço (página do Facebook com o pino no
+     * lugar errado, por exemplo): a rua (e o número) na base do IBGE, na mesma cidade, vale
+     * mais. Devolve {x, y} (1e-5 grau) para usar no lugar do pino, ou null quando o pino serve
+     * ou não dá para ter certeza (rua fora da base, mais de uma rua com esse nome na cidade).
+     */
+    int[] pinFor(Manifest m, Leaf L, int i, long deadline) {
+        if (!m.hasAddresses || L.city[i] == 0) return null;
+        String addr = L.street(i);
+        if (addr == null || addr.trim().length() < 5) return null;
+        // Cadastro muito confiável (Rodoviária, igreja, faculdade: muita gente marca presença
+        // lá) tem o pino certo, mesmo com o endereço antigo; só não vale o pino "padrão".
+        if ((L.conf[i] & 0xFF) >= 95 && L.sameSpot(i) < 5) return null;
+        String key = m.version + "/" + L.region.name + "/" + i;
+        synchronized (pins) {
+            int[] c = pins.get(key);
+            if (c != null) return c == PIN_OK ? null : c;
+        }
+        Streets.Query q = Streets.query(Streets.streetFirst(addr));
+        // "Rua 1", "Rua A": tem em todo bairro. Uma palavra sem Rua/Avenida ("Ipiranga",
+        // "Peirópolis"): pode ser bairro ou marca, não a rua. Rodovia, estrada, "km 22":
+        // o número não é de casa e a estrada é comprida demais para saber o ponto.
+        if (q == null || (q.type == null && q.words.length < 2)
+                || (q.words.length == 1 && (q.words[0].length <= 3 || Character.isDigit(q.words[0][1])))
+                || (q.type != null && ROADS.contains(new String(q.type, UTF8) + " ")) || ROAD.matcher(addr).find()) {
+            remember(key, PIN_OK);
+            return null;
+        }
+        String city = new String(L.cityKey[L.city[i]], UTF8).trim();
+        double plat = L.y[i] / 1e5, plon = L.x[i] / 1e5;
+        List<Region> rs = near(m, plat, plon, PIN_KM, 6);
+        ensureStreets(m, rs, rs.size(), 3000000L, deadline);
+        Map<String, Way> ways = new HashMap<String, Way>();
+        boolean near = false; // o pino já está numa rua com esse nome (de qualquer tipo, ou com nome a mais)
+        for (Region r : rs) {
+            if (r.abytes <= 0) continue;
+            Streets S = streets(m, r);
+            if (S == null) return null; // falta baixar: confere da próxima vez
+            for (int k : S.streetsWith(q.words)) {
+                double sc = 0;
+                boolean named = false;
+                for (int a = 0; a < S.words[k].length; a++) {
+                    byte[] t = S.types[k][a];
+                    double s = Streets.match(q, S.words[k][a], t);
+                    // "Rua Lamartine Mendes" com o pino na "Avenida Edílson Lamartine Mendes", "Rua
+                    // Olga" na "Rua Olga Cristina ...": pode ser ela, o pino fica
+                    named |= s >= 7.5 || hasAll(S.words[k][a], q.words);
+                    // "Praça Santa Vitória" não é a "Rua Santa Vitória": tipo escrito tem que bater
+                    if (q.type != null && t != null && !Arrays.equals(q.type, t)) continue;
+                    sc = Math.max(sc, s);
+                }
+                if (!named) continue;
+                for (int g : S.groupsOf(k)) {
+                    if (!city.equals(S.cityKey[S.gCity[g]])) continue;
+                    double dm = S.distanceTo(g, plat, plon);
+                    near |= dm <= PIN_M;
+                    if (sc < 7.5) continue;
+                    String name = S.names[k][0];
+                    Way w = ways.get(name);
+                    if (w == null) ways.put(name, w = new Way());
+                    w.score = Math.max(w.score, sc);
+                    w.meters = Math.min(w.meters, dm);
+                    int[] pos = S.position(g, q.number, plat, plon);
+                    double pm = Geo.distance(plat, plon, pos[1] / 1e5, pos[0] / 1e5);
+                    if (w.pos == null || pos[2] < w.pos[2] || (pos[2] == w.pos[2] && pm < w.posMeters)) {
+                        w.pos = pos;
+                        w.posMeters = pm;
+                    }
+                    int a0 = S.gStart[g], b0 = S.gStart[g + 1] - 1;
+                    w.spans.add(new int[]{S.num[a0], S.num[b0], (S.x[a0] + S.x[b0]) / 2, (S.y[a0] + S.y[b0]) / 2});
+                    for (int c = a0; c <= b0; c++) {
+                        w.x0 = Math.min(w.x0, S.x[c]);
+                        w.x1 = Math.max(w.x1, S.x[c]);
+                        w.y0 = Math.min(w.y0, S.y[c]);
+                        w.y1 = Math.max(w.y1, S.y[c]);
+                    }
+                }
+            }
+        }
+        int[] fix = null;
+        Way best = null;
+        boolean tie = false;
+        for (Way w : ways.values()) if (best == null || w.score > best.score) best = w;
+        for (Way w : ways.values()) if (w != best && best != null && w.score >= best.score - 0.5) tie = true;
+        // Com número: o número tem que existir na rua. Sem número: rua curta, ou o pino é o
+        // "padrão" (vários lugares no mesmo ponto); rua comprida sem número não diz onde fica.
+        boolean sure = best != null && (q.number >= 0 ? best.pos[2] != 2
+                : best.extent() <= SHORT_M || L.sameSpot(i) >= 5);
+        if (sure && !near && !tie && best.meters <= PIN_KM * 1000 && !twins(best) && !elsewhere(L, i, best.pos)) {
+            fix = new int[]{best.pos[0], best.pos[1]};
+        }
+        remember(key, fix == null ? PIN_OK : fix);
+        return fix;
+    }
+
+    /**
+     * Outro cadastro com o mesmo nome já está no endereço: este, com o pino longe, pode ser
+     * outra loja ou o lugar certo (a Rodoviária no terminal, o endereço antigo no cadastro).
+     * Fica onde está, a não ser que o pino seja o "padrão" da cidade.
+     */
+    private static boolean elsewhere(Leaf L, int i, int[] pos) {
+        if (L.sameSpot(i) >= 5) return false;
+        for (int j : L.sameName(i)) {
+            if (j != i && Geo.distance(L.y[j] / 1e5, L.x[j] / 1e5, pos[1] / 1e5, pos[0] / 1e5) <= PIN_M) return true;
+        }
+        return false;
+    }
+
+    /** Todas as palavras digitadas estão no nome (que pode ter mais). */
+    private static boolean hasAll(byte[][] name, byte[][] typed) {
+        for (byte[] w : typed) {
+            boolean in = false;
+            for (byte[] n : name) in |= Arrays.equals(n, w);
+            if (!in) return false;
+        }
+        return true;
+    }
+
+    /** A mesma rua duas vezes na cidade: trechos com a mesma numeração longe um do outro. */
+    private static boolean twins(Way w) {
+        for (int a = 0; a < w.spans.size(); a++) {
+            for (int b = a + 1; b < w.spans.size(); b++) {
+                int[] p = w.spans.get(a), o = w.spans.get(b);
+                int lo = Math.max(p[0], o[0]), hi = Math.min(p[1], o[1]);
+                int small = Math.min(p[1] - p[0], o[1] - o[0]);
+                boolean same = small <= 0 ? lo <= hi : hi - lo > small / 2;
+                if (same && Geo.distance(p[3] / 1e5, p[2] / 1e5, o[3] / 1e5, o[2] / 1e5) > 600) return true;
+            }
+        }
+        return false;
+    }
+
+    private void remember(String key, int[] v) {
+        synchronized (pins) {
+            pins.put(key, v);
+        }
     }
 
     // ============================================================================ regiões perto

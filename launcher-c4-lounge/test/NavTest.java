@@ -583,6 +583,39 @@ public class NavTest {
         byte[][] other = Streets.nameWords(PlaceBase.words(PlaceBase.fold("Sebastiana Tereza da Costa")), 0);
         check(Streets.match(sq, other, null) == 0, "faltou palavra dos dois lados: é outra rua");
 
+        // Empresa com o pino longe do próprio endereço: a página da Marcelin Auto Som tem o
+        // endereço "Sebastiana Teresa da silva" e o pino 2 km a oeste. Vale a rua do IBGE.
+        System.out.println("== Empresa com o pino longe do endereço");
+        check(Streets.streetFirst("Ipiranga, Rua São Luís, 40").equals("Rua São Luís, 40, Ipiranga")
+                        && Streets.streetFirst("Rua Artur Machado, 500").equals("Rua Artur Machado, 500")
+                        && Streets.streetFirst("Centro, Uberaba").equals("Centro, Uberaba")
+                        && Streets.streetFirst("Edifício Geraldino - R. Artur Machado, 174").equals("R. Artur Machado, 174, Edifício Geraldino"),
+                "endereço com a rua no meio: a rua vem primeiro");
+        r = pb.search("marcelin auto som", ula, ulo);
+        int mc = 0;
+        for (Places.Place p : r.places) if (p.name.startsWith("Marcelin Auto Som")) mc++;
+        Places.Place mp = r.places.isEmpty() ? null : r.places.get(0);
+        double dm = mp == null ? -1 : Geo.distance(mp.lat, mp.lon, h70[0], h70[1]);
+        check(mp != null && mp.name.startsWith("Marcelin Auto Som") && mp.moved && dm < 60 && mc == 1,
+                "Marcelin Auto Som na Rua Sebastiana Tereza da Silva, não a 2 km (" + Math.round(dm) + " m do 70, " + mc + "x)");
+        r = pb.search("escola municipal reis junior", ula, ulo);
+        mp = r.places.isEmpty() ? null : r.places.get(0);
+        check(mp != null && !mp.moved && Geo.distance(mp.lat, mp.lon, -19.72522, -47.93954) < 30,
+                "\"Praça Santa Vitória\" não é a \"Rua Santa Vitória\": o pino fica");
+        r = pb.search("reserva zebu", ula, ulo);
+        boolean zebu = false;
+        for (Places.Place p : r.places) zebu |= p.name.equals("Reserva Zebu") && !p.moved;
+        check(zebu, "rodovia, \"km 22\": o pino fica");
+        r = pb.search("santana pneus", ula, ulo);
+        check(!r.places.isEmpty() && !r.places.get(0).moved, "pino já na rua do endereço: fica");
+        // A Rodoviária tem o endereço antigo (Rua Professor Terra, 291) e o pino no terminal.
+        r = pb.search("rodoviaria uberaba", ula, ulo);
+        boolean rod = false;
+        for (Places.Place p : r.places) {
+            if (p.name.equals("Rodoviaria Uberaba")) rod = !p.moved && Geo.distance(p.lat, p.lon, -19.76286, -47.94553) < 30;
+        }
+        check(rod, "cadastro muito confiável (Rodoviária): o pino fica no terminal");
+
         // Manifesto antigo (sem endereços): a busca de endereço não faz nada e as empresas continuam.
         java.io.File old = Files.createTempDirectory("antigo").toFile();
         StringBuilder sb = new StringBuilder();
