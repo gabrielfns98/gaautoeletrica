@@ -468,6 +468,39 @@ final class PanelHome {
                 .show();
     }
 
+    /** Voltou para a tela inicial e o app tinha aberto em tela cheia: diz o que tentar. */
+    void cardAppCovered() {
+        String app = cardAppLabel() == null ? "app" : cardAppLabel();
+        new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("O " + app + " abriu em tela cheia")
+                .setMessage("Tente assim:\n\n"
+                        + "1. Feche o " + app + " de vez: botão de apps recentes (quadradinho) → arraste o " + app
+                        + " para fora.\n"
+                        + "2. Toque de novo em \"" + app + " no mapa\".\n\n"
+                        + "Se ainda abrir em tela cheia: em Opções do desenvolvedor, confira se \"Ativar janelas de "
+                        + "formato livre\" e \"Forçar atividades a serem redimensionáveis\" estão ligadas e reinicie "
+                        + "a central.\n\nManda um print desta mensagem:\n" + AppWindow.details(a))
+                .setPositiveButton("Ok", null)
+                .setNeutralButton("Abrir opções", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { openDevOptions(); }
+                })
+                .show();
+    }
+
+    private void openDevOptions() {
+        try {
+            a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            try {
+                a.startActivity(new Intent(android.provider.Settings.ACTION_DEVICE_INFO_SETTINGS)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            } catch (Exception e2) {
+                Toast.makeText(a, "Abra as Configurações da central", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
     /** As janelas livres vêm desligadas: explica como ligar (uma vez só, nas opções do desenvolvedor). */
     private void explainCardApp() {
         boolean forced = AppWindow.forced(a);
@@ -478,7 +511,7 @@ final class PanelHome {
                         + "2. Volte e entre em \"Opções do desenvolvedor\".\n"
                         + "3. Ligue \"Ativar janelas de formato livre\""
                         + (forced ? "" : " e \"Forçar atividades a serem redimensionáveis\"") + ".\n"
-                        + "4. Reinicie a central.\n\nSem isso, o app abre em tela cheia.")
+                        + "4. Reinicie a central.\n\nSem isso, o app abre em tela cheia.\n\n" + AppWindow.details(a))
                 .setPositiveButton("Abrir opções", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         try {

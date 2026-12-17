@@ -110,6 +110,7 @@ public class MainActivity extends Activity {
         updateClock();
         NightLight.apply(this);
         if (tilesDirty) refreshTiles();
+        if (panel != null && AppWindow.consumeCovered()) panel.cardAppCovered();
         if (panel != null) {
             NavNotifications.rebindIfNeeded(this);
             // A lista de players só precisa do acesso liberado, não do serviço ligado: algumas
@@ -151,6 +152,12 @@ public class MainActivity extends Activity {
         if (!prefs.autoConnect() || Obd.userStopped) return;
         if (!Obd.running) ObdService.start(this);
         else if (!Obd.connected) ObdService.kick(); // já está tentando: tenta agora, sem esperar
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        AppWindow.onHostStop();
     }
 
     @Override

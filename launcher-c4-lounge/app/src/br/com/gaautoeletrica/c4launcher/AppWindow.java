@@ -24,6 +24,30 @@ import java.util.Locale;
 final class AppWindow {
     private AppWindow() {}
 
+    /** Quando abriu o app no cartão (para saber se ele cobriu a tela toda). */
+    static long launchedAt;
+    private static boolean covered;
+
+    /** A tela inicial sumiu logo depois de abrir: o app veio em tela cheia, não na janela. */
+    static void onHostStop() {
+        if (launchedAt > 0 && System.currentTimeMillis() - launchedAt < 4000) covered = true;
+        launchedAt = 0;
+    }
+
+    static boolean consumeCovered() {
+        boolean c = covered;
+        covered = false;
+        return c;
+    }
+
+    /** O que a central diz sobre janelas livres (para o dono mandar quando não funcionar). */
+    static String details(Context c) {
+        return "Android " + Build.VERSION.RELEASE
+                + " · recurso " + (c.getPackageManager().hasSystemFeature("android.software.freeform_window_management") ? "sim" : "não")
+                + " · janelas livres " + (setting(c, "enable_freeform_support") != 0 ? "sim" : "não")
+                + " · forçar " + (forced(c) ? "sim" : "não");
+    }
+
     /** Windowing mode "freeform" do Android (constante oculta no SDK). */
     private static final int FREEFORM = 5;
 
@@ -56,6 +80,9 @@ final class AppWindow {
         if (i == null) return false;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (Build.VERSION.SDK_INT >= 24 && bounds != null) {
+            // Janela nova mesmo se o app já estiver aberto em tela cheia (o Android reaproveita a
+            // tarefa antiga e ignora a área).
+            i.addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK);
             try {
                 ActivityOptions o = ActivityOptions.makeBasic();
                 ActivityOptions.class.getMethod("setLaunchBounds", Rect.class).invoke(o, bounds);
@@ -64,6 +91,7 @@ final class AppWindow {
                 } catch (Throwable ignored) {
                     // Algumas versões escondem; só a área já basta quando o modo livre está ligado.
                 }
+                launchedAt = System.currentTimeMillis();
                 a.startActivity(i, o.toBundle());
                 return true;
             } catch (Throwable ignored) {
