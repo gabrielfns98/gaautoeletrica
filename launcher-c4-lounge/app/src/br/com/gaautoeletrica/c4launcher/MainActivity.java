@@ -795,7 +795,8 @@ public class MainActivity extends Activity {
         final java.util.List<Integer> acts = new java.util.ArrayList<>();
         items.add("Visual: " + Prefs.THEME_NAMES[theme] + "  ·  trocar para " + other); acts.add(0);
         items.add("Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar"); acts.add(1);
-        items.add("Tamanho das letras: " + textSizeName(prefs.textSize()) + "  ·  trocar"); acts.add(14);
+        items.add("Tamanho das letras: " + sizeName(prefs.textSize()) + "  ·  trocar"); acts.add(14);
+        items.add("Tamanho dos ícones: " + sizeName(prefs.iconSize()) + "  ·  trocar"); acts.add(15);
         if (Car.C4) {
             items.add("Ver a abertura agora"); acts.add(2);
             items.add("Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar")); acts.add(3);
@@ -841,6 +842,9 @@ public class MainActivity extends Activity {
                                 break;
                             case 14:
                                 chooseTextSize();
+                                break;
+                            case 15:
+                                chooseIconSize();
                                 break;
                             case 3:
                                 prefs.setBootSplash(!on);
@@ -1097,7 +1101,7 @@ public class MainActivity extends Activity {
         customizeCar();
     }
 
-    private static String textSizeName(int v) {
+    private static String sizeName(int v) {
         for (int i = 0; i < Prefs.TEXT_SIZES.length; i++) if (Prefs.TEXT_SIZES[i] == v) return Prefs.TEXT_SIZE_NAMES[i];
         return v + "%";
     }
@@ -1119,6 +1123,29 @@ public class MainActivity extends Activity {
                         d.dismiss();
                         rebuild();
                         chooseTextSize();
+                    }
+                })
+                .setPositiveButton("Pronto", null)
+                .show();
+    }
+
+    /** Ícones maiores nos atalhos das telas iniciais e na tela de apps. */
+    private void chooseIconSize() {
+        int cur = 0;
+        String[] names = new String[Prefs.ICON_SIZES.length];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = sizeName(Prefs.ICON_SIZES[i]) + (i == 0 ? "" : "  (+" + (Prefs.ICON_SIZES[i] - 100) + "%)");
+            if (Prefs.ICON_SIZES[i] == prefs.iconSize()) cur = i;
+        }
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Tamanho dos ícones")
+                .setSingleChoiceItems(names, cur, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        prefs.setIconSize(Prefs.ICON_SIZES[which]);
+                        Ui.iconBoost = Prefs.ICON_SIZES[which] / 100f;
+                        d.dismiss();
+                        rebuild();
+                        chooseIconSize();
                     }
                 })
                 .setPositiveButton("Pronto", null)
@@ -1235,15 +1262,24 @@ public class MainActivity extends Activity {
             LinearLayout.LayoutParams colp = new LinearLayout.LayoutParams(px(290), 0, 1f);
             colp.setMargins(0, px(14), 0, 0);
             stack.addView(col, colp);
-            // Vai do topo até logo acima da barra de apps (96 de altura + 22 de margem + 14 de folga).
-            root.addView(stack, at(-2, -1, Gravity.TOP | Gravity.LEFT, 36, 28, 0, 22 + 96 + 14));
+            // Vai do topo até logo acima da barra de apps (a altura dela + 22 de margem + 14 de folga).
+            root.addView(stack, at(-2, -1, Gravity.TOP | Gravity.LEFT, 36, 28, 0, garageDockBottom() + garageDockH() + 14));
         } else {
             root.addView(buildGarageSpeed(), at(px(218), -2, Gravity.TOP | Gravity.LEFT, 36, 318, 0, 0));
             root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));
         }
-        root.addView(buildGarageDock(), at(-1, px(96), Gravity.BOTTOM, 36, 0, 36, 22));
+        root.addView(buildGarageDock(), at(-1, px(garageDockH()), Gravity.BOTTOM, 36, 0, 36, garageDockBottom()));
         return root;
     }
+
+    /** Altura da barra de atalhos da Garagem: cresce junto com o ajuste "Tamanho dos ícones". */
+    private static float garageDockH() { return 96 + Ui.ic(54) - 54; }
+
+    /**
+     * Margem de baixo da barra da Garagem deitada: com ícones maiores ela gasta a margem antes de
+     * subir, para não passar por cima das rodas do carro (o chão do render fica logo acima dela).
+     */
+    private static float garageDockBottom() { return Math.max(6f, 22 - (Ui.ic(54) - 54)); }
 
     /**
      * Garagem na tela em pé: relógio e música em cima, o carro no meio, velocidade e consumo
@@ -1312,7 +1348,7 @@ public class MainActivity extends Activity {
         ((LinearLayout.LayoutParams) garageSpark.getLayoutParams()).setMargins(0, px(8), 0, 0);
         col.addView(cards, new LinearLayout.LayoutParams(-1, px(206)));
 
-        LinearLayout.LayoutParams dkl = new LinearLayout.LayoutParams(-1, px(196));
+        LinearLayout.LayoutParams dkl = new LinearLayout.LayoutParams(-1, px(196 + 2 * (Ui.ic(54) - 54)));
         dkl.setMargins(0, px(16), 0, 0);
         col.addView(buildGarageDockGrid(), dkl);
         return root;
@@ -1563,13 +1599,13 @@ public class MainActivity extends Activity {
         icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         box.addView(icon, new FrameLayout.LayoutParams(-1, -1));
         FrameLayout gb = new FrameLayout(this);
-        gb.setBackgroundDrawable(Ui.rect(0x24FFFFFF, 0, 0, px(15)));
+        gb.setBackgroundDrawable(Ui.rect(0x24FFFFFF, 0, 0, px(Ui.ic(15))));
         Glyph glyph = new Glyph(this, slot.glyph, accent);
-        gb.addView(glyph, new FrameLayout.LayoutParams(px(32), px(32), Gravity.CENTER));
+        gb.addView(glyph, new FrameLayout.LayoutParams(px(Ui.ic(32)), px(Ui.ic(32)), Gravity.CENTER));
         box.addView(gb, new FrameLayout.LayoutParams(-1, -1));
         tileIcons[i] = icon;
         tileGlyphs[i] = glyph;
-        item.addView(box, new LinearLayout.LayoutParams(px(54), px(54)));
+        item.addView(box, new LinearLayout.LayoutParams(px(Ui.ic(54)), px(Ui.ic(54))));
 
         TextView label = Ui.text(this, slot.title, sp(13), Ui.medium(), GLASS_TEXT_DIM);
         label.setSingleLine(true);
@@ -1597,9 +1633,9 @@ public class MainActivity extends Activity {
         item.setClickable(true);
         item.setContentDescription(text);
         FrameLayout gb = new FrameLayout(this);
-        gb.setBackgroundDrawable(Ui.rect(0x1FFFFFFF, 0, 0, px(15)));
-        gb.addView(new Glyph(this, glyph, accent), new FrameLayout.LayoutParams(px(26), px(26), Gravity.CENTER));
-        item.addView(gb, new LinearLayout.LayoutParams(px(54), px(54)));
+        gb.setBackgroundDrawable(Ui.rect(0x1FFFFFFF, 0, 0, px(Ui.ic(15))));
+        gb.addView(new Glyph(this, glyph, accent), new FrameLayout.LayoutParams(px(Ui.ic(26)), px(Ui.ic(26)), Gravity.CENTER));
+        item.addView(gb, new LinearLayout.LayoutParams(px(Ui.ic(54)), px(Ui.ic(54))));
         TextView label = Ui.text(this, text, sp(13), Ui.medium(), GLASS_TEXT_DIM);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
         ll.setMargins(0, px(7), 0, 0);
@@ -1633,7 +1669,8 @@ public class MainActivity extends Activity {
         tile.setOrientation(LinearLayout.VERTICAL);
         tile.setGravity(Gravity.CENTER_HORIZONTAL);
         tile.setBackgroundDrawable(Ui.panel(this, accent, false));
-        tile.setPadding(px(16), px(18), px(16), px(16));
+        boolean tight = portrait && Ui.iconBoost > 1f;
+        tile.setPadding(px(16), px(tight ? 10 : 18), px(16), px(tight ? 8 : 16));
         tile.setClickable(true);
         tile.setLongClickable(true);
         tile.setContentDescription(slot.title);
@@ -1644,12 +1681,12 @@ public class MainActivity extends Activity {
         icon.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         iconBox.addView(icon, new FrameLayout.LayoutParams(-1, -1));
         Glyph glyph = new Glyph(this, slot.glyph, accent);
-        iconBox.addView(glyph, new FrameLayout.LayoutParams(px(58), px(58), Gravity.CENTER));
+        iconBox.addView(glyph, new FrameLayout.LayoutParams(px(Ui.ic(58)), px(Ui.ic(58)), Gravity.CENTER));
         tileIcons[i] = icon;
         tileGlyphs[i] = glyph;
         // Em pé com letras maiores o atalho é mais baixo: ícone um pouco menor para o título caber.
-        int iconSize = portrait && Ui.textBoost > 1f ? 64 : 76;
-        tile.addView(iconBox, new LinearLayout.LayoutParams(px(iconSize), px(iconSize)));
+        int iconSize = px(Ui.ic(portrait && Ui.textBoost > 1f ? 64 : 76));
+        tile.addView(iconBox, new LinearLayout.LayoutParams(iconSize, iconSize));
         tile.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1f));
 
         TextView title = Ui.text(this, slot.title.toUpperCase(PT_BR), sp(17), Ui.bold(), Ui.TEXT);
@@ -1669,6 +1706,7 @@ public class MainActivity extends Activity {
         tileSubtitles[i] = sub;
         // Em pé com letras maiores não cabe o nome do app embaixo do título: fica só o título.
         if (portrait && Ui.textBoost > 1f) sub.setVisibility(View.GONE);
+        fitTileIcon(tile, iconBox, glyph, iconSize, px(Ui.ic(58)));
 
         tile.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openTile(i); }
@@ -1677,6 +1715,37 @@ public class MainActivity extends Activity {
             @Override public boolean onLongClick(View v) { pickApp(slot); return true; }
         });
         return tile;
+    }
+
+    /**
+     * Ícone do quadro do Clássico: do tamanho pedido no menu Visual, mas nunca maior que o espaço
+     * que sobra no quadro depois do título e do nome do app (em pé os quadros são baixos).
+     */
+    private void fitTileIcon(final LinearLayout tile, final View box, final View glyph, final int want,
+                             final int glyphWant) {
+        tile.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            @Override public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                int used = tile.getPaddingTop() + tile.getPaddingBottom() + px(6);
+                for (int c = 0; c < tile.getChildCount(); c++) {
+                    View ch = tile.getChildAt(c);
+                    LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) ch.getLayoutParams();
+                    if (ch == box || lp.weight > 0 || ch.getVisibility() == View.GONE) continue;
+                    used += ch.getMeasuredHeight() + lp.topMargin + lp.bottomMargin;
+                }
+                int room = Math.min(b - t - used, r - l - tile.getPaddingLeft() - tile.getPaddingRight());
+                int size = Math.max(Math.min(want, px(40)), Math.min(want, room));
+                LinearLayout.LayoutParams bl = (LinearLayout.LayoutParams) box.getLayoutParams();
+                if (bl.height == size) return;
+                bl.width = size;
+                bl.height = size;
+                FrameLayout.LayoutParams gl = (FrameLayout.LayoutParams) glyph.getLayoutParams();
+                gl.width = Math.min(glyphWant, size * 58 / 76);
+                gl.height = gl.width;
+                box.post(new Runnable() {
+                    @Override public void run() { box.requestLayout(); }
+                });
+            }
+        });
     }
 
     // ---------------------------------------------------------------- atalhos

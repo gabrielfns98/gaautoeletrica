@@ -325,6 +325,13 @@ final class Prefs {
 
     void setTextSize(int v) { p.edit().putInt("text_size", v).apply(); }
 
+    /** Tamanho dos ícones dos atalhos e da tela de apps em % (100 = normal), do menu Visual. */
+    static final int[] ICON_SIZES = {100, 115, 130, 145};
+
+    int iconSize() { return p.getInt("icon_size", 100); }
+
+    void setIconSize(int v) { p.edit().putInt("icon_size", v).apply(); }
+
     /** Brilho à noite em %; 0 = desligado. */
     int nightLevel() { return p.getInt("night_level", 0); }
 

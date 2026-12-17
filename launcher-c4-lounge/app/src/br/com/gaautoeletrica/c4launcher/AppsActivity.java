@@ -243,10 +243,11 @@ public class AppsActivity extends Activity {
                 cell.setGravity(Gravity.CENTER);
                 cell.setPadding(px(10), px(16), px(10), px(14));
                 cell.setBackgroundDrawable(Ui.panel(AppsActivity.this, accent, false));
-                cell.setLayoutParams(new GridView.LayoutParams(-1, px(150)));
+                // Ícone maior (menu Visual): o quadro cresce na mesma medida.
+                cell.setLayoutParams(new GridView.LayoutParams(-1, px(150 + Ui.ic(68) - 68)));
                 ImageView icon = new ImageView(AppsActivity.this);
                 icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                cell.addView(icon, new LinearLayout.LayoutParams(px(68), px(68)));
+                cell.addView(icon, new LinearLayout.LayoutParams(px(Ui.ic(68)), px(Ui.ic(68))));
                 TextView label = Ui.text(AppsActivity.this, "", sp(15), Ui.medium(), Ui.TEXT);
                 label.setGravity(Gravity.CENTER);
                 label.setEllipsize(android.text.TextUtils.TruncateAt.END);

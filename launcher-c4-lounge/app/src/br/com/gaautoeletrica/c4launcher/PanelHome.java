@@ -192,6 +192,7 @@ final class PanelHome {
         root.addView(buildMap(), at(px(700), px(548), Gravity.TOP | Gravity.LEFT, 20, 48, 0, 0));
         root.addView(buildCar(), at(px(524), px(300), Gravity.TOP | Gravity.LEFT, 736, 48, 0, 0));
         root.addView(buildMedia(), at(px(524), px(236), Gravity.TOP | Gravity.LEFT, 736, 360, 0, 0));
+        // A barra tem 112 de altura: os atalhos (72) crescem com o ajuste dos ícones dentro dela.
         root.addView(buildDock(), at(-1, px(112), Gravity.BOTTOM, 0, 0, 0, 0));
         return root;
     }
@@ -1287,7 +1288,9 @@ final class PanelHome {
         LinearLayout apps = new LinearLayout(a);
         apps.setOrientation(LinearLayout.HORIZONTAL);
         apps.setGravity(Gravity.CENTER);
-        for (int i = 0; i < Slots.ALL.length; i++) apps.addView(dockItem(i), new LinearLayout.LayoutParams(0, px(72), 1f));
+        for (int i = 0; i < Slots.ALL.length; i++) {
+            apps.addView(dockItem(i), new LinearLayout.LayoutParams(0, px(72 + dockExtra()), 1f));
+        }
         View sep = new View(a);
         sep.setBackgroundColor(0xFF2A2D32);
         LinearLayout.LayoutParams spl = new LinearLayout.LayoutParams(Math.max(1, px(1)), px(36));
@@ -1297,12 +1300,12 @@ final class PanelHome {
         all.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { host.openApps(); }
         });
-        apps.addView(all, new LinearLayout.LayoutParams(0, px(72), 1f));
+        apps.addView(all, new LinearLayout.LayoutParams(0, px(72 + dockExtra()), 1f));
         View vis = dockAction(Glyph.PALETTE, "Visual");
         vis.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { host.showVisual(); }
         });
-        apps.addView(vis, new LinearLayout.LayoutParams(0, px(72), 1f));
+        apps.addView(vis, new LinearLayout.LayoutParams(0, px(72 + dockExtra()), 1f));
         if (!portrait) dock.addView(apps, new LinearLayout.LayoutParams(0, -1, 1f));
 
         LinearLayout right = new LinearLayout(a);
@@ -1333,7 +1336,7 @@ final class PanelHome {
             nums.addView(left, new LinearLayout.LayoutParams(0, -2, 1f));
             nums.addView(right, new LinearLayout.LayoutParams(0, -2, 1f));
             dock.addView(nums, new LinearLayout.LayoutParams(-1, -2));
-            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, px(80));
+            LinearLayout.LayoutParams al = new LinearLayout.LayoutParams(-1, px(80 + dockExtra()));
             al.setMargins(0, px(6), 0, 0);
             dock.addView(apps, al);
             wrap.addView(dock, new FrameLayout.LayoutParams(-1, -2));
@@ -1356,6 +1359,9 @@ final class PanelHome {
         return l;
     }
 
+    /** Quanto a barra de atalhos cresce com o ajuste "Tamanho dos ícones" (dp). */
+    private static float dockExtra() { return Ui.ic(36) - 36; }
+
     private Drawable dockPressed() {
         StateListDrawable s = new StateListDrawable();
         s.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(0xFF1F2226, 0, 0, px(12)));
@@ -1375,12 +1381,12 @@ final class PanelHome {
         // Ícone de verdade do app do atalho; o desenhado só quando não há app.
         FrameLayout box = new FrameLayout(a);
         View g = new Glyph(a, slot.glyph, SOFT);
-        box.addView(g, new FrameLayout.LayoutParams(px(24), px(24), Gravity.CENTER));
+        box.addView(g, new FrameLayout.LayoutParams(px(Ui.ic(24)), px(Ui.ic(24)), Gravity.CENTER));
         ImageView icon = new ImageView(a);
         icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
         icon.setVisibility(View.GONE);
         box.addView(icon, new FrameLayout.LayoutParams(-1, -1));
-        item.addView(box, new LinearLayout.LayoutParams(px(36), px(36)));
+        item.addView(box, new LinearLayout.LayoutParams(px(Ui.ic(36)), px(Ui.ic(36))));
         dockIcons[i] = icon;
         dockGlyphs[i] = g;
         TextView label = oneLine(slot.title, 11, false, DIM);
@@ -1447,7 +1453,7 @@ final class PanelHome {
         item.setBackgroundDrawable(dockPressed());
         item.setClickable(true);
         item.setContentDescription(text);
-        item.addView(new Glyph(a, glyph, SOFT), new LinearLayout.LayoutParams(px(22), px(22)));
+        item.addView(new Glyph(a, glyph, SOFT), new LinearLayout.LayoutParams(px(Ui.ic(22)), px(Ui.ic(22))));
         TextView label = oneLine(text, 11, false, DIM);
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
         ll.setMargins(0, px(8), 0, 0);

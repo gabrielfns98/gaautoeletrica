@@ -346,6 +346,21 @@ final class GarageBackdrop extends View {
         fade.setShader(new android.graphics.LinearGradient(0, photoRect.bottom - r, 0, photoRect.bottom,
                 edge & 0x00FFFFFF, edge, Shader.TileMode.CLAMP));
         c.drawRect(0, photoRect.bottom - r, w, photoRect.bottom + 1, fade);
+        // Dos lados também: com a faixa baixa (ícones maiores) a imagem fica mais estreita que a
+        // tela e a borda dela aparecia. Some só na sobra depois do carro, sem escurecer o carro.
+        float sx = photoRect.width() / DW;
+        float rr = (DW - RENDER_CAR[2]) * sx * 0.9f;
+        if (photoRect.right < w && rr > 1f) {
+            fade.setShader(new android.graphics.LinearGradient(photoRect.right - rr, 0, photoRect.right, 0,
+                    edge & 0x00FFFFFF, edge, Shader.TileMode.CLAMP));
+            c.drawRect(photoRect.right - rr, photoRect.top - 1, photoRect.right + 1, photoRect.bottom + 1, fade);
+        }
+        float lr = Math.min(RENDER_CAR[0] * sx * 0.9f, rr * 3f);
+        if (photoRect.left > 0 && lr > 1f) {
+            fade.setShader(new android.graphics.LinearGradient(photoRect.left, 0, photoRect.left + lr, 0,
+                    edge, edge & 0x00FFFFFF, Shader.TileMode.CLAMP));
+            c.drawRect(photoRect.left - 1, photoRect.top - 1, photoRect.left + lr, photoRect.bottom + 1, fade);
+        }
     }
 
     private void drawRender(Canvas c, int w, int h) {

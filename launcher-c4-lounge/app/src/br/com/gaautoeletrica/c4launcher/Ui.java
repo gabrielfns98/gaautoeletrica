@@ -44,6 +44,12 @@ final class Ui {
      */
     static float t(float v) { return t(v, 1f); }
 
+    /** Ajuste "Tamanho dos ícones" do menu Visual (1 = normal). */
+    static float iconBoost = 1f;
+
+    /** Tamanho em dp de um ícone de atalho ou de app, já com o ajuste. */
+    static float ic(float dp) { return dp * iconBoost; }
+
     /** Idem, com só uma parte do ajuste (telas cheias, como a do OBD2, onde não cabe tudo maior). */
     static float t(float v, float share) {
         if (textBoost == 1f) return v;
@@ -83,7 +89,9 @@ final class Ui {
     }
 
     static void loadFonts(Context c) {
-        textBoost = new Prefs(c).textSize() / 100f;
+        Prefs pf = new Prefs(c);
+        textBoost = pf.textSize() / 100f;
+        iconBoost = pf.iconSize() / 100f;
         if (light != null) return;
         try {
             light = Typeface.createFromAsset(c.getAssets(), "fonts/Saira-Light.ttf");
