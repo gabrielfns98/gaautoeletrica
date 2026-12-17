@@ -31,6 +31,12 @@ final class AppWindow {
     static long launchedAt;
     private static boolean covered;
     private static String lastHow = "-";
+    /** O último app aberto no cartão. */
+    static String lastPkg;
+    /** Foi fechar o app (Forçar parada) para tentar de novo: abre sozinho na volta. */
+    static String retryPkg;
+    /** A última abertura foi a nova tentativa depois de fechar o app. */
+    static boolean lastWasRetry;
 
     /** A tela inicial sumiu logo depois de abrir: o app veio em tela cheia, não na janela. */
     static void onHostStop() {
@@ -82,6 +88,8 @@ final class AppWindow {
     static boolean open(Activity a, String pkg, Rect bounds) {
         Intent i = a.getPackageManager().getLaunchIntentForPackage(pkg);
         if (i == null) return false;
+        lastPkg = pkg;
+        lastWasRetry = false;
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (Build.VERSION.SDK_INT >= 24 && bounds != null) {
             // Janela nova mesmo se o app já estiver aberto em tela cheia (o Android reaproveita a

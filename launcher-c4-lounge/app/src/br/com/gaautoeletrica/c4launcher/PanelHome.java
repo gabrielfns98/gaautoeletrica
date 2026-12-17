@@ -478,21 +478,66 @@ final class PanelHome {
 
     /** Voltou para a tela inicial e o app tinha aberto em tela cheia: diz o que tentar. */
     void cardAppCovered() {
-        String app = cardAppLabel() == null ? "app" : cardAppLabel();
+        final String pkg = AppWindow.lastPkg != null ? AppWindow.lastPkg : prefs.cardApp();
+        final String app = labelOf(pkg);
+        if (AppWindow.lastWasRetry) {
+            AppWindow.lastWasRetry = false;
+            new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                    .setTitle("O " + app + " não aceita abrir no cartão")
+                    .setMessage("Mesmo fechado, ele abriu em tela cheia: esse app abre a própria janela por "
+                            + "conta dele e a central não deixa mudar. Use o Waze no cartão.\n\n" + AppWindow.details(a))
+                    .setPositiveButton("Ok", null)
+                    .show();
+            return;
+        }
+        // Quase sempre: o app já estava aberto em tela cheia, e o Android reaproveita essa
+        // janela (não dá para mudar uma janela que já existe). Fechando o app, a próxima abre no
+        // cartão. "Forçar parada" fecha de vez, inclusive o que fica nos recentes.
         new AlertDialog.Builder(a, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("O " + app + " abriu em tela cheia")
-                .setMessage("Tente assim:\n\n"
-                        + "1. Feche o " + app + " de vez: botão de apps recentes (quadradinho) → arraste o " + app
-                        + " para fora.\n"
-                        + "2. Toque de novo em \"" + app + " no mapa\".\n\n"
-                        + "Se ainda abrir em tela cheia: em Opções do desenvolvedor, confira se \"Ativar janelas de "
-                        + "formato livre\" e \"Forçar atividades a serem redimensionáveis\" estão ligadas e reinicie "
-                        + "a central de verdade (só desligar o carro não reinicia).\n\nManda um print desta mensagem:\n" + AppWindow.details(a))
-                .setPositiveButton("Ok", null)
-                .setNeutralButton("Testar com Configurações", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface d, int w) { launchInCard("com.android.settings"); }
+                .setMessage("Ele já estava aberto, e aí a central usa a janela antiga, em tela cheia.\n\n"
+                        + "Toque em \"Fechar e tentar de novo\": na tela que abrir, toque em \"Forçar parada\" → OK "
+                        + "e volte. O " + app + " abre sozinho no cartão.\n\n" + AppWindow.details(a))
+                .setPositiveButton("Fechar e tentar de novo", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int w) { closeAndRetry(pkg, app); }
                 })
+                .setNegativeButton("Agora não", null)
                 .show();
+    }
+
+    private String labelOf(String pkg) {
+        try {
+            return String.valueOf(a.getPackageManager().getApplicationLabel(a.getPackageManager().getApplicationInfo(pkg, 0)));
+        } catch (Exception e) {
+            return "app";
+        }
+    }
+
+    private void closeAndRetry(String pkg, String app) {
+        try {
+            a.startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            AppWindow.retryPkg = pkg;
+            Toast.makeText(a, "Toque em \"Forçar parada\" → OK e volte para a tela inicial", Toast.LENGTH_LONG).show();
+        } catch (Exception e) {
+            Toast.makeText(a, "Feche o " + app + " nos apps recentes e toque de novo", Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** Voltou da tela do app (depois de "Forçar parada"): abre no cartão sozinho. */
+    void retryCardApp() {
+        final String pkg = AppWindow.retryPkg;
+        AppWindow.retryPkg = null;
+        if (pkg == null || mapCard == null) return;
+        // Espera a tela inicial assentar (o cartão precisa estar medido no lugar).
+        mapCard.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (mapCard.getWidth() > 0) {
+                    launchInCard(pkg);
+                    AppWindow.lastWasRetry = true;
+                }
+            }
+        }, 700);
     }
 
     private void openDevOptions() {

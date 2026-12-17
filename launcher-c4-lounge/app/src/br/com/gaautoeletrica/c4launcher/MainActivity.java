@@ -111,6 +111,7 @@ public class MainActivity extends Activity {
         NightLight.apply(this);
         if (tilesDirty) refreshTiles();
         if (panel != null && AppWindow.consumeCovered()) panel.cardAppCovered();
+        else if (panel != null && AppWindow.retryPkg != null) panel.retryCardApp();
         if (panel != null) {
             NavNotifications.rebindIfNeeded(this);
             // A lista de players só precisa do acesso liberado, não do serviço ligado: algumas
