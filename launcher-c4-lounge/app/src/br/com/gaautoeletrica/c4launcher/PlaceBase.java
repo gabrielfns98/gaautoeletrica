@@ -723,6 +723,7 @@ final class PlaceBase {
         int[] pos;      // x, y (1e-5 grau), como (0 casa da base, 1 conta, 2 fora da numeração)
         double score;
         boolean strong, target;
+        boolean similar; // a base não tem uma das palavras digitadas (sobrenome a mais)
     }
 
     /**
@@ -803,6 +804,7 @@ final class PlaceBase {
             p.addr = true;
             p.strong = c.strong;
             p.target = c.target;
+            p.similar = c.similar;
             res.places.add(p);
             if (c.strong) res.strong++;
         }
@@ -822,23 +824,29 @@ final class PlaceBase {
             // Cada rua uma vez (vários trechos usam o mesmo nome).
             double[] ms = null;
             int[] alt = null;
+            boolean[] sim = null, one = new boolean[1];
             for (int k = 0; k < S.names.length; k++) {
                 double best = 0;
                 int ba = 0;
+                boolean bs = false;
                 for (int a = 0; a < S.words[k].length; a++) {
-                    double sc = Streets.match(q, S.words[k][a], S.types[k][a]) - (a > 0 ? 0.5 : 0);
+                    one[0] = false;
+                    double sc = Streets.match(q, S.words[k][a], S.types[k][a], one) - (a > 0 ? 0.5 : 0);
                     if (sc > best) {
                         best = sc;
                         ba = a;
+                        bs = one[0];
                     }
                 }
                 if (best <= 0) continue;
                 if (ms == null) {
                     ms = new double[S.names.length];
                     alt = new int[S.names.length];
+                    sim = new boolean[S.names.length];
                 }
                 ms[k] = best;
                 alt[k] = ba;
+                sim[k] = bs;
             }
             if (ms == null) continue;
             for (int g = 0; g < S.groups(); g++) {
@@ -852,6 +860,7 @@ final class PlaceBase {
                 c.S = S;
                 c.g = g;
                 c.alt = alt[S.gStreet[g]];
+                c.similar = sim[S.gStreet[g]];
                 c.pos = pos;
                 c.target = target;
                 c.score = sc + (q.number < 0 ? 0 : pos[2] == 2 ? -3 : 3) + (inCity ? 4 : 0) - 1.5 * log2(1 + from);

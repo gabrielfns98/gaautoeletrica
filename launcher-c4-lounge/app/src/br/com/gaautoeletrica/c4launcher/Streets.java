@@ -167,10 +167,40 @@ final class Streets {
     // Não ajudam a achar a rua (e muita gente não digita).
     private static final String SMALL = " de da do das dos e d ";
     // Títulos que muita gente não digita ("Rua Manoel Borges" é a "Rua Coronel Manoel Borges").
-    private static final String TITLES = " doutor doutora coronel professor professora governador presidente senador "
+    private static final String TITLES = spellAll(" doutor doutora coronel professor professora governador presidente senador "
             + "deputado marechal general capitao tenente sargento comandante comendador engenheiro desembargador "
             + "padre vigario ministro brigadeiro almirante major vereador prefeito conselheiro visconde barao "
-            + "monsenhor dom dona frei irma irmao madre santo santa sao senhor senhora ";
+            + "monsenhor dom dona frei irma irmao madre santo santa sao senhor senhora ");
+
+    /**
+     * Grafias que dão no mesmo nome: Tereza/Teresa, Luiz/Luis, Souza/Sousa, Thereza, Mello/Melo,
+     * Ypiranga/Ipiranga, Philomena/Filomena. Vale para o digitado e para a base (só para comparar).
+     */
+    static String spell(String s) {
+        if (s.isEmpty() || (s.charAt(0) >= '0' && s.charAt(0) <= '9')) return s;
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            char n = i + 1 < s.length() ? s.charAt(i + 1) : 0;
+            if ((c == 't' || c == 'p') && n == 'h') { // th → t, ph → f
+                c = c == 't' ? 't' : 'f';
+                i++;
+            } else if (c == 'y') {
+                c = 'i';
+            } else if (c == 'z' && i > 0) {
+                c = 's';
+            }
+            if (b.length() > 0 && b.charAt(b.length() - 1) == c && c >= 'a' && c <= 'z') continue; // ll → l
+            b.append(c);
+        }
+        return b.toString();
+    }
+
+    private static String spellAll(String words) {
+        StringBuilder b = new StringBuilder(" ");
+        for (String w : words.trim().split("\\s+")) b.append(spell(w)).append(' ');
+        return b.toString();
+    }
 
     /** O tipo de rua (" rua", " avenida"...) que a palavra dobrada é, ou null. */
     static byte[] type(byte[] w) {
@@ -197,7 +227,7 @@ final class Streets {
                     break;
                 }
             }
-            s = number(s);
+            s = spell(number(s));
             out.add((" " + s).getBytes(UTF8));
         }
         return out.toArray(new byte[0][]);
@@ -312,9 +342,23 @@ final class Streets {
      * foi digitado, maior. +2 se o tipo é o digitado, -1 se é outro.
      */
     static double match(Query q, byte[][] name, byte[] type) {
+        return match(q, name, type, null);
+    }
+
+    // Palavras que fazem ser outra rua: "José da Silva Filho" não é a "José da Silva".
+    private static final String KEEP = spellAll(" filho filha neto neta junior jr sobrinho sobrinha segundo terceiro ");
+
+    /**
+     * Como match(); similar[0] = true quando o nome da base não tem uma das palavras digitadas
+     * ("Rua Sebastiana Tereza da Silva Montandon" e a base tem "Rua Sebastiana Tereza da Silva").
+     * Isso só vale com 4 palavras ou mais, todas as outras batendo certinho e o nome da base
+     * inteiro coberto; a nota fica abaixo da rua com o nome todo (a palavra a mais conta contra).
+     */
+    static double match(Query q, byte[][] name, byte[] type, boolean[] similar) {
         if (name.length == 0) return 0;
         boolean[] used = new boolean[name.length];
         double got = 0;
+        int missing = 0;
         for (byte[] w : q.words) {
             int best = -1;
             double bw = 0;
@@ -328,19 +372,28 @@ final class Streets {
                     best = i;
                 }
             }
-            if (best < 0) return 0;
+            if (best < 0) {
+                if (++missing > 1 || q.words.length < 4 || digit(w) || w.length < 5
+                        || KEEP.contains(new String(w, UTF8) + " ")) return 0;
+                continue;
+            }
             used[best] = true;
             got += bw;
         }
         // O que faltou do nome: título (Doutor, Coronel) pesa metade.
         double total = 0, have = 0;
         for (int i = 0; i < name.length; i++) {
-            double wgt = title(name[i]) ? 0.5 : 1;
+            boolean t = title(name[i]);
+            double wgt = t ? 0.5 : 1;
             total += wgt;
             if (used[i]) have += wgt;
+            else if (missing > 0 && !t) return 0; // faltou palavra dos dois lados: é outra rua
         }
+        // Com uma palavra a mais, as outras têm que bater certinho (sem começo de palavra nem letra errada).
+        if (missing > 0 && got < q.words.length - 1) return 0;
         double s = 10 * (have / total) * (got / q.words.length);
         if (q.type != null && type != null) s += Arrays.equals(q.type, type) ? 2 : -1;
+        if (similar != null) similar[0] = missing > 0;
         return s;
     }
 
@@ -397,10 +450,17 @@ final class Streets {
             }
             return new int[]{x[best], y[best], 1};
         }
-        // Um pouco antes do primeiro ou depois do último número da base: a casa da ponta serve.
+        // Um pouco antes do primeiro ou depois do último número da base: segue a rua a partir da
+        // casa da ponta. Bem fora da numeração: fica na ponta ("número aproximado").
         int slack = Math.max(60, (num[b] - num[a]) / 20);
-        if (n <= num[a]) return new int[]{x[a], y[a], n == num[a] ? 0 : num[a] - n <= slack ? 1 : 2};
-        if (n >= num[b]) return new int[]{x[b], y[b], n == num[b] ? 0 : n - num[b] <= slack ? 1 : 2};
+        if (n <= num[a]) {
+            if (n == num[a]) return new int[]{x[a], y[a], 0};
+            return num[a] - n <= slack ? past(g, a, a + 1, n) : new int[]{x[a], y[a], 2};
+        }
+        if (n >= num[b]) {
+            if (n == num[b]) return new int[]{x[b], y[b], 0};
+            return n - num[b] <= slack ? past(g, b, b - 1, n) : new int[]{x[b], y[b], 2};
+        }
         int lo = a, hi = b; // num[lo] < n < num[hi]
         while (hi - lo > 1) {
             int mid = (lo + hi) >>> 1;
@@ -410,6 +470,31 @@ final class Streets {
         }
         double t = (n - num[lo]) / (double) (num[hi] - num[lo]);
         return new int[]{(int) Math.round(x[lo] + t * (x[hi] - x[lo])), (int) Math.round(y[lo] + t * (y[hi] - y[lo])), 1};
+    }
+
+    /**
+     * O número n antes da primeira (ou depois da última) casa do trecho: anda da ponta `end` na
+     * direção de `next` → `end`, com os metros por número do trecho (no máximo 100 m). Trecho
+     * curto demais para saber a direção: a casa da ponta.
+     */
+    private int[] past(int g, int end, int next, int n) {
+        int a = gStart[g], b = gStart[g + 1] - 1;
+        if (next < a || next > b) return new int[]{x[end], y[end], 1};
+        double cl = Math.cos(Math.toRadians(y[end] / 1e5));
+        double path = 0;
+        for (int i = a; i < b; i++) path += meters(i, i + 1, cl);
+        int span = num[b] - num[a];
+        double seg = meters(next, end, cl);
+        if (span < 10 || path < 5 || seg < 3) return new int[]{x[end], y[end], 1};
+        double go = Math.min(Math.abs(n - num[end]) * path / span, 100);
+        double f = go / seg;
+        return new int[]{(int) Math.round(x[end] + (x[end] - x[next]) * f),
+                (int) Math.round(y[end] + (y[end] - y[next]) * f), 1};
+    }
+
+    private double meters(int i, int j, double cosLat) {
+        double dx = (x[j] - x[i]) * cosLat * 1.1132, dy = (y[j] - y[i]) * 1.1057;
+        return Math.sqrt(dx * dx + dy * dy);
     }
 
     /** Menor e maior número do trecho. */

@@ -87,9 +87,11 @@ final class NavClient {
                 Exception last = null;
                 boolean answered = (own != null && !own.isEmpty()) || (street != null && !street.places.isEmpty());
                 // Achou a empresa ou a casa certinho na base (perto ou na cidade digitada): não precisa
-                // esperar a internet. Rua igual só em outra cidade longe: pergunta à internet também.
+                // esperar a internet. Rua igual só em outra cidade longe, ou com uma palavra a menos
+                // que o digitado: vem primeiro, mas pergunta à internet também.
+                Places.Place top = exact.isEmpty() ? null : exact.get(0);
                 boolean enough = (business && mine != null && mine.strong >= 3)
-                        || (!exact.isEmpty() && Places.hasNumber(exact.get(0).name) && Places.isNear(exact.get(0), Places.NEAR_M));
+                        || (top != null && Places.hasNumber(top.name) && !top.similar && Places.isNear(top, Places.NEAR_M));
                 List<Places.Place> g = null;
                 if (!enough) {
                     // Google (pelo Android): perto do carro primeiro, depois no Brasil todo.

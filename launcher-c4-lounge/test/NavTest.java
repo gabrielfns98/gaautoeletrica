@@ -548,6 +548,41 @@ public class NavTest {
         r = pb.searchAddress("Rua 7", ula, ulo);
         check(r.places.isEmpty() || !r.places.get(0).name.matches(".*, 7$"), "\"Rua 7\" não vira o número 7");
 
+        // Sobrenome a mais: o IBGE tem "Rua Sebastiana Tereza da Silva" (casas 70 a 90); o nome
+        // completo é "... da Silva Montandon". O 40 fica um pouco antes do 70, seguindo a rua.
+        double[] h70 = {-19.75763, -47.88862}, h90 = {-19.75771, -47.88847};
+        for (String typed : new String[]{"Rua Sebastiana Tereza da Silva Montandon, 40", "Rua Sebastiana Teresa da Silva Montandon 40",
+                "Rua Sebastiana Thereza da Silva Montandon, 40", "Sebastiana Tereza da Silva Montandon 40"}) {
+            r = pb.searchAddress(typed, ula, ulo);
+            Places.Place p = r.places.isEmpty() ? null : r.places.get(0);
+            double d70 = p == null ? -1 : Geo.distance(p.lat, p.lon, h70[0], h70[1]);
+            check(p != null && p.name.equals("Rua Sebastiana Tereza da Silva, 40") && p.strong && p.similar && p.detail.equals("Uberaba")
+                            && d70 > 10 && d70 < 60 && Geo.distance(p.lat, p.lon, h90[0], h90[1]) > d70,
+                    "\"" + typed + "\": " + show(r) + " (" + Math.round(d70) + " m do 70)");
+        }
+        r = pb.searchAddress("Rua Sebastiana Tereza da Silva, 40", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).strong && !r.places.get(0).similar, "nome como na base: não é \"parecido\"");
+        r = pb.searchAddress("Rua Luis Soares 100", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Rua Luiz Soares, 100") && r.places.get(0).strong, "Luis = Luiz: " + show(r));
+        r = pb.searchAddress("Rua Coronel Manoel Borges Filho 300", ula, ulo);
+        check(r.strong == 0, "\"Filho\" a mais é outra rua: " + show(r));
+        r = pb.searchAddress("Rua Artur Machado Silva 500", ula, ulo);
+        check(r.strong == 0, "palavra a mais com só 3 palavras: não aceita (" + show(r) + ")");
+        check(Streets.spell("tereza").equals("teresa") && Streets.spell("thereza").equals("teresa") && Streets.spell("luiz").equals("luis")
+                        && Streets.spell("mello").equals("melo") && Streets.spell("souza").equals("sousa") && Streets.spell("ypiranga").equals("ipiranga")
+                        && Streets.spell("philomena").equals("filomena") && Streets.spell("zelia").equals("zelia") && Streets.spell("1500").equals("1500"),
+                "grafias: Tereza/Teresa, Luiz/Luis, Mello/Melo, Souza/Sousa, Y/I, Ph/F");
+        Streets.Query sq = Streets.query("Rua Sebastiana Tereza da Silva Montandon, 40");
+        boolean[] sim = new boolean[1];
+        byte[][] base3 = Streets.nameWords(PlaceBase.words(PlaceBase.fold("Sebastiana Tereza da Silva")), 0);
+        byte[][] base4 = Streets.nameWords(PlaceBase.words(PlaceBase.fold("Sebastiana Tereza da Silva Montandon")), 0);
+        double s3 = Streets.match(sq, base3, " rua".getBytes(StandardCharsets.UTF_8), sim);
+        boolean sim3 = sim[0];
+        double s4 = Streets.match(sq, base4, " rua".getBytes(StandardCharsets.UTF_8), sim);
+        check(s3 > 7.5 && sim3 && s4 > s3 && !sim[0], "nota: nome inteiro (" + s4 + ") acima do sem sobrenome (" + s3 + ")");
+        byte[][] other = Streets.nameWords(PlaceBase.words(PlaceBase.fold("Sebastiana Tereza da Costa")), 0);
+        check(Streets.match(sq, other, null) == 0, "faltou palavra dos dois lados: é outra rua");
+
         // Manifesto antigo (sem endereços): a busca de endereço não faz nada e as empresas continuam.
         java.io.File old = Files.createTempDirectory("antigo").toFile();
         StringBuilder sb = new StringBuilder();
