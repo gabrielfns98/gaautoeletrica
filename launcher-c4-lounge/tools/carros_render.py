@@ -28,6 +28,7 @@ CARROS = {
     "civic": [("sedan", "civic.png", "civic", 830, "branco")],
     "hilux": [("cd", "hilux.png", "hilux", 860, "branco")],
     "p207": [("hatch", "p207.png", "p207", 780, "branco")],
+    "c4g1": [("hatch", "hatch.png", "c4hatch", 800, "branco"), ("pallas", "pallas.png", "c4pallas", 830, "branco")],
 }
 
 
