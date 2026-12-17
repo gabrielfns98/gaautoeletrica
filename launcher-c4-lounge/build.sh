@@ -51,15 +51,14 @@ RES="$APP/res"
 AAPT_EXTRA=()
 if [ "$EDICAO" != teste ]; then
     echo "» Edição $EDICAO: sem câmera de ré"
-    # Manifesto sem a tela de manobra e sem a câmera (Sobrepor a outros apps fica: o app no
-    # cartão do mapa usa para cobrir a barrinha da janela).
+    # Manifesto sem a tela de manobra e sem as permissões que só ela usa.
     python3 - "$MANIFEST" "$OUT/AndroidManifest.xml" <<'PY'
 import re, sys
 s = open(sys.argv[1], encoding='utf-8').read()
-s = re.sub(r'\s*<!--[^>]*-->\s*<uses-permission android:name="android.permission.CAMERA" />', '', s)
+s = re.sub(r'\s*<!--[^>]*-->\s*<uses-permission android:name="android.permission.(CAMERA|SYSTEM_ALERT_WINDOW)" />', '', s)
 s = re.sub(r'\s*<uses-feature android:name="android.hardware.camera"[^>]*/>', '', s)
 s = re.sub(r'\s*<!-- Manobra[^>]*-->\s*<activity\s+android:name=".ManobraActivity"[^>]*/>', '', s)
-assert 'ManobraActivity' not in s and 'CAMERA' not in s and 'SYSTEM_ALERT_WINDOW' in s
+assert 'ManobraActivity' not in s and 'CAMERA' not in s and 'SYSTEM_ALERT_WINDOW' not in s
 open(sys.argv[2], 'w', encoding='utf-8').write(s)
 PY
     MANIFEST="$OUT/AndroidManifest.xml"

@@ -367,11 +367,6 @@ final class Prefs {
 
     void setNavApp(int a) { p.edit().putInt("nav_app", a).apply(); }
 
-    /** App aberto numa janela em cima do cartão do mapa (Waze, ZLINK…); null = ainda não escolheu. */
-    String cardApp() { return p.getString("card_app", null); }
-
-    void setCardApp(String pkg) { p.edit().putString("card_app", pkg).apply(); }
-
     /** Casa ("home") ou Trabalho ("work"); null se ainda não foi salvo. */
     Places.Place place(String key) { return Places.Place.parse(p.getString("place_" + key, null)); }
 

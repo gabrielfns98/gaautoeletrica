@@ -111,10 +111,6 @@ public class MainActivity extends Activity {
         updateClock();
         NightLight.apply(this);
         if (tilesDirty) refreshTiles();
-        if (panel != null && AppWindow.consumeCovered()) panel.cardAppCovered();
-        else if (panel != null && AppWindow.retryPkg != null) panel.retryCardApp();
-        else if (panel != null && stoppedWithCard) panel.reopenCard();
-        stoppedWithCard = false;
         if (panel != null) {
             NavNotifications.rebindIfNeeded(this);
             // A lista de players só precisa do acesso liberado, não do serviço ligado: algumas
@@ -156,27 +152,6 @@ public class MainActivity extends Activity {
         if (!prefs.autoConnect() || Obd.userStopped) return;
         if (!Obd.running) ObdService.start(this);
         else if (!Obd.connected) ObdService.kick(); // já está tentando: tenta agora, sem esperar
-    }
-
-    @Override
-    protected void onStop() {
-        super.onStop();
-        AppWindow.onHostStop();
-        CardCover.hide(this); // outro app em tela cheia: a faixa não pode ficar por cima dele
-        stoppedWithCard = AppWindow.cardActive != null;
-    }
-
-    /** Saiu com um app no cartão: na volta, traz a janela dele de novo. */
-    private boolean stoppedWithCard;
-
-    @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        // Botão Início com um app no cartão: a tela inicial veio para a frente e escondeu a janela.
-        if (panel != null && AppWindow.cardActive != null
-                && (intent.getFlags() & Intent.FLAG_ACTIVITY_REORDER_TO_FRONT) == 0) {
-            panel.reopenCard();
-        }
     }
 
     @Override
