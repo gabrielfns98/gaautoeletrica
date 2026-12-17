@@ -219,13 +219,25 @@ final class NavClient {
      */
     static void route(final double fromLat, final double fromLon, final double toLat, final double toLon,
                       final float bearing, final Callback<Route> cb) {
+        routes(fromLat, fromLon, toLat, toLon, bearing, false, new Callback<List<Route>>() {
+            @Override public void done(List<Route> list, String error) {
+                cb.done(list == null ? null : list.get(0), error);
+            }
+        });
+    }
+
+    /** Rota e, com alternatives, até 2 caminhos diferentes (a mais rápida primeiro). */
+    static void routes(final double fromLat, final double fromLon, final double toLat, final double toLon,
+                       final float bearing, final boolean alternatives, final Callback<List<Route>> cb) {
         routePool.execute(new Runnable() {
             @Override public void run() {
                 try {
                     String u = OSRM + String.format(Locale.US, "%.6f,%.6f;%.6f,%.6f", fromLon, fromLat, toLon, toLat)
                             + "?overview=full&geometries=polyline&steps=true";
                     if (!Float.isNaN(bearing)) u += "&bearings=" + Math.round((bearing + 360) % 360) + ",60;";
-                    Route r = Route.parseOsrm(get(u));
+                    if (alternatives) u += "&alternatives=true";
+                    List<Route> r = Route.parseOsrmAll(get(u));
+                    while (r.size() > 3) r.remove(r.size() - 1);
                     post(cb, r, null);
                 } catch (IllegalStateException e) {
                     post(cb, null, e.getMessage());

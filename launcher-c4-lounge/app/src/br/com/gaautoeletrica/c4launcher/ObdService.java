@@ -692,7 +692,8 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         }
         if (fresh != null) Voice.say(this, "Atenção: " + fresh);
         // Aviso de velocidade: bipe e, com a voz ligada, fala o limite.
-        Obd.speedWarn.limit = prefs.speedLimit();
+        int lim = prefs.speedLimit();
+        Obd.speedWarn.limit = lim == Prefs.LIMIT_ROAD ? RoadWatch.limit : lim;
         if (Obd.speedWarn.update(r.speed, r.time)) {
             beep();
             Voice.say(this, "Velocidade acima de " + Obd.speedWarn.limit);

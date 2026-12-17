@@ -18,6 +18,8 @@ final class NavState {
     static Places.Place dest;
     /** Rota da prévia ou da navegação. */
     static Route route;
+    /** Caminhos para escolher na prévia (o escolhido é route); null ou 1 = sem escolha. */
+    static java.util.List<Route> options;
     /** Navegação em andamento (null na prévia). */
     static Nav nav;
     /** Texto de estado: "Calculando rota…", erro, "Recalculando…". */
@@ -83,6 +85,7 @@ final class NavState {
     static void clearRoute() {
         dest = null;
         route = null;
+        options = null;
         nav = null;
         status = null;
         busy = false;

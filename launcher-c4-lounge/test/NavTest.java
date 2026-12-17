@@ -244,6 +244,40 @@ public class NavTest {
                 && Links.tripRadius(10, 23 * 60 + 50) == 60000 && Links.tripRadius(600, 601) == 150000, "raio pela hora de chegada");
         check(Places.tripQueries("Av. Mei Mei, 1740", "1740 Avenida Mei Mei, Paraíso").get(0).equals("Avenida Mei Mei 1740, Paraíso"), "viagem até endereço");
 
+        // Rotas alternativas (alternatives=true): todas, a primeira é a de sempre.
+        List<Route> alt = Route.parseOsrmAll(read("osrm_alternativas.json"));
+        check(alt.size() == 2 && alt.get(0).distance == Route.parseOsrm(read("osrm_rota.json")).distance, "alternativas: lê as 2 rotas");
+        String via0 = alt.get(0).via(alt.get(1)), via1 = alt.get(1).via(alt.get(0));
+        check(!via0.isEmpty() && !via1.isEmpty() && !via0.equals(via1), "alternativas: via diferente " + via0 + " / " + via1);
+
+        // Limite da rua (Overpass): rua de mão dupla com limite 60 e uma de mão única 40 cruzando.
+        String ov = "{\"elements\":["
+                + "{\"type\":\"way\",\"id\":1,\"tags\":{\"highway\":\"primary\",\"maxspeed\":\"60\"},"
+                + "\"geometry\":[{\"lat\":-19.7500,\"lon\":-47.9400},{\"lat\":-19.7500,\"lon\":-47.9300}]},"
+                + "{\"type\":\"way\",\"id\":2,\"tags\":{\"highway\":\"residential\",\"maxspeed\":\"40\",\"oneway\":\"yes\"},"
+                + "\"geometry\":[{\"lat\":-19.7550,\"lon\":-47.9350},{\"lat\":-19.7450,\"lon\":-47.9350}]},"
+                + "{\"type\":\"way\",\"id\":3,\"tags\":{\"highway\":\"trunk\",\"maxspeed:forward\":\"80\",\"maxspeed:backward\":\"70\"},"
+                + "\"geometry\":[{\"lat\":-19.7600,\"lon\":-47.9400},{\"lat\":-19.7600,\"lon\":-47.9300}]},"
+                + "{\"type\":\"way\",\"id\":4,\"tags\":{\"highway\":\"primary\",\"maxspeed\":\"BR:urban\"},"
+                + "\"geometry\":[{\"lat\":-19.7700,\"lon\":-47.9400},{\"lat\":-19.7700,\"lon\":-47.9300}]}"
+                + "]}";
+        Roads rd = Roads.parse(ov);
+        check(rd.ways.size() == 3, "limite: ignora rua sem número (BR:urban)");
+        check(rd.limitAt(-19.75005, -47.9380, 90) == 60, "limite: indo para leste na rua de 60");
+        check(rd.limitAt(-19.75005, -47.9380, 270) == 60, "limite: mão dupla, indo para oeste");
+        check(rd.limitAt(-19.7480, -47.93502, 0) == 40, "limite: subindo a mão única de 40");
+        check(rd.limitAt(-19.7480, -47.93502, 90) == 0, "limite: atravessando a rua (não é a do carro)");
+        check(rd.limitAt(-19.7500, -47.93502, 90) == 60, "limite: no cruzamento, a rua da direção do carro");
+        check(rd.limitAt(-19.7500, -47.93502, 0) == 40, "limite: no cruzamento, virando para a de 40");
+        check(rd.limitAt(-19.76003, -47.9350, 90) == 80 && rd.limitAt(-19.76003, -47.9350, 270) == 70, "limite: um em cada sentido");
+        check(rd.limitAt(-19.7520, -47.9380, 90) == 0, "limite: longe de qualquer rua");
+        check(rd.limitAt(-19.75005, -47.9380, Double.NaN) == 60, "limite: parado, a rua mais perto");
+        check(Roads.speed("60") == 60 && Roads.speed("60 mph") == 97 && Roads.speed("none") == 0
+                && Roads.speed("80;60") == 80 && Roads.speed("signals") == 0, "limite: leitura do número");
+        rd.lat = -19.75; rd.lon = -47.935; rd.half = 0.02;
+        check(rd.covers(-19.751, -47.936) && !rd.covers(-19.761, -47.935), "limite: hora de baixar a área nova");
+        check(Roads.query(-19.75, -47.935, 0.02).contains("maxspeed") && !Roads.query(-19.75, -47.935, 0.02).contains("camera"), "limite: pergunta do Overpass");
+
         // Busca do Google pelo Android: comércio, endereço com número e bairro.
         Places.Place ga = Places.fromAddress("G.A. Auto Elétrica", "Rua Sebastiana Tereza da Silva Montandon", "40",
                 "Filinha Mendes", null, "Minas Gerais", -19.7, -47.9);

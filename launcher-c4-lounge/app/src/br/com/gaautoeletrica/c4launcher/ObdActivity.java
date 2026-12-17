@@ -925,7 +925,8 @@ public class ObdActivity extends Activity {
                         + Math.round(prefs.calibration(Fuel.ETHANOL) * 100) + "%",
                 "Conectar e procurar o adaptador sozinho:  " + (prefs.autoConnect() ? "Sim" : "Não"),
                 "Avisos falados:  " + (prefs.voice() ? "Sim" + Voice.get(this).statusText() : "Não"),
-                "Aviso de velocidade:  " + (prefs.speedLimit() > 0 ? "acima de " + prefs.speedLimit() + " km/h" : "desligado"),
+                "Aviso de velocidade:  " + (prefs.speedLimit() == Prefs.LIMIT_ROAD ? "limite da rua (mapa)"
+                        : prefs.speedLimit() > 0 ? "acima de " + prefs.speedLimit() + " km/h" : "desligado"),
         };
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Ajustes do computador de bordo")
@@ -960,11 +961,12 @@ public class ObdActivity extends Activity {
     }
 
     private void chooseSpeedLimit() {
-        final int[] limits = {0, 60, 80, 90, 100, 110, 120, 130};
+        final int[] limits = {0, Prefs.LIMIT_ROAD, 60, 80, 90, 100, 110, 120, 130};
         String[] names = new String[limits.length];
         int cur = 0;
         for (int i = 0; i < limits.length; i++) {
-            names[i] = limits[i] == 0 ? "Desligado" : "Acima de " + limits[i] + " km/h";
+            names[i] = limits[i] == 0 ? "Desligado" : limits[i] == Prefs.LIMIT_ROAD ? "Limite da rua (pelo mapa)"
+                    : "Acima de " + limits[i] + " km/h";
             if (limits[i] == prefs.speedLimit()) cur = i;
         }
         new AlertDialog.Builder(this, DIALOG_THEME)
@@ -972,9 +974,13 @@ public class ObdActivity extends Activity {
                 .setSingleChoiceItems(names, cur, new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int which) {
                         prefs.setSpeedLimit(limits[which]);
-                        Obd.speedWarn.limit = limits[which];
+                        Obd.speedWarn.limit = limits[which] == Prefs.LIMIT_ROAD ? RoadWatch.limit : limits[which];
                         d.dismiss();
-                        if (limits[which] > 0) {
+                        if (limits[which] == Prefs.LIMIT_ROAD) {
+                            prefs.setRoadAlerts(true);
+                            Toast.makeText(ObdActivity.this, "Avisa quando passar do limite da rua em que você está "
+                                    + "(pelo mapa; nem toda rua tem o limite cadastrado). A placa aparece no mapa.", Toast.LENGTH_LONG).show();
+                        } else if (limits[which] > 0) {
                             Toast.makeText(ObdActivity.this, "Bipe (e voz, se ligada) quando passar de " + limits[which]
                                     + " km/h pelo OBD2. A velocidade fica vermelha na tela inicial.", Toast.LENGTH_LONG).show();
                         }

@@ -138,8 +138,11 @@ final class Route {
         }
     }
 
-    /** Lê a resposta do /route/v1/driving do OSRM (geometries=polyline, steps=true). */
-    static Route parseOsrm(String json) {
+    /** Lê a resposta do /route/v1/driving do OSRM (geometries=polyline, steps=true): a primeira rota. */
+    static Route parseOsrm(String json) { return parseOsrmAll(json).get(0); }
+
+    /** Todas as rotas da resposta (com alternatives=true vêm até 3), a mais rápida primeiro. */
+    static List<Route> parseOsrmAll(String json) {
         Object root = Json.parse(json);
         String code = Json.str(root, "code");
         if (!"Ok".equals(code)) {
@@ -149,7 +152,16 @@ final class Route {
         }
         List<Object> routes = Json.list(root, "routes");
         if (routes.isEmpty()) throw new IllegalStateException("Não há caminho de carro até lá");
-        Object r = routes.get(0);
+        List<Route> out = new ArrayList<>();
+        for (Object r : routes) {
+            Route one = parseOne(r);
+            if (one != null) out.add(one);
+        }
+        if (out.isEmpty()) throw new IllegalStateException("Rota vazia");
+        return out;
+    }
+
+    private static Route parseOne(Object r) {
         String geom = Json.str(r, "geometry");
         double[] pts = geom == null ? new double[0] : Geo.decodePolyline(geom);
         List<Step> steps = new ArrayList<>();
@@ -168,8 +180,31 @@ final class Route {
                         Json.num(st, "distance"), Json.num(st, "duration")));
             }
         }
-        if (pts.length < 4) throw new IllegalStateException("Rota vazia");
+        if (pts.length < 4) return null;
         return new Route(pts, Json.num(r, "distance"), Json.num(r, "duration"), steps);
+    }
+
+    /**
+     * Via principal, para diferenciar as rotas: a rua onde se anda mais. Se ela for a mesma da
+     * outra rota (other), a rua mais longa que a outra não usa. "" se não souber.
+     */
+    String via(Route other) {
+        java.util.Map<String, Double> km = new java.util.HashMap<>();
+        for (Step s : steps) {
+            String n = s.road();
+            if (n.isEmpty()) continue;
+            Double v = km.get(n);
+            km.put(n, (v == null ? 0 : v) + s.distance);
+        }
+        java.util.Set<String> skip = new java.util.HashSet<>();
+        if (other != null) for (Step s : other.steps) skip.add(s.road());
+        String best = "", any = "";
+        double bestM = 0, anyM = 0;
+        for (java.util.Map.Entry<String, Double> e : km.entrySet()) {
+            if (e.getValue() > anyM) { anyM = e.getValue(); any = e.getKey(); }
+            if (!skip.contains(e.getKey()) && e.getValue() > bestM) { bestM = e.getValue(); best = e.getKey(); }
+        }
+        return bestM >= 150 ? best : any;
     }
 
     /** Segundos de viagem até o ponto "along" metros da rota (interpolado no passo). */

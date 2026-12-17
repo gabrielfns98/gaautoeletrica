@@ -119,6 +119,7 @@ public class NavService extends Service {
             if (!Float.isNaN(brg)) NavState.bearing = brg;
             NavState.fixAt = System.currentTimeMillis();
             step(l.getLatitude(), l.getLongitude(), kmh, NavState.accuracy, brg);
+            RoadWatch.update(NavService.this, l.getLatitude(), l.getLongitude(), brg, kmh);
         }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
         @Override public void onProviderEnabled(String p) {

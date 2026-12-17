@@ -106,6 +106,9 @@ final class PanelHome {
     private TextView extChip;
     private List<Places.Place> shown; // resultados na lista / pinos
     private Route drawnRoute;
+    private LinearLayout sheetOptions;
+    private java.util.List<Route> shownOptions;
+    private Route shownPick;
     private boolean navWasOn, extWasOn;
 
     // Carro
@@ -803,6 +806,13 @@ final class PanelHome {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-1, -2);
         sl.setMargins(0, px(5), 0, px(14));
         s.addView(sheetSub, sl);
+        // Caminhos diferentes (quando o servidor acha): toca para escolher.
+        sheetOptions = new LinearLayout(a);
+        sheetOptions.setOrientation(LinearLayout.HORIZONTAL);
+        sheetOptions.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(-1, -2);
+        ol.setMargins(0, -px(4), 0, px(12));
+        s.addView(sheetOptions, ol);
         LinearLayout row = new LinearLayout(a);
         row.setOrientation(LinearLayout.HORIZONTAL);
         sheetStart = text("Iniciar", 16, true, 0xFFFFFFFF);
@@ -1445,7 +1455,10 @@ final class PanelHome {
     // ------------------------------------------------------------ ciclo de vida
 
     private final Runnable onNav = new Runnable() {
-        @Override public void run() { refresh(); }
+        @Override public void run() {
+            refresh();
+            map.invalidate(); // placa do limite da rua
+        }
     };
 
     void attach() {
@@ -1587,6 +1600,19 @@ final class PanelHome {
             sheet.setVisibility(View.VISIBLE);
             quickRow.setVisibility(View.GONE);
         }
+        java.util.List<Route> opts = !navOn && route != null && NavState.options != null
+                && NavState.options.size() > 1 ? NavState.options : null;
+        if (opts != shownOptions || (opts != null && route != shownPick)) {
+            shownOptions = opts;
+            shownPick = route;
+            fillOptions(opts, route);
+            java.util.List<Route> others = null;
+            if (opts != null) {
+                others = new java.util.ArrayList<>(opts);
+                others.remove(route);
+            }
+            map.setAlternatives(others);
+        }
         if (sheet.getVisibility() == View.VISIBLE && NavState.dest != null) {
             sheetTitle.setText(NavState.dest.name);
             if (route != null) {
@@ -1605,6 +1631,41 @@ final class PanelHome {
         statusPill.setText(pill ? st : "");
         statusPill.setVisibility(pill ? View.VISIBLE : View.GONE);
         refreshMedia();
+    }
+
+    /** Os caminhos da prévia, lado a lado: tempo, km e por onde vai. O escolhido fica destacado. */
+    private void fillOptions(java.util.List<Route> opts, Route pick) {
+        sheetOptions.removeAllViews();
+        sheetOptions.setVisibility(opts == null ? View.GONE : View.VISIBLE);
+        if (opts == null) return;
+        double fastest = opts.get(0).duration;
+        for (int i = 0; i < opts.size(); i++) {
+            final Route r = opts.get(i);
+            boolean on = r == pick;
+            LinearLayout box = new LinearLayout(a);
+            box.setOrientation(LinearLayout.VERTICAL);
+            box.setPadding(px(12), px(8), px(10), px(9));
+            StateListDrawable bg = new StateListDrawable();
+            bg.addState(new int[]{android.R.attr.state_pressed}, Ui.rect(CHIP_ON, 0, 0, px(10)));
+            bg.addState(new int[]{}, on ? Ui.rect(Ui.alpha(accent, 0.22f), accent, px(2), px(10)) : Ui.rect(CHIP, 0, 0, px(10)));
+            box.setBackgroundDrawable(bg);
+            box.setClickable(true);
+            String extra = i == 0 ? "mais rápida" : "+" + Geo.fmtDuration(Math.max(60, r.duration - fastest));
+            box.addView(oneLine(Geo.fmtDuration(r.duration), 16, true, on ? TEXT : SOFT));
+            box.addView(oneLine(Geo.fmtDistance(r.distance) + " · " + extra, 12, false, DIM));
+            String via = r.via(i == 0 ? (opts.size() > 1 ? opts.get(1) : null) : opts.get(0));
+            if (!via.isEmpty()) box.addView(oneLine("via " + via, 12, false, DIM));
+            box.setOnClickListener(new View.OnClickListener() {
+                @Override public void onClick(View v) {
+                    if (NavState.navigating() || NavState.route == r) return;
+                    NavState.route = r;
+                    NavState.changed();
+                }
+            });
+            LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(0, -2, 1f);
+            if (i > 0) bl.setMargins(px(8), 0, 0, 0);
+            sheetOptions.addView(box, bl);
+        }
     }
 
     private String hhmm(long t) {
@@ -2053,6 +2114,7 @@ final class PanelHome {
         NavState.guidedBy = null; // destino novo: ainda não foi mandado ao Waze/Maps
         NavState.dest = p;
         NavState.route = null;
+        NavState.options = null;
         NavState.nav = null;
         NavState.arrived = false;
         waitingFix = from == null;
@@ -2064,9 +2126,11 @@ final class PanelHome {
         NavState.status = "Calculando rota…";
         NavState.changed();
         float brg = NavState.speedKmh >= 5 ? NavState.bearing : Float.NaN;
-        NavClient.route(from[0], from[1], p.lat, p.lon, brg, new NavClient.Callback<Route>() {
-            @Override public void done(Route r, String error) {
+        NavClient.routes(from[0], from[1], p.lat, p.lon, brg, true, new NavClient.Callback<java.util.List<Route>>() {
+            @Override public void done(java.util.List<Route> list, String error) {
                 if (NavState.dest != p || NavState.nav != null) return;
+                Route r = list == null ? null : list.get(0);
+                NavState.options = list;
                 NavState.route = r;
                 NavState.status = r == null ? error : null;
                 NavState.changed();
@@ -2075,7 +2139,7 @@ final class PanelHome {
                 } else if (r != null) {
                     refresh();
                     // Livre: embaixo da busca e acima da folha "Iniciar".
-                    map.showRoute(r, new int[]{0, px(80), px(60), px(175)});
+                    map.showRoutes(list, new int[]{0, px(80), px(60), px(list.size() > 1 ? 255 : 175)});
                 }
             }
         });

@@ -304,8 +304,16 @@ final class Prefs {
 
     void setVoice(boolean v) { p.edit().putBoolean("voice", v).apply(); }
 
-    /** Limite do aviso de velocidade em km/h; 0 = desligado. */
+    /** Aviso de velocidade pelo limite da rua (do mapa), em vez de um número fixo. */
+    static final int LIMIT_ROAD = -1;
+
+    /** Limite do aviso de velocidade em km/h; 0 = desligado; LIMIT_ROAD = o limite da rua. */
     int speedLimit() { return p.getInt("speed_limit", 0); }
+
+    /** Placa com o limite da rua no mapa (baixa os limites do mapa aberto). */
+    boolean roadAlerts() { return p.getBoolean("road_limits", true); }
+
+    void setRoadAlerts(boolean v) { p.edit().putBoolean("road_limits", v).apply(); }
 
     void setSpeedLimit(int v) { p.edit().putInt("speed_limit", v).apply(); }
 

@@ -58,6 +58,8 @@ final class MapView extends View {
     private double routeAlong;
     private double destWX = Double.NaN, destWY;
     private final List<double[]> pins = new ArrayList<>(); // wx, wy
+    private final List<double[]> alts = new ArrayList<>(); // outros caminhos da prévia: wx, wy, wx, wy...
+    private final Paint altLine = new Paint(Paint.ANTI_ALIAS_FLAG), altCase = new Paint(Paint.ANTI_ALIAS_FLAG);
     private boolean navigating, headingUp = true;
 
     private final Paint tilePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -107,6 +109,10 @@ final class MapView extends View {
         routeLine.setStrokeWidth(6 * density);
         routeDone.set(routeLine);
         routeDone.setColor(0xFF5A6068);
+        altCase.set(routeCase);
+        altCase.setColor(0xFF2A3038);
+        altLine.set(routeLine);
+        altLine.setColor(0xFF7D8794);
         text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
 
         gestures = new GestureDetector(c, new GestureDetector.SimpleOnGestureListener() {
@@ -249,6 +255,23 @@ final class MapView extends View {
         invalidate();
     }
 
+    /** Outros caminhos da prévia, em cinza embaixo da rota escolhida (null = nenhum). */
+    void setAlternatives(List<Route> list) {
+        alts.clear();
+        if (list != null) {
+            for (Route r : list) {
+                int n = r.pts.length / 2;
+                double[] w = new double[n * 2];
+                for (int i = 0; i < n; i++) {
+                    w[2 * i] = Geo.tileX(r.pts[2 * i + 1], 0);
+                    w[2 * i + 1] = Geo.tileY(r.pts[2 * i], 0);
+                }
+                alts.add(w);
+            }
+        }
+        invalidate();
+    }
+
     void setRouteProgress(double along) {
         routeAlong = along;
         invalidate();
@@ -256,12 +279,22 @@ final class MapView extends View {
 
     /** Enquadra a rota inteira (prévia antes de iniciar). */
     void showRoute(Route r, int[] insets) {
-        if (r == null || getWidth() == 0) return;
+        if (r == null) return;
+        List<Route> one = new ArrayList<>();
+        one.add(r);
+        showRoutes(one, insets);
+    }
+
+    /** Enquadra todos os caminhos da prévia. */
+    void showRoutes(List<Route> list, int[] insets) {
+        if (list == null || list.isEmpty() || getWidth() == 0) return;
         double minX = 1, maxX = 0, minY = 1, maxY = 0;
-        for (int i = 0; i < r.pts.length / 2; i++) {
-            double x = Geo.tileX(r.pts[2 * i + 1], 0), y = Geo.tileY(r.pts[2 * i], 0);
-            minX = Math.min(minX, x); maxX = Math.max(maxX, x);
-            minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+        for (Route r : list) {
+            for (int i = 0; i < r.pts.length / 2; i++) {
+                double x = Geo.tileX(r.pts[2 * i + 1], 0), y = Geo.tileY(r.pts[2 * i], 0);
+                minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+                minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+            }
         }
         fitBox(minX, minY, maxX, maxY, insets);
     }
@@ -419,6 +452,8 @@ final class MapView extends View {
         c.restore();
         drawCar(c, scale, cx, cy, ax, ay);
 
+        drawLimit(c, w, h);
+
         text.setTextSize(10 * density);
         text.setColor(0x99FFFFFF);
         text.setTextAlign(Paint.Align.RIGHT);
@@ -432,6 +467,37 @@ final class MapView extends View {
         if (f < 1f || Math.abs(rotation - targetRot) > 0.5f || Math.abs(shownBearing - carBearing) > 0.5f) {
             postInvalidateOnAnimation();
         }
+    }
+
+    /** Espaço livre embaixo à esquerda (botões por cima do mapa), para a placa do limite. */
+    private int limitBottom = -1;
+
+    void setLimitBottom(int px) {
+        if (limitBottom == px) return;
+        limitBottom = px;
+        invalidate();
+    }
+
+    /** Placa do limite da rua (do mapa aberto), embaixo à esquerda; o número fica vermelho acima dele. */
+    private void drawLimit(Canvas c, int w, int h) {
+        int lim = RoadWatch.limit;
+        if (lim <= 0 || Double.isNaN(carLat)) return;
+        float r = 25 * density;
+        float x = 14 * density + r, y = h - (limitBottom >= 0 ? limitBottom : 74 * density) - 10 * density - r;
+        fill.setColor(0x66000000);
+        c.drawCircle(x, y + 1.5f * density, r + 1.5f * density, fill);
+        fill.setColor(0xFFFFFFFF);
+        c.drawCircle(x, y, r, fill);
+        arrowEdge.setStyle(Paint.Style.STROKE);
+        arrowEdge.setStrokeWidth(5 * density);
+        arrowEdge.setColor(0xFFE0262B);
+        c.drawCircle(x, y, r - 2.5f * density, arrowEdge);
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        text.setTextSize((lim >= 100 ? 16 : 19) * density);
+        text.setColor(RoadWatch.over ? 0xFFE0262B : 0xFF111111);
+        c.drawText(String.valueOf(lim), x, y + 6.5f * density * (lim >= 100 ? 0.86f : 1f), text);
+        text.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
     }
 
     /** Enquanto o bloco não chega, usa um pedaço ampliado de um zoom menor que já está na memória. */
@@ -451,6 +517,15 @@ final class MapView extends View {
     }
 
     private void drawRoute(Canvas c, double scale, double cx, double cy, float ax, float ay) {
+        for (double[] w : alts) {
+            path.reset();
+            for (int i = 0; i < w.length; i += 2) {
+                float x = (float) (w[i] * scale - cx + ax), y = (float) (w[i + 1] * scale - cy + ay);
+                if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+            }
+            c.drawPath(path, altCase);
+            c.drawPath(path, altLine);
+        }
         if (routeWX == null) return;
         path.reset();
         done.reset();

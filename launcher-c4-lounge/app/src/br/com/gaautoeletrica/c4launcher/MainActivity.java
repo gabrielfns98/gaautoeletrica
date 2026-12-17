@@ -1944,6 +1944,8 @@ public class MainActivity extends Activity {
             updateSpeedText();
             setGpsStatus("Sinal OK");
             if (panel != null) panel.onLocation(l);
+            RoadWatch.update(MainActivity.this, l.getLatitude(), l.getLongitude(),
+                    l.hasBearing() && ms * 3.6f >= 5 ? l.getBearing() : Float.NaN, ms * 3.6f);
         }
         @Override public void onStatusChanged(String p, int s, Bundle b) {}
         @Override public void onProviderEnabled(String p) { startSpeed(); }
