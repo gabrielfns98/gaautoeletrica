@@ -6,7 +6,10 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
-/** Lugares da busca (Google pelo Android, Photon e Nominatim do OpenStreetMap, CEP pelo ViaCEP). */
+/**
+ * Lugares da busca (base de lugares do launcher, Google pelo Android, Photon e Nominatim do
+ * OpenStreetMap, CEP pelo ViaCEP).
+ */
 final class Places {
     private Places() {}
 
@@ -14,6 +17,9 @@ final class Places {
         final String name, detail;
         final double lat, lon;
         double distance = Double.NaN; // metros até o carro, quando se sabe
+        boolean base;   // veio da base de lugares do launcher (PlaceBase)
+        boolean strong; // da base e bate todas as palavras pelo nome (ou pelo tipo)
+        boolean target; // está na cidade que a pessoa digitou ("pizzaria em Franca"): conta como perto
 
         Place(String name, String detail, double lat, double lon) {
             this.name = name; this.detail = detail; this.lat = lat; this.lon = lon;
@@ -265,7 +271,23 @@ final class Places {
     }
 
     static boolean isNear(Place p, double maxM) {
-        return Double.isNaN(p.distance) || p.distance <= maxM;
+        return p.target || Double.isNaN(p.distance) || p.distance <= maxM;
+    }
+
+    /**
+     * Junta o que a base do launcher achou com o que veio da internet. Nome de empresa: primeiro
+     * os da base que batem certinho, depois os da internet que batem com o que se buscou, depois
+     * o resto. Endereço: a internet (Google/OpenStreetMap) primeiro.
+     */
+    static List<Place> mergeLocal(List<Place> local, List<Place> online, String q, boolean business) {
+        if (local == null || local.isEmpty()) return online == null ? new ArrayList<Place>() : online;
+        if (!business) return merge(online, local, 40);
+        List<Place> strong = new ArrayList<>(), weak = new ArrayList<>(), good = new ArrayList<>(), rest = new ArrayList<>();
+        for (Place p : local) (p.strong ? strong : weak).add(p);
+        if (online != null) for (Place p : online) (matches(q, p) ? good : rest).add(p);
+        List<Place> out = merge(strong, good, 40);
+        out = merge(out, weak, 40);
+        return merge(out, rest, 40);
     }
 
     /** Quantos do começo da lista (já em nearFirst) estão perto. */

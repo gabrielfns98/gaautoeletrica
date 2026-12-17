@@ -2031,6 +2031,7 @@ public class MainActivity extends Activity {
             updateSpeedText();
             setGpsStatus("Sinal OK");
             if (panel != null) panel.onLocation(l);
+            NavClient.prefetchPlaces(l.getLatitude(), l.getLongitude()); // empresas em volta, para a busca
             RoadWatch.update(MainActivity.this, l.getLatitude(), l.getLongitude(),
                     l.hasBearing() && ms * 3.6f >= 5 ? l.getBearing() : Float.NaN, ms * 3.6f);
         }

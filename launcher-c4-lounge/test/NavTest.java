@@ -335,8 +335,109 @@ public class NavTest {
         check(ls != null && !ls.driving, "link de lugar não é viagem");
         check(Links.canOpen("https://waze.com/ul/abc") && !Links.canOpen("geo:1,2") && !Links.canOpen(null), "canOpen");
 
+        placeBase();
+
         System.out.println(fails == 0 ? "\nNAVEGAÇÃO OK" : "\n" + fails + " FALHA(S)");
         if (fails > 0) System.exit(1);
+    }
+
+    /** Base de lugares do launcher, com os arquivos de verdade (lugares/) lidos como file://. */
+    static void placeBase() throws Exception {
+        System.out.println("== Base de lugares (empresas)");
+        check(" auto eletrica acao cia 2000".equals(new String(PlaceBase.fold("Auto Elétrica  Ação & Cia. 2000"), StandardCharsets.UTF_8)),
+                "dobra: sem acento, minúsculas, palavras com espaço");
+        check(" sao joao d oeste".equals(new String(PlaceBase.fold("São João d'Oeste"), StandardCharsets.UTF_8)), "dobra: apóstrofo");
+        java.io.File data = new java.io.File("../lugares").getCanonicalFile();
+        java.io.File[] vers = data.listFiles();
+        check(vers != null && vers.length == 1, "uma versão da base em lugares/");
+        if (vers == null || vers.length == 0) return;
+        String url = new java.io.File(vers[0], "manifesto.txt").toURI().toString();
+        java.io.File tmp = Files.createTempDirectory("lugares").toFile();
+        PlaceBase pb = new PlaceBase(tmp, url);
+        PlaceBase.Manifest m = pb.manifest(false);
+        check(m != null && m.regions.length > 500 && m.cities.length > 3000 && m.category("Posto de combustível") > 0,
+                "manifesto: regiões, cidades e categorias");
+        if (m == null) return;
+        check(m.base.endsWith(vers[0].getName() + "/"), "manifesto: pasta da versão");
+        double ula = -19.7476, ulo = -47.9318; // centro de Uberaba
+        long t0 = System.currentTimeMillis();
+        PlaceBase.Result r = pb.search("Santana Pneus", ula, ulo);
+        long ms = System.currentTimeMillis() - t0;
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Santana Pneus Auto Center") && r.places.get(0).base
+                        && r.places.get(0).strong && r.places.get(0).distance < 5000,
+                "empresa pelo nome: " + (r.places.isEmpty() ? "nada" : r.places.get(0).name + " · " + r.places.get(0).detail)
+                        + " (" + ms + " ms, baixando a região)");
+        check(r.places.get(0).detail.startsWith("Pneus e borracharia · ") && r.places.get(0).detail.endsWith("Uberaba"),
+                "empresa: tipo · endereço · cidade (" + r.places.get(0).detail + ")");
+        t0 = System.currentTimeMillis();
+        r = pb.search("status studio automotivo", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Status Studio Automotivo"),
+                "outra empresa (" + (System.currentTimeMillis() - t0) + " ms, já baixada)");
+        r = pb.search("santanna pneus", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Santana Pneus Auto Center"), "uma letra errada");
+        r = pb.search("pneus santana", ula, ulo);
+        check(!r.places.isEmpty() && r.places.get(0).name.equals("Santana Pneus Auto Center"),
+                "\"santana\" no fim não vira a cidade de Santana (AP): " + (r.places.isEmpty() ? "nada" : r.places.get(0).detail));
+        r = pb.search("borracharia", ula, ulo);
+        boolean tires = r.places.size() >= 5;
+        for (int i = 0; i < Math.min(5, r.places.size()); i++) {
+            Places.Place p = r.places.get(i);
+            tires &= p.detail.startsWith("Pneus e borracharia") || p.name.toLowerCase().contains("borrachar");
+        }
+        check(tires && r.places.get(0).distance < 4000, "por tipo: borracharias (" + r.places.size() + ", a 1ª a "
+                + Math.round(r.places.get(0).distance) + " m)");
+        r = pb.search("posto mais perto", ula, ulo);
+        boolean sorted = r.places.size() >= 5;
+        for (int i = 1; i < Math.min(6, r.places.size()); i++) sorted &= r.places.get(i).distance >= r.places.get(i - 1).distance - 1500;
+        check(!r.places.isEmpty() && r.places.get(0).detail.startsWith("Posto de combustível") && sorted,
+                "\"posto mais perto\": postos de combustível, os de perto primeiro (" + r.places.get(0).name + ")");
+        r = pb.search("pizzaria franca", ula, ulo);
+        boolean franca = !r.places.isEmpty();
+        for (Places.Place p : r.places) franca &= p.target && p.detail.contains("Franca - SP") && p.distance > 80000;
+        check(franca && "Franca - SP".equals(r.city), "cidade digitada: pizzarias em Franca (" + r.places.size() + ", "
+                + (r.places.isEmpty() ? "" : r.places.get(0).name) + ")");
+        check(Places.countNear(Places.nearFirst(r.places, Places.NEAR_M), Places.NEAR_M) == r.places.size(),
+                "cidade digitada: conta como perto (número e pino no mapa)");
+        r = pb.search("drogasil", -23.5614, -46.6559); // Av. Paulista
+        boolean dro = r.places.size() >= 5;
+        for (Places.Place p : r.places) dro &= p.name.toLowerCase().contains("drogasil");
+        check(dro && r.places.get(0).distance < 2000, "São Paulo: Drogasil perto da Paulista (" + r.places.size() + ")");
+        List<Places.Place> fuel = pb.nearestOf("Posto de combustível", ula, ulo, 15, 9);
+        boolean fs = fuel.size() >= 3;
+        for (int i = 1; i < fuel.size(); i++) fs &= fuel.get(i).distance >= fuel.get(i - 1).distance - 1;
+        check(fs, "postos em volta, do mais perto ao mais longe (" + fuel.size() + ")");
+        PlaceBase.Query q = PlaceBase.query("posto mais perto", m, ula, ulo);
+        check(q.tokens.length == 1 && q.category && q.city == null, "\"posto mais perto\" = só \"posto\", por tipo");
+        q = PlaceBase.query("Oficina do Zé em Uberlândia - MG", m, ula, ulo);
+        check(q.city != null && q.city.name.equals("Uberlândia") && q.what.tokens.length == 2, "cidade e estado no fim");
+        q = PlaceBase.query("lava jato", m, ula, ulo);
+        check(q.category, "\"lava jato\" é tipo");
+        // Sem internet e sem nada baixado: não quebra, só não acha.
+        PlaceBase off = new PlaceBase(Files.createTempDirectory("vazio").toFile(), "file:///nao/existe/manifesto.txt");
+        PlaceBase.Result none = off.search("padaria", ula, ulo);
+        check(none.places.isEmpty() && !none.ready, "sem a base: busca segue sem ela");
+        // Juntar com a internet: os da base que batem certinho primeiro.
+        List<Places.Place> online = new ArrayList<>();
+        online.add(new Places.Place("Santana Pneus", "Joinville", -26.3, -48.8));
+        online.add(new Places.Place("Rua Santana", "Uberaba", -19.76, -47.93));
+        List<Places.Place> local = new ArrayList<>(pb.search("santana pneus", ula, ulo).places);
+        List<Places.Place> mixed = Places.mergeLocal(local, online, "santana pneus", true);
+        check(mixed.get(0).base && mixed.get(0).name.equals("Santana Pneus Auto Center"), "junta: a base primeiro para empresa");
+        mixed = Places.mergeLocal(local, online, "Rua Santana 40", false);
+        check(!mixed.get(0).base, "junta: endereço vem da internet primeiro");
+        // Região estragada no aparelho (mesmo tamanho, conteúdo errado): apaga e não quebra.
+        java.io.File[] got = new java.io.File(tmp, vers[0].getName()).listFiles();
+        check(got != null && got.length > 0, "regiões guardadas no aparelho (" + (got == null ? 0 : got.length) + ")");
+        PlaceBase fresh = new PlaceBase(tmp, url);
+        if (got != null && got.length > 0) {
+            byte[] junk = new byte[(int) got[0].length()];
+            java.util.Arrays.fill(junk, (byte) 7);
+            Files.write(got[0].toPath(), junk);
+            PlaceBase.Manifest fm = fresh.manifest(false);
+            for (PlaceBase.Region reg : fm.regions) {
+                if ((reg.name + ".lug").equals(got[0].getName())) check(fresh.leaf(fm, reg) == null && !got[0].exists(), "região estragada é apagada");
+            }
+        }
     }
 
     static boolean contains(List<String> l, String part) {

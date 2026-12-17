@@ -20,9 +20,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Busca de lugares e rotas (OSRM), gratuitos e sem chave. A busca tenta primeiro o geocodificador
- * do Android (nas centrais com serviços do Google é a busca do Google) e junta com o Photon e o
- * Nominatim do OpenStreetMap; CEP vira endereço pelo ViaCEP.
+ * Busca de lugares e rotas (OSRM), gratuitos e sem chave. Empresas pelo nome ou pelo tipo vêm
+ * da base de lugares do launcher (PlaceBase, baixada por região); endereços, do geocodificador
+ * do Android (nas centrais com serviços do Google é a busca do Google), do Photon e do Nominatim
+ * do OpenStreetMap; CEP vira endereço pelo ViaCEP.
  * O Nominatim pede no máximo 1 busca por segundo: as buscas esperam a vez.
  */
 final class NavClient {
@@ -41,8 +42,17 @@ final class NavClient {
     private static long lastSearchAt;
     private static Context app;
 
-    /** Guarda o contexto para o geocodificador do Android (chamar no onCreate). */
-    static void init(Context c) { app = c.getApplicationContext(); }
+    /** Guarda o contexto para o geocodificador do Android e abre a base de lugares (chamar no onCreate). */
+    static void init(Context c) {
+        app = c.getApplicationContext();
+        PlaceBase.init(new java.io.File(app.getFilesDir(), "lugares"));
+    }
+
+    /** Posição nova do carro: baixa sozinho as regiões da base de lugares em volta (de vez em quando). */
+    static void prefetchPlaces(double lat, double lon) {
+        PlaceBase b = PlaceBase.get();
+        if (b != null) b.prefetch(lat, lon);
+    }
 
     /**
      * Lugares com esse nome ou endereço, o mais relevante primeiro (com a distância até o carro).
@@ -64,25 +74,35 @@ final class NavClient {
                 }
                 String q = Places.cleanQuery(typed);
                 boolean pos = !Double.isNaN(lat);
+                boolean business = cep == null && !Places.looksLikeAddress(typed);
+                // Base de lugares do launcher: empresa pelo nome ou pelo tipo, perto do carro.
+                PlaceBase base = PlaceBase.get();
+                PlaceBase.Result mine = base != null && pos && cep == null ? base.search(typed, lat, lon) : null;
+                List<Places.Place> own = mine == null ? null : mine.places;
                 List<Places.Place> list = null;
                 Exception last = null;
-                boolean answered = false; // algum servidor respondeu (mesmo sem achar nada)
-                // Google (pelo Android): perto do carro primeiro, depois no Brasil todo.
-                List<Places.Place> g = pos ? google(typed, lat, lon, 1.0) : null;
-                if (g == null || g.isEmpty()) g = google(typed, lat, lon, 0);
-                if (g != null && !g.isEmpty()) answered = true;
-                try {
-                    String u = PHOTON + "?limit=12&q=" + URLEncoder.encode(q, "UTF-8")
-                            + (pos ? String.format(Locale.US, "&lat=%.5f&lon=%.5f", lat, lon) : "");
-                    list = Places.parsePhoton(get(u));
-                    answered = true;
-                } catch (Exception e) {
-                    last = e;
+                boolean answered = own != null && !own.isEmpty(); // achou ou algum servidor respondeu
+                // Achou a empresa certinho na base: não precisa esperar a internet.
+                boolean enough = business && mine != null && mine.strong >= 3;
+                List<Places.Place> g = null;
+                if (!enough) {
+                    // Google (pelo Android): perto do carro primeiro, depois no Brasil todo.
+                    g = pos ? google(typed, lat, lon, 1.0) : null;
+                    if (g == null || g.isEmpty()) g = google(typed, lat, lon, 0);
+                    if (g != null && !g.isEmpty()) answered = true;
+                    try {
+                        String u = PHOTON + "?limit=12&q=" + URLEncoder.encode(q, "UTF-8")
+                                + (pos ? String.format(Locale.US, "&lat=%.5f&lon=%.5f", lat, lon) : "");
+                        list = Places.parsePhoton(get(u));
+                        answered = true;
+                    } catch (Exception e) {
+                        last = e;
+                    }
                 }
                 // Junta sem cortar ainda: o Google do Android, quando não acha nada perto, devolve
                 // lugares com o mesmo nome no Brasil todo, e eles não podem empurrar os de perto.
                 list = Places.merge(g, list, 40);
-                if (list.isEmpty()) {
+                if (list.isEmpty() && !enough && (own == null || own.isEmpty())) {
                     List<String> tries = new ArrayList<>();
                     tries.add(q);
                     tries.addAll(Places.simpler(q));
@@ -98,6 +118,7 @@ final class NavClient {
                         }
                     }
                 }
+                list = Places.mergeLocal(own, list, typed, business);
                 if (list != null && !list.isEmpty()) {
                     if (pos) {
                         // Perto do carro primeiro; o mesmo nome em outra cidade fica para o fim.
@@ -174,17 +195,28 @@ final class NavClient {
     static void fuel(final double lat, final double lon, final Callback<List<Places.Place>> cb) {
         pool.execute(new Runnable() {
             @Override public void run() {
+                // A base de lugares do launcher tem os postos com nome (e funciona sem internet).
+                PlaceBase base = PlaceBase.get();
+                List<Places.Place> own = base == null ? null : base.nearestOf("Posto de combustível", lat, lon, 15, 9);
+                if (own != null && own.size() >= 3) {
+                    post(cb, own, null);
+                    return;
+                }
                 List<Places.Place> list = new ArrayList<>();
+                if (own != null) list.addAll(own);
                 Exception last = null;
-                boolean answered = false;
+                boolean answered = own != null && !own.isEmpty();
                 try {
                     // Começa perto; se não achar nada, abre a área.
                     for (double d : new double[]{0.03, 0.08}) {
                         String u = NOMINATIM + "?format=jsonv2&addressdetails=1&limit=30&bounded=1&q=" +
                                 URLEncoder.encode("[fuel]", "UTF-8") + viewbox(lat, lon, d);
-                        list = Places.parseNominatim(nominatim(u));
+                        List<Places.Place> got = Places.parseNominatim(nominatim(u));
                         answered = true;
-                        if (list.size() >= 3) break;
+                        if (got.size() >= 3 || d > 0.05) {
+                            list.addAll(got);
+                            break;
+                        }
                     }
                 } catch (Exception e) {
                     last = e;

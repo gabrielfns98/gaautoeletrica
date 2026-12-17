@@ -1709,10 +1709,9 @@ final class PanelHome {
     }
 
     /**
-     * Empresa pelo nome: o cadastro do Google Meu Negócio está no Google Maps (e o Waze acha a
-     * maioria). A busca de empresas do Google não pode ser usada dentro de app de carro, então o
-     * launcher abre a deles já com o texto, perto de onde o carro está. top: botões em cima da
-     * lista (nome de empresa, ou nada perto); senão, embaixo dos resultados.
+     * Último recurso, no fim da lista: abrir a busca do Google Maps ou do Waze já com o texto,
+     * perto de onde o carro está (o cadastro do Google Meu Negócio está no Google Maps, e a busca
+     * de empresas do Google não pode ser usada dentro de app de carro). top: sem nenhum resultado.
      */
     private void addOtherWays(final String q, boolean top) {
         boolean maps = installed(NavNotifications.MAPS), waze = installed(NavNotifications.WAZE);
@@ -1821,7 +1820,7 @@ final class PanelHome {
     /**
      * Os de perto numerados, com pino no mapa; os de longe embaixo, em "Mais longe", sem pino
      * (senão o mapa se afasta até outro estado). q: o que foi digitado, para os botões de
-     * procurar no Google Maps/Waze (null = sem eles).
+     * procurar no Google Maps/Waze no fim da lista (null = sem eles).
      */
     private void showList(final List<Places.Place> list, final String saveKey, final String q) {
         resultsList.removeAllViews();
@@ -1830,15 +1829,21 @@ final class PanelHome {
         shown = pins; // o toque no pino i abre shown.get(i)
         // Os pinos ficam à direita da lista de resultados.
         map.setPins(pins.isEmpty() ? null : pins, new int[]{px(436), px(64), px(60), px(16)});
-        boolean top = q != null && (near == 0 || !Places.looksLikeAddress(q));
-        if (top) addOtherWays(q, true);
+        boolean base = false;
+        for (Places.Place p : list) base |= p.base;
         for (int i = 0; i < near; i++) addPlaceRow(list.get(i), String.valueOf(i + 1), saveKey);
-        if (q != null && !top) addOtherWays(q, false);
         if (near < list.size()) {
             TextView h = text("Mais longe", 13, true, FAINT);
             h.setPadding(px(18), px(14), px(18), px(4));
             resultsList.addView(h, new LinearLayout.LayoutParams(-1, -2));
             for (int i = near; i < list.size(); i++) addPlaceRow(list.get(i), null, saveKey);
+        }
+        if (q != null) addOtherWays(q, false);
+        if (base) {
+            // Crédito da base aberta de lugares (as licenças pedem).
+            TextView c = text(PlaceBase.CREDIT, 11, false, FAINT);
+            c.setPadding(px(18), px(10), px(18), px(12));
+            resultsList.addView(c, new LinearLayout.LayoutParams(-1, -2));
         }
     }
 
