@@ -15,6 +15,8 @@ import android.widget.TextView;
 public class GaugeActivity extends Activity {
     private int accent;
     private float k = 1f;
+    /** Central em pé (estilo Tesla): relógios em duas linhas e os números em duas fileiras de 3. */
+    private boolean portrait;
     private final Handler handler = new Handler();
     private Prefs prefs;
 
@@ -39,6 +41,7 @@ public class GaugeActivity extends Activity {
         float hDp = getResources().getDisplayMetrics().heightPixels / getResources().getDisplayMetrics().density;
         float wDp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
         k = Ui.scale(this);
+        portrait = hDp > wDp;
         buildUi();
     }
 
@@ -119,22 +122,45 @@ public class GaugeActivity extends Activity {
         speed = new GaugeView(this, "VELOCIDADE", "km/h", 0, 220, Double.NaN, 20, 1, 0, accent).withPeak();
         coolant = new GaugeView(this, "MOTOR", "°C", 40, 130, 108, 30, 1, 0, accent);
         volts = new GaugeView(this, "BATERIA", "V", 10, 16, 15.2, 2, 1, 1, accent).redBelow(12);
-        gauges.addView(rpm, new LinearLayout.LayoutParams(0, -1, 1.3f));
-        LinearLayout mid = new LinearLayout(this);
-        mid.setOrientation(LinearLayout.VERTICAL);
-        mid.addView(coolant, new LinearLayout.LayoutParams(-1, 0, 1f));
-        mid.addView(volts, new LinearLayout.LayoutParams(-1, 0, 1f));
-        gauges.addView(mid, new LinearLayout.LayoutParams(0, -1, 0.7f));
-        gauges.addView(speed, new LinearLayout.LayoutParams(0, -1, 1.3f));
+        if (portrait) {
+            // Em pé: rotação e velocidade grandes lado a lado; motor e bateria embaixo.
+            gauges.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout big = new LinearLayout(this);
+            big.setOrientation(LinearLayout.HORIZONTAL);
+            big.addView(rpm, new LinearLayout.LayoutParams(0, -1, 1f));
+            big.addView(speed, new LinearLayout.LayoutParams(0, -1, 1f));
+            gauges.addView(big, new LinearLayout.LayoutParams(-1, 0, 1.3f));
+            LinearLayout small = new LinearLayout(this);
+            small.setOrientation(LinearLayout.HORIZONTAL);
+            small.addView(coolant, new LinearLayout.LayoutParams(0, -1, 1f));
+            small.addView(volts, new LinearLayout.LayoutParams(0, -1, 1f));
+            gauges.addView(small, new LinearLayout.LayoutParams(-1, 0, 0.8f));
+        } else {
+            gauges.addView(rpm, new LinearLayout.LayoutParams(0, -1, 1.3f));
+            LinearLayout mid = new LinearLayout(this);
+            mid.setOrientation(LinearLayout.VERTICAL);
+            mid.addView(coolant, new LinearLayout.LayoutParams(-1, 0, 1f));
+            mid.addView(volts, new LinearLayout.LayoutParams(-1, 0, 1f));
+            gauges.addView(mid, new LinearLayout.LayoutParams(0, -1, 0.7f));
+            gauges.addView(speed, new LinearLayout.LayoutParams(0, -1, 1.3f));
+        }
 
         // Números
         String[] names = {"CARGA DO MOTOR", "COLETOR", "ADMISSÃO", "CONSUMO", "0 A 100 KM/H", "PICOS"};
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        root.addView(row, new LinearLayout.LayoutParams(-1, px(104)));
+        // Em pé não cabem 6 lado a lado (os nomes eram cortados): duas fileiras de 3.
+        int perRow = portrait ? 3 : names.length;
+        LinearLayout row = null;
         tiles = new TextView[names.length];
         tileNotes = new TextView[names.length];
         for (int i = 0; i < names.length; i++) {
+            if (i % perRow == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, px(104));
+                if (i > 0) rl.setMargins(0, px(10), 0, 0);
+                root.addView(row, rl);
+            }
+            int col = i % perRow;
             LinearLayout c = new LinearLayout(this);
             c.setOrientation(LinearLayout.VERTICAL);
             c.setBackgroundDrawable(Ui.rect(Ui.PANEL, i == 4 ? Ui.alpha(accent, 0.55f) : Ui.LINE, Math.max(1, px(1)), px(14)));
@@ -149,8 +175,8 @@ public class GaugeActivity extends Activity {
             tileNotes[i] = Ui.text(this, "", sp(12), Ui.medium(), Ui.TEXT_FAINT);
             tileNotes[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
             c.addView(tileNotes[i]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, i == 4 ? 1.25f : 1f);
-            lp.setMargins(i == 0 ? 0 : px(6), 0, i == names.length - 1 ? 0 : px(6), 0);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -1, i == 4 && !portrait ? 1.25f : 1f);
+            lp.setMargins(col == 0 ? 0 : px(6), 0, col == perRow - 1 ? 0 : px(6), 0);
             row.addView(c, lp);
         }
         tileNotes[4].setText("Pare o carro: começa sozinho");

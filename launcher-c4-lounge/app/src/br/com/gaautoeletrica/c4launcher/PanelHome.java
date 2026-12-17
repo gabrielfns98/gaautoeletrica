@@ -966,6 +966,12 @@ final class PanelHome {
         TextView v = oneLine("--", 22, true, TEXT);
         cell.addView(v);
         TextView l = text(label, 12, false, DIM);
+        if (Ui.textBoost > 1f) {
+            // Letra maior: numa linha só, diminuindo até caber (em duas linhas a de baixo era cortada).
+            l.setSingleLine(true);
+            l.setEllipsize(TextUtils.TruncateAt.END);
+            Ui.fit(l);
+        }
         LinearLayout.LayoutParams ll = new LinearLayout.LayoutParams(-2, -2);
         ll.setMargins(0, px(5), 0, 0);
         cell.addView(l, ll);
@@ -976,7 +982,7 @@ final class PanelHome {
     private CharSequence valueUnit(String v, String unit) {
         android.text.SpannableString s = new android.text.SpannableString(v + " " + unit);
         int st = v.length() + 1;
-        s.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(14 * k), true), st, s.length(), 0);
+        s.setSpan(new android.text.style.AbsoluteSizeSpan(Math.round(Ui.t(14) * k), true), st, s.length(), 0);
         s.setSpan(new android.text.style.ForegroundColorSpan(DIM), st, s.length(), 0);
         return s;
     }
@@ -989,7 +995,7 @@ final class PanelHome {
         statBatt.setText(valueUnit(on && !Double.isNaN(r.volts) ? Ui.num(r.volts, 1) : "--", "V"));
         statRange.setText(valueUnit(Double.isNaN(rangeKm) ? "--" : Ui.num(rangeKm, 0), "km"));
         rangeUnknown = on && Double.isNaN(rangeKm);
-        statRangeLabel.setText(rangeUnknown ? "Toque e informe" : "Autonomia");
+        statRangeLabel.setText(rangeUnknown ? (portrait && Ui.textBoost > 1f ? "Informar" : "Toque e informe") : "Autonomia");
         String st;
         int color = DIM;
         if (on) {
