@@ -27,6 +27,7 @@ final class AppWindow {
     /** Quando abriu o app no cartão (para saber se ele cobriu a tela toda). */
     static long launchedAt;
     private static boolean covered;
+    private static String lastHow = "-";
 
     /** A tela inicial sumiu logo depois de abrir: o app veio em tela cheia, não na janela. */
     static void onHostStop() {
@@ -45,7 +46,7 @@ final class AppWindow {
         return "Android " + Build.VERSION.RELEASE
                 + " · recurso " + (c.getPackageManager().hasSystemFeature("android.software.freeform_window_management") ? "sim" : "não")
                 + " · janelas livres " + (setting(c, "enable_freeform_support") != 0 ? "sim" : "não")
-                + " · forçar " + (forced(c) ? "sim" : "não");
+                + " · forçar " + (forced(c) ? "sim" : "não") + " · " + lastHow;
     }
 
     /** Windowing mode "freeform" do Android (constante oculta no SDK). */
@@ -86,13 +87,20 @@ final class AppWindow {
             try {
                 ActivityOptions o = ActivityOptions.makeBasic();
                 ActivityOptions.class.getMethod("setLaunchBounds", Rect.class).invoke(o, bounds);
+                boolean mode;
                 try {
                     ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(o, FREEFORM);
-                } catch (Throwable ignored) {
-                    // Algumas versões escondem; só a área já basta quando o modo livre está ligado.
+                    mode = true;
+                } catch (Throwable blocked) {
+                    mode = false; // o Android 10 esconde esse método dos apps
                 }
+                android.os.Bundle b = o.toBundle();
+                // Sem o modo "livre" pedido, a tela cheia ganha e a área é ignorada. A mesma
+                // informação vai direto no pacote de opções (é o que o método oculto faz).
+                b.putInt("android.activity.windowingMode", FREEFORM);
+                lastHow = mode ? "método" : "pacote";
                 launchedAt = System.currentTimeMillis();
-                a.startActivity(i, o.toBundle());
+                a.startActivity(i, b);
                 return true;
             } catch (Throwable ignored) {
                 // cai para o jeito normal

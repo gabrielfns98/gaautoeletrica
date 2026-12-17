@@ -479,7 +479,7 @@ final class PanelHome {
                         + "2. Toque de novo em \"" + app + " no mapa\".\n\n"
                         + "Se ainda abrir em tela cheia: em Opções do desenvolvedor, confira se \"Ativar janelas de "
                         + "formato livre\" e \"Forçar atividades a serem redimensionáveis\" estão ligadas e reinicie "
-                        + "a central.\n\nManda um print desta mensagem:\n" + AppWindow.details(a))
+                        + "a central de verdade (só desligar o carro não reinicia).\n\nManda um print desta mensagem:\n" + AppWindow.details(a))
                 .setPositiveButton("Ok", null)
                 .setNeutralButton("Abrir opções", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) { openDevOptions(); }
