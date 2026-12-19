@@ -9,14 +9,14 @@ final class Car {
     private Car() {}
 
     static final int C4_LOUNGE = 0, ONIX = 1, HB20 = 2, GOL = 3, STRADA = 4, COROLLA = 5, CIVIC = 6,
-            HILUX = 7, P207 = 8, C4_HATCH_PALLAS = 9;
+            HILUX = 7, P207 = 8, C4_HATCH_PALLAS = 9, C3 = 10;
     /** Prefixo das imagens do render (menos o C4, que usa garage_render_on/off sem prefixo). */
     static final String[] IDS = {"c4", "onix", "hb20", "gol", "strada", "corolla", "civic", "hilux", "p207",
-            "c4g1"};
+            "c4g1", "c3"};
     /** Nomes na escolha do carro. */
     static final String[] MODELS = {"Citroën C4 Lounge", "Chevrolet Onix e Onix Plus", "Hyundai HB20 e HB20S",
             "Volkswagen Gol", "Fiat Strada", "Toyota Corolla", "Honda Civic", "Toyota Hilux", "Peugeot 207",
-            "Citroën C4 Hatch e C4 Pallas"};
+            "Citroën C4 Hatch e C4 Pallas", "Citroën C3"};
 
     static int model = -1;
     /** Coisas que só existem no C4 Lounge: abertura da Citroën, faróis e personalização do render. */
@@ -27,8 +27,14 @@ final class Car {
     static String MAKER, MAKER_GROUP;
     /** Opções do render (cores, ou modelo + cor) e os nomes no menu. */
     static String[] KEYS, NAMES;
-    /** Só a cor de cada opção (na escolha em duas etapas do C4 Lounge: primeiro o modelo, depois a cor). */
+    /** Só a cor de cada opção (na escolha em duas etapas: primeiro o modelo, depois a cor). */
     static String[] COLORS;
+    /**
+     * Os modelos de um carro que tem mais de um (Onix e Onix Plus, os três C3...), na primeira
+     * etapa da escolha; cada um tem as 6 cores, nesta ordem. null: um modelo só (ou o C4 Lounge,
+     * que tem a escolha dele).
+     */
+    static String[] MODEL_NAMES;
     /**
      * C4 Lounge: as opções 0 a 6 são o 2017 em diante (as de sempre, com faróis e personalização);
      * a partir desta, o 2013 a 2016 (antes do facelift) nas 6 cores.
@@ -123,6 +129,20 @@ final class Car {
                 ENGINES = new String[]{"2.0 16V Flex (1997 cm³)", "1.6 16V Flex (1587 cm³)"};
                 ENGINE_L = new double[]{1.997, 1.587};
                 break;
+            case C3:
+                // as três gerações vendidas aqui; os motores de todas, na ordem em que vieram
+                NAME = "C3"; UPPER = "C3";
+                MAKER = "Citroën"; MAKER_GROUP = "Citroën/PSA";
+                models(new String[]{"g1", "g2", "g3"},
+                        new String[]{"C3 2003 a 2012", "C3 2013 a 2022", "C3 2023 em diante"});
+                CARD_ZOOM = 0.86f;
+                CHOICE_TITLE = "Modelo e cor do C3"; CHOICE_ITEM = "Modelo e cor";
+                tank(47);
+                DEFAULT_GAS = 11.5; DEFAULT_ETH = 8.0;
+                ENGINES = new String[]{"1.4 8V Flex (1360 cm³)", "1.5 8V Flex (1449 cm³)", "1.6 16V Flex (1587 cm³)",
+                        "1.2 PureTech (1199 cm³)", "1.0 Firefly (999 cm³)", "1.0 Turbo 200 (999 cm³)"};
+                ENGINE_L = new double[]{1.360, 1.449, 1.587, 1.199, 0.999, 0.999};
+                break;
             default:
                 NAME = "C4 Lounge"; UPPER = "C4 LOUNGE";
                 MAKER = "Citroën"; MAKER_GROUP = "Citroën/PSA";
@@ -154,13 +174,15 @@ final class Car {
     private static void models(String[] keys, String[] names) {
         KEYS = new String[keys.length * CORES.length];
         NAMES = new String[KEYS.length];
+        COLORS = new String[KEYS.length];
         for (int i = 0; i < keys.length; i++) {
             for (int j = 0; j < CORES.length; j++) {
                 KEYS[i * CORES.length + j] = keys[i] + "_" + CORES[j];
                 NAMES[i * CORES.length + j] = names[i] + " " + CORES_NOMES[j];
+                COLORS[i * CORES.length + j] = Character.toUpperCase(CORES_NOMES[j].charAt(0)) + CORES_NOMES[j].substring(1);
             }
         }
-        COLORS = NAMES;
+        MODEL_NAMES = keys.length > 1 ? names : null;
     }
 
     /**
@@ -169,6 +191,7 @@ final class Car {
      * salva é o índice.
      */
     private static void c4Lounge() {
+        MODEL_NAMES = null;
         String[] keys = {"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
         String[] cores = {"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
         KEYS = new String[C4_2013 + CORES.length];

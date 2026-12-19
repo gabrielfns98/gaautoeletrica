@@ -939,10 +939,30 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** Cor do carro no render 3D (visuais Painel e Garagem). No C4 Lounge, primeiro o modelo. */
+    /**
+     * Cor do carro no render 3D (visuais Painel e Garagem). No C4 Lounge e nos carros com mais
+     * de um modelo (Onix e Onix Plus, os três C3...), primeiro o modelo.
+     */
     private void chooseCarColor() {
         if (Car.C4) chooseC4Model();
+        else if (Car.MODEL_NAMES != null) chooseVariant();
         else chooseCarColor(0, Car.KEYS.length, Car.CHOICE_TITLE, Car.NAMES);
+    }
+
+    /** Qual dos modelos do carro (ex.: C3 2013 a 2022); depois, a cor dele. */
+    private void chooseVariant() {
+        final int n = Car.KEYS.length / Car.MODEL_NAMES.length;
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Qual é o seu " + Car.NAME + "?")
+                .setSingleChoiceItems(Car.MODEL_NAMES, prefs.carColor() / n,
+                        new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        d.dismiss();
+                        chooseCarColor(which * n, (which + 1) * n, "Cor: " + Car.MODEL_NAMES[which], Car.COLORS);
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
     }
 
     /** C4 Lounge: 2013 a 2016 (antes do facelift) ou 2017 em diante; depois, a cor dele. */

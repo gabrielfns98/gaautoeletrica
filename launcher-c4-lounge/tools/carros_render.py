@@ -32,6 +32,9 @@ CARROS = {
     "c4g1": [("hatch", "hatch.png", "c4hatch", 800, "branco"), ("pallas", "pallas.png", "c4pallas", 830, "branco")],
     # C4 Lounge 2013 a 2016 (antes do facelift): do tamanho do render do C4 Lounge 2017+
     # (o branco também é pintado: o branco original do render saía mais escuro que o prata)
+    # Citroën C3: 2003 a 2012, 2013 a 2022 e 2023 em diante (o branco também é pintado, como no c4l1)
+    "c3": [("g1", "g1.png", "c3g1", 780, None), ("g2", "g2.png", "c3g2", 790, None),
+           ("g3", "g3.png", "c3g3", 800, None)],
     "c4l1": [("sedan", "sedan.png", "c4l1", 820, None,
               ([(280, 452.5), (412.5, 456), (412.5, 494.5), (280, 489)], "C4 LOUNGE"))],
 }
