@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Render da edição exclusiva (./build.sh c4-exclusivo): o C4 Lounge 2013 a 2016 de um cliente.
 
-Preto, com as capas dos retrovisores vermelhas, o lip dianteiro com friso vermelho embaixo, um friso
-vermelho na saia lateral e rodas diamantadas (face dos raios usinada, fundo preto).
+Preto como na foto de cima do carro dele: rodas pretas e as neblinas sem a moldura cromada, com as capas
+dos retrovisores vermelhas e a borda vermelha só na parte da frente do lip (os cantos do lip ficam pretos).
 
     python3 tools/c4_exclusivo.py <saída.jpg> [recorte_pintado.png]
 
@@ -27,14 +27,16 @@ RECORTE = os.path.join(AQUI, "recortes", "c4l1", "sedan.png")
 LARGURA = 820
 PLACA = ([(280, 452.5), (412.5, 456), (412.5, 494.5), (280, 489)], "C4 LOUNGE")
 
-# Borda de baixo do lip dianteiro (do canto esquerdo até a roda) e da saia lateral, medidas no recorte.
-LIP = [(212, 556), (216, 562), (222, 567), (229, 570), (260, 571), (291, 572.5), (330, 576), (376, 579),
-       (421, 582.5), (445, 584), (465, 586), (490, 589), (520, 591), (560, 592), (600, 593), (650, 593),
-       (700, 594), (706, 594)]
-SAIA = [(866, 568.5), (880, 565), (900, 561), (920, 557), (940, 553), (960, 549), (980, 545), (1000, 541),
-        (1020, 537), (1040, 533), (1060, 530), (1072, 527.5)]
+# Borda de baixo da parte da frente do lip (embaixo da grade inferior, do canto de lá até antes da neblina),
+# medida no recorte.
+LIP = [(224, 568), (229, 570), (260, 571), (291, 572.5), (330, 576), (376, 579), (421, 582.5), (445, 584),
+       (465, 586), (490, 589), (518, 591)]
 # Face das rodas (dentro do pneu): frente e trás.
 RODAS = [(817, 530, 41, 86), (1150, 488, 25, 62)]
+# Moldura cromada em L da neblina de cá (no carro dele a caixa da neblina é toda preta).
+NEBLINA = [(656, 477), (672, 476), (676, 495), (677, 520), (675, 537), (669, 546), (640, 548), (600, 551),
+           (560, 554), (534, 556), (532, 551), (535, 548), (560, 545), (600, 541), (620, 538), (640, 536),
+           (657, 530), (655, 515), (653, 495)]
 VERMELHO = np.array([0.60, 0.035, 0.045], np.float32)
 SS = 4  # supersampling dos frisos
 
@@ -77,21 +79,27 @@ def exclusivo():
     m = (np.asarray(mk.filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255)[..., None]
     rgb = rgb * (1 - m) + red[..., :3] * m
 
-    # rodas diamantadas: a face dos raios (e a borda do aro) fica prata usinada, o fundo fica preto
+    # rodas pretas brilhantes: os raios ficam pretos com um pouco do reflexo do render original
+    preto = np.array([0.97, 0.99, 1.03], np.float32)
     for cx, cy, rx, ry in RODAS:
         e = elipse_mask(size, cx, cy, rx, ry)[..., None]
-        t = sm(0.09, 0.20, L0)[..., None]
-        prata = np.clip(0.62 + 1.5 * (L0 - 0.12), 0.48, 0.95)[..., None] * np.array([0.97, 0.99, 1.02], np.float32)
-        fundo = orig[..., :3] * 0.45
-        roda = fundo * (1 - t) + prata * t
+        raio = sm(0.12, 0.42, L0)
+        brilho = sm(0.70, 0.97, L0)
+        roda = (0.025 + 0.14 * raio + 0.42 * brilho)[..., None] * preto
         rgb = rgb * (1 - e) + roda * e
 
-    # frisos vermelhos: embaixo do lip dianteiro e na saia lateral, seguindo o sombreado do plástico
-    for borda, h0, h1 in ((LIP, 3.2, 5.0), (SAIA, 2.4, 3.0)):
-        f = friso(size, borda, h0, h1)[..., None]
-        tom = np.clip(0.85 + 2.5 * (L0 - 0.08), 0.75, 1.5)[..., None]
-        cor = np.clip(VERMELHO * tom, 0, 1)
-        rgb = rgb * (1 - f) + cor * f
+    # neblina sem a moldura cromada: vira plástico preto
+    mk = Image.new("L", size, 0)
+    ImageDraw.Draw(mk).polygon(NEBLINA, fill=255)
+    n = (np.asarray(mk.filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255)[..., None]
+    plastico = (0.025 + 0.06 * sm(0.5, 1.0, L0))[..., None] * preto
+    rgb = rgb * (1 - n) + plastico * n
+
+    # borda vermelha só na parte da frente do lip, seguindo o sombreado do plástico
+    f = friso(size, LIP, 5.0, 6.5)[..., None]
+    tom = np.clip(0.85 + 2.5 * (L0 - 0.08), 0.75, 1.5)[..., None]
+    cor = np.clip(VERMELHO * tom, 0, 1)
+    rgb = rgb * (1 - f) + cor * f
 
     out = np.concatenate([np.clip(rgb, 0, 1), al[..., None]], 2)
     return Image.fromarray((out * 255 + .5).astype(np.uint8), "RGBA")
