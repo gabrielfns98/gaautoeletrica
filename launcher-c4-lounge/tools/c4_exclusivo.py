@@ -11,7 +11,8 @@ do app, com a placa "C4 LOUNGE":
   * o painel vermelho em volta da placa vira preto (a placa do app vai por cima);
   * os vidros ficam escuros como os do carro dele (o gerador mostrou o interior bege);
   * a borda vermelha do spoiler fica mais viva, para não sumir na luz mais escura de baixo do estúdio;
-  * o farol de neblina, que saiu borrado, vira uma lente redonda limpa.
+  * o farol de neblina, que saiu borrado, vira uma lente redonda limpa;
+  * a seta do farol, que saiu laranja, fica transparente como a do carro dele.
 
     python3 tools/c4_exclusivo.py <saída.jpg> [recorte_arrumado.png]
 
@@ -47,6 +48,8 @@ VIDROS = [
 LIP = [(150, 494), (335, 506), (335, 532), (150, 520)]
 # o farol de neblina de cá (centro e raios)
 NEBLINA = (450, 467, 8.6, 12.6)
+# a seta laranja do farol (a faixa de baixo e a ponta que sobe por fora)
+SETA = [(436, 358), (500, 354), (510, 338), (518, 324), (528, 319), (547, 321), (541, 366), (514, 380), (437, 381)]
 FRIO = np.array([0.97, 0.99, 1.03], np.float32)
 
 
@@ -96,6 +99,11 @@ def exclusivo():
     luz = 0.16 + 0.30 * np.exp(-(d / 0.5) ** 2) + 0.30 * sm(0.7, 0.88, d) * (1 - sm(0.9, 1.0, d))
     luz += 0.65 * np.exp(-(((xx - cx + 2.5) / 2.0) ** 2 + ((yy - cy + 4.5) / 3.0) ** 2))
     rgb = rgb * (1 - lente) + luz[..., None] * FRIO * lente
+
+    # seta do farol transparente: tira o laranja e deixa o brilho da lente e do refletor
+    sat = (rgb[..., 0] - rgb[..., 2]) / np.maximum(rgb[..., 0], 1e-3)
+    m = (poligono(size, SETA, 0.6) * sm(0.08, 0.3, sat))[..., None]
+    rgb = rgb * (1 - m) + np.clip((rgb @ luma)[..., None] * 1.2 * FRIO, 0, 1) * m
 
     out = np.concatenate([np.clip(rgb, 0, 1), al[..., None]], 2)
     return Image.fromarray((out * 255 + .5).astype(np.uint8), "RGBA")
