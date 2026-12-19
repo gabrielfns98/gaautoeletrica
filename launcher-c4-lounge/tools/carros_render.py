@@ -31,7 +31,8 @@ CARROS = {
     "p207": [("hatch", "p207.png", "p207", 780, "branco")],
     "c4g1": [("hatch", "hatch.png", "c4hatch", 800, "branco"), ("pallas", "pallas.png", "c4pallas", 830, "branco")],
     # C4 Lounge 2013 a 2016 (antes do facelift): do tamanho do render do C4 Lounge 2017+
-    "c4l1": [("sedan", "sedan.png", "c4l1", 820, "branco",
+    # (o branco também é pintado: o branco original do render saía mais escuro que o prata)
+    "c4l1": [("sedan", "sedan.png", "c4l1", 820, None,
               ([(280, 452.5), (412.5, 456), (412.5, 494.5), (280, 489)], "C4 LOUNGE"))],
 }
 
