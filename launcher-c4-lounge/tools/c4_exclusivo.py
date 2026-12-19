@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Render da edição exclusiva (./build.sh c4-exclusivo): o C4 Lounge 2013 a 2016 de um cliente.
 
-Preto como na foto de cima do carro dele: rodas pretas e as neblinas sem a moldura cromada, com as capas
-dos retrovisores vermelhas e a borda vermelha só na parte da frente do lip (os cantos do lip ficam pretos).
+Preto como na foto de cima do carro dele: rodas diamantadas (fundo preto, face dos raios e borda do aro em
+prata usinada, calota preta com o logo prata), neblinas sem a moldura cromada, capas dos retrovisores
+vermelhas e a borda vermelha só na parte da frente do lip (os cantos do lip ficam pretos).
 
     python3 tools/c4_exclusivo.py <saída.jpg> [recorte_pintado.png]
 
@@ -31,8 +32,9 @@ PLACA = ([(280, 452.5), (412.5, 456), (412.5, 494.5), (280, 489)], "C4 LOUNGE")
 # medida no recorte.
 LIP = [(224, 568), (229, 570), (260, 571), (291, 572.5), (330, 576), (376, 579), (421, 582.5), (445, 584),
        (465, 586), (490, 589), (518, 591)]
-# Face das rodas (dentro do pneu): frente e trás.
+# Face das rodas (dentro do pneu) e a calota do centro: frente e trás.
 RODAS = [(817, 530, 41, 86), (1150, 488, 25, 62)]
+CALOTAS = [(808, 531, 6, 11), (1147, 487, 5, 11)]
 # Moldura cromada em L da neblina de cá (no carro dele a caixa da neblina é toda preta).
 NEBLINA = [(656, 477), (672, 476), (676, 495), (677, 520), (675, 537), (669, 546), (640, 548), (600, 551),
            (560, 554), (534, 556), (532, 551), (535, 548), (560, 545), (600, 541), (620, 538), (640, 536),
@@ -79,13 +81,26 @@ def exclusivo():
     m = (np.asarray(mk.filter(ImageFilter.GaussianBlur(0.8))).astype(np.float32) / 255)[..., None]
     rgb = rgb * (1 - m) + red[..., :3] * m
 
-    # rodas pretas brilhantes: os raios ficam pretos com um pouco do reflexo do render original
+    # rodas diamantadas: a face dos raios e a borda do aro ficam em prata usinada, o fundo e as laterais dos
+    # raios ficam pretos e a calota do centro fica preta com o logo prata
     preto = np.array([0.97, 0.99, 1.03], np.float32)
-    for cx, cy, rx, ry in RODAS:
+    Ls = np.asarray(Image.fromarray((L0 * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.6)))
+    Ls = Ls.astype(np.float32) / 255
+    for (cx, cy, rx, ry), (hx, hy, hrx, hry) in zip(RODAS, CALOTAS):
         e = elipse_mask(size, cx, cy, rx, ry)[..., None]
-        raio = sm(0.12, 0.42, L0)
-        brilho = sm(0.70, 0.97, L0)
-        roda = (0.025 + 0.14 * raio + 0.42 * brilho)[..., None] * preto
+        t = sm(0.10, 0.26, Ls)[..., None]
+        prata = np.clip(0.64 + 0.9 * (Ls - 0.15), 0.55, 0.95)[..., None] * preto
+        fundo = np.minimum(orig[..., :3] * 0.30, 0.05)
+        roda = fundo * (1 - t) + prata * t
+        # a borda do aro é usinada em volta toda
+        aro = np.clip(e[..., 0] - elipse_mask(size, cx, cy, rx * 0.93, ry * 0.93, blur=0.7), 0, 1)[..., None]
+        roda = roda * (1 - aro) + np.clip(0.62 + 0.8 * (Ls - 0.2), 0.55, 0.85)[..., None] * preto * aro
+        c = elipse_mask(size, hx, hy, hrx, hry, blur=0.6)[..., None]
+        calota = (0.035 + 0.75 * sm(0.22, 0.65, L0))[..., None] * preto
+        roda = roda * (1 - c) + calota * c
+        # o anel prata em volta da calota
+        anel = np.clip(c[..., 0] - elipse_mask(size, hx, hy, hrx * 0.72, hry * 0.8, blur=0.6), 0, 1)[..., None]
+        roda = roda * (1 - anel) + np.clip(0.55 + 0.6 * (L0 - 0.3), 0.5, 0.85)[..., None] * preto * anel
         rgb = rgb * (1 - e) + roda * e
 
     # neblina sem a moldura cromada: vira plástico preto

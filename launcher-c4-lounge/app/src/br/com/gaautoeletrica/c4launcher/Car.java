@@ -214,7 +214,7 @@ final class Car {
             COLORS[C4_2013 + j] = Character.toUpperCase(CORES_NOMES[j].charAt(0)) + CORES_NOMES[j].substring(1);
         }
         if (Edition.EXCLUSIVO) {
-            // preto com rodas pretas, as capas dos retrovisores e a frente do lip em vermelho
+            // preto com rodas diamantadas, as capas dos retrovisores e a frente do lip em vermelho
             KEYS[C4_EXCLUSIVO] = "c4l1_sedan_exclusivo";
             COLORS[C4_EXCLUSIVO] = "Preto com detalhes vermelhos";
         }
