@@ -638,7 +638,7 @@ final class PanelHome {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(-2, -2);
         sl.setMargins(0, px(4), 0, 0);
         hd.addView(carStatus, sl);
-        if (car.isRender() && Car.C4 && !portrait) {
+        if (car.lights() && !portrait) {
             TextView hint = text("Toque no carro para os faróis", 12, false, FAINT);
             hint.setMaxWidth(px(170)); // letra grande: quebra a linha em vez de passar por cima do carro
             LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(-2, -2);

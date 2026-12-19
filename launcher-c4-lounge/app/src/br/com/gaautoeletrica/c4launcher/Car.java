@@ -27,6 +27,15 @@ final class Car {
     static String MAKER, MAKER_GROUP;
     /** Opções do render (cores, ou modelo + cor) e os nomes no menu. */
     static String[] KEYS, NAMES;
+    /** Só a cor de cada opção (na escolha em duas etapas do C4 Lounge: primeiro o modelo, depois a cor). */
+    static String[] COLORS;
+    /**
+     * C4 Lounge: as opções 0 a 6 são o 2017 em diante (as de sempre, com faróis e personalização);
+     * a partir desta, o 2013 a 2016 (antes do facelift) nas 6 cores.
+     */
+    static final int C4_2013 = 7;
+    /** Os dois C4 Lounge, na primeira etapa da escolha (a ordem é a do diálogo). */
+    static final String[] C4_MODELS = {"2013 a 2016", "2017 em diante"};
     /** Tamanho do carro no cartão do visual Painel (1 = como o render do C4). */
     static float CARD_ZOOM;
     /** Título da escolha e o item no menu Visual. */
@@ -41,10 +50,11 @@ final class Car {
     /** Autoria das fotos do carro, quando a licença pede (null: render próprio). */
     static final String CREDITS = null;
 
-    static { use(C4_LOUNGE); }
-
     private static final String[] CORES = {"branco", "prata", "cinza", "preto", "vermelho", "azul"};
     private static final String[] CORES_NOMES = {"branco", "prata", "cinza", "preto", "vermelho", "azul"};
+
+    // depois das cores: use() já monta as opções com elas
+    static { use(C4_LOUNGE); }
 
     static void use(int m) {
         if (m < 0 || m >= IDS.length) m = C4_LOUNGE;
@@ -116,10 +126,9 @@ final class Car {
             default:
                 NAME = "C4 Lounge"; UPPER = "C4 LOUNGE";
                 MAKER = "Citroën"; MAKER_GROUP = "Citroën/PSA";
-                KEYS = new String[]{"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
-                NAMES = new String[]{"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
+                c4Lounge();
                 CARD_ZOOM = 1f;
-                CHOICE_TITLE = "Cor do carro"; CHOICE_ITEM = "Cor do carro (render 3D)";
+                CHOICE_TITLE = "Modelo e cor do C4 Lounge"; CHOICE_ITEM = "Modelo e cor";
                 tank(60);
                 DEFAULT_GAS = 10.0; DEFAULT_ETH = 7.0;
                 ENGINES = new String[]{"2.0 16V Flex (1997 cm³)", "1.6 THP (1598 cm³)"};
@@ -151,7 +160,38 @@ final class Car {
                 NAMES[i * CORES.length + j] = names[i] + " " + CORES_NOMES[j];
             }
         }
+        COLORS = NAMES;
     }
+
+    /**
+     * C4 Lounge: as 7 cores do 2017 em diante (render com faróis; "preto" é o original) e depois o
+     * 2013 a 2016 nas 6 cores (render pintado, como os outros carros). A ordem não muda: a cor
+     * salva é o índice.
+     */
+    private static void c4Lounge() {
+        String[] keys = {"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
+        String[] cores = {"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
+        KEYS = new String[C4_2013 + CORES.length];
+        NAMES = new String[KEYS.length];
+        COLORS = new String[KEYS.length];
+        for (int i = 0; i < C4_2013; i++) {
+            KEYS[i] = keys[i];
+            COLORS[i] = cores[i];
+        }
+        for (int j = 0; j < CORES.length; j++) {
+            KEYS[C4_2013 + j] = "c4l1_sedan_" + CORES[j];
+            COLORS[C4_2013 + j] = Character.toUpperCase(CORES_NOMES[j].charAt(0)) + CORES_NOMES[j].substring(1);
+        }
+        for (int i = 0; i < KEYS.length; i++) {
+            NAMES[i] = C4_MODELS[i < C4_2013 ? 1 : 0] + ", " + COLORS[i].toLowerCase(java.util.Locale.ROOT);
+        }
+    }
+
+    /**
+     * O render da opção i tem faróis para acender no toque e a personalização (cromados, rodas,
+     * vidros, LED e placa): só o C4 Lounge 2017 em diante, para o qual as camadas foram feitas.
+     */
+    static boolean lights(int i) { return C4 && i >= 0 && i < C4_2013; }
 
     private static void tank(double l) {
         TANK_L = new double[KEYS.length];
@@ -162,6 +202,7 @@ final class Car {
     static String renderName(int i, boolean on) {
         if (i < 0 || i >= KEYS.length) i = 0;
         String base = on ? "garage_render_on" : "garage_render_off";
+        if (C4 && i >= C4_2013) return on ? base + "_" + KEYS[i] : null;   // 2013 a 2016: sem faróis acesos
         if (C4) return i == 0 ? base : base + "_" + KEYS[i];
         return on ? base + "_" + IDS[model] + "_" + KEYS[i] : null;
     }

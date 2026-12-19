@@ -60,6 +60,8 @@ final class GarageBackdrop extends View {
     private final Paint glowPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Prefs prefs;
     private boolean lightsOn;
+    /** O render na tela tem faróis para acender no toque (C4 Lounge 2017 em diante: Car.lights). */
+    private boolean lights;
     /** 0 = apagado, 1 = aceso; passa de 1 na piscada de quem acende. */
     private float level;
     private ValueAnimator anim;
@@ -118,14 +120,15 @@ final class GarageBackdrop extends View {
                 renderOff = renderOn = null;
                 m = Prefs.CAR_SCENE;
             } else {
-                if (Car.C4) {
+                lights = Car.lights(prefs.carColor());
+                if (lights) {
                     applyMods(c, prefs);
                     lightsOn = prefs.headlights();
                     level = lightsOn ? 1f : 0f;
                     glowPaint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.ADD));
                     setContentDescription("Carro: toque para acender ou apagar os faróis");
                 } else {
-                    // Outros carros: uma imagem só, sem faróis para acender.
+                    // Outros carros e o C4 Lounge 2013 a 2016: uma imagem só, sem faróis para acender.
                     renderOn = renderOff;
                     setContentDescription(Car.NAME);
                 }
@@ -243,6 +246,9 @@ final class GarageBackdrop extends View {
     /** O render 3D com faróis está na tela (as imagens carregaram). */
     boolean isRender() { return renderOff != null; }
 
+    /** O carro na tela acende os faróis no toque (só o render do C4 Lounge 2017 em diante). */
+    boolean lights() { return lights; }
+
     /** Escala de "preencher a tela" usada pelas fotos de 1280×720. */
     private float coverScale() { return Math.max(getWidth() / DW, getHeight() / DH); }
 
@@ -250,7 +256,7 @@ final class GarageBackdrop extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
-        if (renderOff == null || !Car.C4) return super.onTouchEvent(e);
+        if (renderOff == null || !lights) return super.onTouchEvent(e);
         float s = renderRect(getWidth(), getHeight());
         float x = (e.getX() - photoRect.left) / s;
         float y = (e.getY() - photoRect.top) / s;

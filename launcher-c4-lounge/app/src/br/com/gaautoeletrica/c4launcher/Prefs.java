@@ -114,6 +114,11 @@ final class Prefs {
         FuelPlan.TANK_L = Car.TANK_L[carColor()];
     }
 
+    /** Já perguntou qual é o C4 Lounge (2013 a 2016 ou 2017 em diante)? Uma vez só. */
+    boolean c4ModelAsked() { return p.getBoolean("c4_modelo_perguntado", false); }
+
+    void setC4ModelAsked() { p.edit().putBoolean("c4_modelo_perguntado", true).apply(); }
+
     /** Acessórios do render 3D (camadas por cima de qualquer cor). */
     static final String[] CAR_MODS = {"mod_cromo", "mod_rodas_prata", "mod_vidro", "mod_led"};
     static final String[] CAR_MOD_NAMES = {

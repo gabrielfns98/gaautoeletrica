@@ -18,7 +18,8 @@ sys.path.insert(0, __file__.rsplit('/', 1)[0])
 from onix_estudio import monta  # noqa: E402
 from cores_render import CORES, pinta  # noqa: E402
 
-# carro: [(modelo no app, arquivo, máscara em cores_render, largura na tela, cor original)]
+# carro: [(modelo no app, arquivo, máscara em cores_render, largura na tela, cor original[, placa])]
+# placa: (4 cantos no recorte: sup.esq, sup.dir, inf.dir, inf.esq; texto) desenhada por cima da placa do render
 CARROS = {
     "onix": [("hatch", "hatch.png", "hatch", 800, "branco"), ("plus", "plus.png", "plus", 820, "prata")],
     "hb20": [("hatch", "hatch.png", "hb20", 790, "branco"), ("sedan", "sedan.png", "hb20s", 820, "branco")],
@@ -29,18 +30,22 @@ CARROS = {
     "hilux": [("cd", "hilux.png", "hilux", 860, "branco")],
     "p207": [("hatch", "p207.png", "p207", 780, "branco")],
     "c4g1": [("hatch", "hatch.png", "c4hatch", 800, "branco"), ("pallas", "pallas.png", "c4pallas", 830, "branco")],
+    # C4 Lounge 2013 a 2016 (antes do facelift): do tamanho do render do C4 Lounge 2017+
+    "c4l1": [("sedan", "sedan.png", "c4l1", 820, "branco",
+              ([(280, 452.5), (412.5, 456), (412.5, 494.5), (280, 489)], "C4 LOUNGE"))],
 }
 
 
 def main(carro, srcdir, outdir):
     tmp = tempfile.mkdtemp()
-    for mod, f, mask, car_w, original in CARROS[carro]:
+    for mod, f, mask, car_w, original, *placa in CARROS[carro]:
+        quad, texto = placa[0] if placa else (None, None)
         for cor in CORES:
             src = f"{srcdir}/{f}"
             if cor != original:
                 src = os.path.join(tmp, f"{mod}_{cor}.png")
                 pinta(f"{srcdir}/{f}", mask, cor).save(src)
-            monta(src, False, None, car_w).save(
+            monta(src, False, quad, car_w, texto, bandeira=True).save(
                 f"{outdir}/garage_render_on_{carro}_{mod}_{cor}.jpg", quality=88, optimize=True)
             print(carro, mod, cor, "ok")
 

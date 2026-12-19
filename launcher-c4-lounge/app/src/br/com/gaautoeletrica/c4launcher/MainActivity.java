@@ -781,7 +781,7 @@ public class MainActivity extends Activity {
                 + HomeData.NAMES[prefs.homeData(1)].toLowerCase(java.util.Locale.ROOT) + "  ·  trocar"); acts.add(13);
         if (!Edition.SO_C4) { items.add("Carro: " + Car.MODELS[Car.model] + "  ·  trocar"); acts.add(12); }
         items.add(Car.CHOICE_ITEM + ": " + Car.NAMES[prefs.carColor()] + "  ·  trocar"); acts.add(5);
-        if (Car.C4) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
+        if (Car.lights(prefs.carColor())) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
         items.add("Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar"); acts.add(7);
         // Edição de venda: sem os itens da câmera de ré.
         if (Edition.MANOBRA) {
@@ -889,9 +889,15 @@ public class MainActivity extends Activity {
         b.show();
     }
 
-    /** Na primeira vez: pergunta o carro. Quem já usava o app (atualização) fica com o C4. */
+    /**
+     * Na primeira vez: pergunta o carro. Quem já usava o app (atualização) fica com o C4.
+     * No C4 Lounge, pergunta uma vez qual é (2013 a 2016 ou 2017 em diante), também a quem atualizou.
+     */
     private void askCarIfNew() {
-        if (prefs.carChosen()) return;
+        if (prefs.carChosen()) {
+            if (Car.C4 && !prefs.c4ModelAsked()) chooseC4Model();
+            return;
+        }
         boolean fresh = true;
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -933,13 +939,38 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    /** Cor do carro no render 3D (visuais Painel e Garagem). */
+    /** Cor do carro no render 3D (visuais Painel e Garagem). No C4 Lounge, primeiro o modelo. */
     private void chooseCarColor() {
+        if (Car.C4) chooseC4Model();
+        else chooseCarColor(0, Car.KEYS.length, Car.CHOICE_TITLE, Car.NAMES);
+    }
+
+    /** C4 Lounge: 2013 a 2016 (antes do facelift) ou 2017 em diante; depois, a cor dele. */
+    private void chooseC4Model() {
+        prefs.setC4ModelAsked();
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle(Car.CHOICE_TITLE)
-                .setSingleChoiceItems(Car.NAMES, prefs.carColor(), new android.content.DialogInterface.OnClickListener() {
+                .setTitle("Qual é o seu C4 Lounge?")
+                .setSingleChoiceItems(Car.C4_MODELS, Car.lights(prefs.carColor()) ? 1 : 0,
+                        new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
-                        prefs.setCarColor(which);
+                        d.dismiss();
+                        if (which == 0) chooseCarColor(Car.C4_2013, Car.KEYS.length, "Cor do C4 Lounge 2013 a 2016", Car.COLORS);
+                        else chooseCarColor(0, Car.C4_2013, "Cor do C4 Lounge 2017 em diante", Car.COLORS);
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    /** Escolhe entre as opções from..to-1 do render (Car.KEYS), com os nomes dados. */
+    private void chooseCarColor(final int from, int to, String title, String[] names) {
+        int cur = prefs.carColor();
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle(title)
+                .setSingleChoiceItems(java.util.Arrays.copyOfRange(names, from, to), cur >= from && cur < to ? cur - from : -1,
+                        new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        prefs.setCarColor(from + which);
                         if (prefs.theme() == Prefs.THEME_GARAGE && prefs.carPhoto() != Prefs.CAR_RENDER) {
                             prefs.setCarPhoto(Prefs.CAR_RENDER);
                         }

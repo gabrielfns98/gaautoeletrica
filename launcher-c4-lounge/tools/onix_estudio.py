@@ -35,15 +35,30 @@ PRIMEIRO = "g2"
 FONT = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
 
-def placa(w=520, h=160):
-    """Placa Mercosul com ONIX (nunca uma placa real)."""
+def placa(texto="ONIX", w=520, h=160, bandeira=False):
+    """Placa Mercosul com o nome do carro (nunca uma placa real). Texto largo é estreitado para caber."""
     im = Image.new("RGB", (w, h), (246, 246, 246))
     d = ImageDraw.Draw(im)
     d.rectangle((0, 0, w, int(h * 0.24)), fill=(18, 56, 160))
     f1 = ImageFont.truetype(FONT, int(h * 0.15))
     d.text((w / 2, h * 0.12), "BRASIL", font=f1, fill="white", anchor="mm")
+    if bandeira:
+        bx0, by0, bx1, by1 = w * 0.86, h * 0.035, w * 0.955, h * 0.205
+        d.rectangle((bx0, by0, bx1, by1), fill=(0, 146, 63))
+        mx, my = (bx0 + bx1) / 2, (by0 + by1) / 2
+        d.polygon([(bx0 + 3, my), (mx, by0 + 2), (bx1 - 3, my), (mx, by1 - 2)], fill=(254, 221, 0))
+        rr = (by1 - by0) * 0.26
+        d.ellipse((mx - rr, my - rr, mx + rr, my + rr), fill=(0, 39, 118))
     f2 = ImageFont.truetype(FONT, int(h * 0.56))
-    d.text((w / 2, h * 0.62), "ONIX", font=f2, fill=(20, 20, 20), anchor="mm")
+    tw = d.textlength(texto, font=f2)
+    if tw <= w * 0.86:
+        d.text((w / 2, h * 0.62), texto, font=f2, fill=(20, 20, 20), anchor="mm")
+    else:
+        # como o setTextScaleX do app: a mesma altura, mais estreito
+        lay = Image.new("L", (int(tw) + 20, h), 0)
+        ImageDraw.Draw(lay).text((lay.width / 2, h * 0.62), texto, font=f2, fill=255, anchor="mm")
+        lay = lay.resize((int(w * 0.86), h), Image.LANCZOS)
+        im.paste((20, 20, 20), (int(w * 0.07), 0), lay)
     d.rectangle((0, 0, w - 1, h - 1), outline=(30, 30, 30), width=6)
     return im
 
@@ -71,12 +86,12 @@ def studio():
     return bg
 
 
-def monta(src, mirror, quad, car_w):
+def monta(src, mirror, quad, car_w, texto="ONIX", bandeira=False):
     im = Image.open(src).convert("RGBA")
     if mirror:
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
     if quad:
-        pl = placa().convert("RGBA")
+        pl = placa(texto, bandeira=bandeira).convert("RGBA")
         pw, ph = pl.size
         c = coeffs(quad, [(0, 0), (pw, 0), (pw, ph), (0, ph)])
         warped = pl.transform(im.size, Image.PERSPECTIVE, c, Image.BICUBIC)
