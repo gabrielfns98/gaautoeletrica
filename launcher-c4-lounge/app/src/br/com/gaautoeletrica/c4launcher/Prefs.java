@@ -11,6 +11,12 @@ final class Prefs {
     Prefs(Context c) {
         p = c.getSharedPreferences("c4launcher", Context.MODE_PRIVATE);
         Car.use(carModel());
+        if (Edition.EXCLUSIVO && !p.getBoolean("exclusivo_aplicado", false)) {
+            // Edição exclusiva: na primeira vez abre com o carro do cliente (também se já tinha o app),
+            // sem perguntar qual C4 Lounge é. Depois ele troca de cor como quiser.
+            p.edit().putInt("car_color", Car.C4_EXCLUSIVO).putBoolean("c4_modelo_perguntado", true)
+                    .putBoolean("exclusivo_aplicado", true).apply();
+        }
         FuelPlan.TANK_L = Car.TANK_L[carColor()];
     }
 

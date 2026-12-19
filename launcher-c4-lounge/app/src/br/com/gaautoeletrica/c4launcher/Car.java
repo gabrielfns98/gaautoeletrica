@@ -40,6 +40,8 @@ final class Car {
      * a partir desta, o 2013 a 2016 (antes do facelift) nas 6 cores.
      */
     static final int C4_2013 = 7;
+    /** Edição exclusiva: o carro do cliente vem depois das 6 cores do 2013 a 2016 (só nela). */
+    static final int C4_EXCLUSIVO = C4_2013 + 6;
     /** Os dois C4 Lounge, na primeira etapa da escolha (a ordem é a do diálogo). */
     static final String[] C4_MODELS = {"2013 a 2016", "2017 em diante"};
     /** Tamanho do carro no cartão do visual Painel (1 = como o render do C4). */
@@ -194,7 +196,7 @@ final class Car {
         MODEL_NAMES = null;
         String[] keys = {"preto", "prata", "grafite", "branco", "vermelho", "azul", "marrom"};
         String[] cores = {"Preto", "Prata", "Cinza grafite", "Branco", "Vermelho", "Azul", "Marrom"};
-        KEYS = new String[C4_2013 + CORES.length];
+        KEYS = new String[C4_2013 + CORES.length + (Edition.EXCLUSIVO ? 1 : 0)];
         NAMES = new String[KEYS.length];
         COLORS = new String[KEYS.length];
         for (int i = 0; i < C4_2013; i++) {
@@ -204,6 +206,11 @@ final class Car {
         for (int j = 0; j < CORES.length; j++) {
             KEYS[C4_2013 + j] = "c4l1_sedan_" + CORES[j];
             COLORS[C4_2013 + j] = Character.toUpperCase(CORES_NOMES[j].charAt(0)) + CORES_NOMES[j].substring(1);
+        }
+        if (Edition.EXCLUSIVO) {
+            // preto com as capas dos retrovisores, o lip e a saia em vermelho e rodas diamantadas
+            KEYS[C4_EXCLUSIVO] = "c4l1_sedan_exclusivo";
+            COLORS[C4_EXCLUSIVO] = "Preto com detalhes vermelhos";
         }
         for (int i = 0; i < KEYS.length; i++) {
             NAMES[i] = C4_MODELS[i < C4_2013 ? 1 : 0] + ", " + COLORS[i].toLowerCase(java.util.Locale.ROOT);
