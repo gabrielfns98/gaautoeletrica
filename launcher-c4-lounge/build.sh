@@ -5,7 +5,8 @@
 #   ./build.sh venda  → dist/venda/c4-lounge-launcher.apk (sem a tela de câmera de ré)
 #   ./build.sh vertical → dist/vertical/c4-lounge-launcher-vertical.apk (venda, para central em pé estilo Tesla)
 #   ./build.sh c4 / c4-vertical → dist/c4/ e dist/c4-vertical/ (venda, só o C4 Lounge: sem escolher o carro)
-#   ./build.sh c4-exclusivo → dist/c4-exclusivo/ (como a c4, com o carro de um cliente: app/res-exclusivo)
+#   ./build.sh c4-exclusivo → dist/c4-exclusivo/ (para um casal de clientes: só o C4 Lounge deles, com o
+#                             render do carro em app/res-exclusivo, e o Peugeot 2008; nome "Car Launcher")
 set -euo pipefail
 cd "$(dirname "$0")"
 EDICAO=${1:-teste}
@@ -72,7 +73,7 @@ if [ "$EDICAO" = vertical ] || [ "$EDICAO" = c4-vertical ]; then
 fi
 if [ "$EDICAO" != teste ]; then
     SO_C4=false
-    case "$EDICAO" in c4|c4-vertical|c4-exclusivo) SO_C4=true ;; esac
+    case "$EDICAO" in c4|c4-vertical) SO_C4=true ;; esac
     EXCLUSIVO=false
     [ "$EDICAO" = c4-exclusivo ] && EXCLUSIVO=true
     sed -e 's/MANOBRA = true;/MANOBRA = false;/' -e 's/FOTO_DO_DONO = true;/FOTO_DO_DONO = false;/' \

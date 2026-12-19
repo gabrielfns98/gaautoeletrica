@@ -42,6 +42,21 @@ final class Car {
     static final int C4_2013 = 7;
     /** Edição exclusiva: o carro do cliente vem depois das 6 cores do 2013 a 2016 (só nela). */
     static final int C4_EXCLUSIVO = C4_2013 + 6;
+    /** Edição exclusiva: só os dois carros do casal, nesta ordem na escolha. */
+    static final int[] EXCLUSIVO_CARROS = {C4_LOUNGE, P2008};
+
+    /** Os carros que o dono pode escolher, na ordem do diálogo (todos, menos na edição exclusiva). */
+    static int[] choices() {
+        if (Edition.EXCLUSIVO) return EXCLUSIVO_CARROS;
+        int[] all = new int[MODELS.length];
+        for (int i = 0; i < all.length; i++) all[i] = i;
+        return all;
+    }
+
+    static boolean offered(int m) {
+        for (int c : choices()) if (c == m) return true;
+        return false;
+    }
     /** Os dois C4 Lounge, na primeira etapa da escolha (a ordem é a do diálogo). */
     static final String[] C4_MODELS = {"2013 a 2016", "2017 em diante"};
     /** Tamanho do carro no cartão do visual Painel (1 = como o render do C4). */

@@ -12,10 +12,14 @@ final class Prefs {
         p = c.getSharedPreferences("c4launcher", Context.MODE_PRIVATE);
         Car.use(carModel());
         if (Edition.EXCLUSIVO && !p.getBoolean("exclusivo_aplicado", false)) {
-            // Edição exclusiva: na primeira vez abre com o carro do cliente (também se já tinha o app),
-            // sem perguntar qual C4 Lounge é. Depois ele troca de cor como quiser.
-            p.edit().putInt("car_color", Car.C4_EXCLUSIVO).putBoolean("c4_modelo_perguntado", true)
-                    .putBoolean("exclusivo_aplicado", true).apply();
+            // Edição exclusiva: na primeira vez o C4 Lounge abre com o render do carro do cliente (também
+            // se já tinha o app), sem perguntar qual C4 Lounge é. Depois troca de cor como quiser.
+            // Quem já estava com o 2008 continua com a cor que tinha.
+            SharedPreferences.Editor e = p.edit().putBoolean("exclusivo_aplicado", true);
+            if (carModel() == Car.C4_LOUNGE) {
+                e.putInt("car_color", Car.C4_EXCLUSIVO).putBoolean("c4_modelo_perguntado", true);
+            }
+            e.apply();
         }
         FuelPlan.TANK_L = Car.TANK_L[carColor()];
     }
@@ -84,16 +88,30 @@ final class Prefs {
     /** Cores do carro em render 3D (o mesmo render pintado; "preto" é o original). */
 
     /** Carro do dono (Car.C4_LOUNGE, ONIX, HB20). Quem já usava o app antes da escolha é do C4. */
-    int carModel() { return Edition.SO_C4 ? Car.C4_LOUNGE : p.getInt("car_model", Car.C4_LOUNGE); }
+    int carModel() {
+        if (Edition.SO_C4) return Car.C4_LOUNGE;
+        int m = p.getInt("car_model", Car.C4_LOUNGE);
+        return Car.offered(m) ? m : Car.C4_LOUNGE;
+    }
 
-    /** Já escolheu o carro (ou já usava o app quando só havia o C4)? */
-    boolean carChosen() { return Edition.SO_C4 || p.contains("car_model"); }
+    /** Já escolheu o carro (ou já usava o app quando só havia o C4)? Um carro que a edição não tem não conta. */
+    boolean carChosen() {
+        return Edition.SO_C4 || (p.contains("car_model") && Car.offered(p.getInt("car_model", Car.C4_LOUNGE)));
+    }
 
     /** Troca o carro: volta para a primeira cor e o primeiro motor dele. */
     void setCarModel(int m) {
         boolean same = p.contains("car_model") && carModel() == m;
         SharedPreferences.Editor e = p.edit().putInt("car_model", m);
-        if (!same) e.putInt("car_color", 0).putInt("engine", 0);
+        if (!same) {
+            e.putInt("engine", 0);
+            // edição exclusiva: o C4 Lounge volta para o render do carro do cliente, sem perguntar o modelo
+            if (Edition.EXCLUSIVO && m == Car.C4_LOUNGE) {
+                e.putInt("car_color", Car.C4_EXCLUSIVO).putBoolean("c4_modelo_perguntado", true);
+            } else {
+                e.putInt("car_color", 0);
+            }
+        }
         e.apply();
         Car.use(m);
         FuelPlan.TANK_L = Car.TANK_L[carColor()];

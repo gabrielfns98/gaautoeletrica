@@ -869,19 +869,28 @@ public class MainActivity extends Activity {
      * fechar sem escolher; depois de escolher o carro, abre a escolha do modelo e da cor.
      */
     private void chooseCarModel(final boolean first) {
+        final int[] cars = Car.choices();
+        String[] names = new String[cars.length];
+        int cur = -1;
+        for (int i = 0; i < cars.length; i++) {
+            names[i] = Car.MODELS[cars[i]];
+            if (cars[i] == Car.model) cur = i;
+        }
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle(first ? "Qual é o seu carro?" : "Carro")
-                .setSingleChoiceItems(Car.MODELS, first ? -1 : Car.model, new android.content.DialogInterface.OnClickListener() {
+                .setSingleChoiceItems(names, first ? -1 : cur, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int which) {
-                        boolean changed = first || which != Car.model;
-                        prefs.setCarModel(which);
+                        int m = cars[which];
+                        boolean changed = first || m != Car.model;
+                        prefs.setCarModel(m);
                         if (prefs.theme() == Prefs.THEME_GARAGE && prefs.carPhoto() != Prefs.CAR_RENDER) {
                             prefs.setCarPhoto(Prefs.CAR_RENDER);
                         }
                         d.dismiss();
                         rebuild();
-                        if (changed) chooseCarColor();
-                        else showVisualDialog();
+                        // edição exclusiva: o C4 Lounge já vem com o render do carro do cliente, sem perguntar a cor
+                        if (changed && !(Edition.EXCLUSIVO && m == Car.C4_LOUNGE)) chooseCarColor();
+                        else if (!first) showVisualDialog();
                     }
                 });
         if (first) b.setCancelable(false);
