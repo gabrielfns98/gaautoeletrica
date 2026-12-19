@@ -5,6 +5,7 @@
 #   ./build.sh venda  → dist/venda/c4-lounge-launcher.apk (sem a tela de câmera de ré)
 #   ./build.sh vertical → dist/vertical/c4-lounge-launcher-vertical.apk (venda, para central em pé estilo Tesla)
 #   ./build.sh c4 / c4-vertical → dist/c4/ e dist/c4-vertical/ (venda, só o C4 Lounge: sem escolher o carro)
+#   ./build.sh c4-exclusivo → dist/c4-exclusivo/ (como a c4, com o carro de um cliente: app/res-exclusivo)
 set -euo pipefail
 cd "$(dirname "$0")"
 EDICAO=${1:-teste}
@@ -21,7 +22,8 @@ case "$EDICAO" in
     vertical) DIST=dist/vertical; APK=c4-lounge-launcher-vertical.apk ;;
     c4) DIST=dist/c4 ;;
     c4-vertical) DIST=dist/c4-vertical; APK=c4-lounge-launcher-vertical.apk ;;
-    *) echo "edição desconhecida: $EDICAO (teste, venda, vertical, c4 ou c4-vertical)"; exit 1 ;;
+    c4-exclusivo) DIST=dist/c4-exclusivo ;;
+    *) echo "edição desconhecida: $EDICAO (teste, venda, vertical, c4, c4-vertical ou c4-exclusivo)"; exit 1 ;;
 esac
 KEYSTORE=${KEYSTORE:-keystore/c4launcher.jks}
 KS_PASS=${KS_PASS:-c4lounge}
@@ -70,12 +72,14 @@ if [ "$EDICAO" = vertical ] || [ "$EDICAO" = c4-vertical ]; then
 fi
 if [ "$EDICAO" != teste ]; then
     SO_C4=false
-    case "$EDICAO" in c4|c4-vertical) SO_C4=true ;; esac
+    case "$EDICAO" in c4|c4-vertical|c4-exclusivo) SO_C4=true ;; esac
+    EXCLUSIVO=false
+    [ "$EDICAO" = c4-exclusivo ] && EXCLUSIVO=true
     sed -e 's/MANOBRA = true;/MANOBRA = false;/' -e 's/FOTO_DO_DONO = true;/FOTO_DO_DONO = false;/' \
-        -e "s/SO_C4 = false;/SO_C4 = $SO_C4;/" \
+        -e "s/SO_C4 = false;/SO_C4 = $SO_C4;/" -e "s/EXCLUSIVO = false;/EXCLUSIVO = $EXCLUSIVO;/" \
         "$APP/src/br/com/gaautoeletrica/c4launcher/Edition.java" > "$OUT/gen/Edition.java"
     grep -q 'MANOBRA = false' "$OUT/gen/Edition.java" && grep -q 'FOTO_DO_DONO = false' "$OUT/gen/Edition.java"
-    grep -q "SO_C4 = $SO_C4;" "$OUT/gen/Edition.java"
+    grep -q "SO_C4 = $SO_C4;" "$OUT/gen/Edition.java" && grep -q "EXCLUSIVO = $EXCLUSIVO;" "$OUT/gen/Edition.java"
     # Sem a foto do carro do dono (tem a placa real): troca por uma imagem vazia de 1 pixel.
     cp -r "$APP/res" "$OUT/res"
     python3 - "$OUT/res/drawable-nodpi" <<'PY'
@@ -92,6 +96,11 @@ png(os.path.join(d, 'garage_photo.png'))
 png(os.path.join(d, 'garage_car.png'))
 PY
     RES="$OUT/res"
+    if [ "$EXCLUSIVO" = true ]; then
+        # O render do carro do cliente (Car.C4_EXCLUSIVO) só entra nesta edição.
+        cp -r "$APP/res-exclusivo/." "$RES/"
+        [ -f "$RES/drawable-nodpi/garage_render_on_c4l1_sedan_exclusivo.jpg" ]
+    fi
     if [ "$SO_C4" = true ]; then
         # Só o C4: o nome de antes ("C4 Lounge Launcher") e a rota com o nome do carro.
         sed -i 's#<string name="app_name">Car Launcher</string>#<string name="app_name">C4 Lounge Launcher</string>#' "$RES/values/strings.xml"
