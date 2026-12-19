@@ -1,0 +1,78 @@
+@font-face { font-family: "Saira"; src: url("file:///home/user/gaautoeletrica/launcher-c4-lounge/app/assets/fonts/Saira-Medium.ttf"); font-weight: 500; }
+@font-face { font-family: "Saira"; src: url("file:///home/user/gaautoeletrica/launcher-c4-lounge/app/assets/fonts/Saira-Bold.ttf"); font-weight: 700; }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1080px; height: 1350px; background: #05080c; -webkit-font-smoothing: antialiased; }
+
+.poster {
+  position: relative; width: 1080px; height: 1350px; overflow: hidden;
+  display: flex; flex-direction: column; padding: 60px 40px 40px;
+  color: #eef3f8; font-family: "Inter", sans-serif;
+  background:
+    radial-gradient(1000px 640px at 50% 47%, rgba(22, 64, 120, .55) 0%, rgba(10, 18, 28, 0) 72%),
+    linear-gradient(180deg, #0b121b 0%, #070b11 52%, #04060a 100%);
+}
+.noise { position: absolute; inset: 0; background: url(noise.png); opacity: .05; mix-blend-mode: overlay; pointer-events: none; z-index: 20; }
+.lines {
+  position: absolute; inset: 0; pointer-events: none; opacity: .5;
+  background:
+    linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(120,170,230,.10) 50%, rgba(255,255,255,0) 100%) 0 0 / 100% 1px no-repeat;
+}
+
+.head { position: relative; padding: 0 24px; z-index: 2; }
+.kicker { font-family: "Saira"; font-weight: 500; font-size: 20px; letter-spacing: .36em; text-transform: uppercase; color: #62afff; }
+h1 { margin-top: 14px; font-family: "Inter Display", "Inter", sans-serif; font-weight: 700; font-size: 62px; line-height: 1.04; letter-spacing: -.022em; color: #f5f8fb; }
+.sub { margin-top: 16px; font-size: 25px; line-height: 1.38; color: #9eafc1; }
+
+.unit {
+  position: relative; border-radius: 24px; padding: 13px;
+  background: linear-gradient(180deg, #232a33 0%, #0d1015 9%, #07090c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255,255,255,.18),
+    inset 0 0 0 1px rgba(255,255,255,.05),
+    0 0 0 1px rgba(0,0,0,.95),
+    0 40px 80px -20px rgba(0,0,0,.9),
+    0 12px 28px rgba(0,0,0,.5);
+}
+.screen { position: relative; border-radius: 9px; overflow: hidden; background: #000; box-shadow: 0 0 0 1px #000; }
+.screen img { display: block; width: 100%; height: auto; }
+.screen::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(116deg, rgba(255,255,255,.085) 0%, rgba(255,255,255,.025) 33%, rgba(255,255,255,0) 33.25%);
+}
+.hero { margin-top: 34px; z-index: 1; }
+.halo { position: absolute; left: 50%; transform: translate(-50%, -50%); pointer-events: none;
+  background: radial-gradient(closest-side, rgba(56, 132, 255, .30), rgba(56, 132, 255, 0)); }
+
+/* aparelho em pé (estilo Tesla), no canto de cima */
+.pe { position: absolute; right: 56px; width: 192px; border-radius: 18px; padding: 9px; z-index: 3; }
+.pe .screen { border-radius: 7px; }
+.pill {
+  position: absolute; left: -14px; bottom: 26px; z-index: 4; white-space: nowrap;
+  font-family: "Saira"; font-weight: 500; font-size: 15px; letter-spacing: .16em; text-transform: uppercase;
+  color: #e9f2fb; padding: 7px 13px 6px; border-radius: 999px;
+  background: rgba(12, 22, 34, .88); border: 1px solid rgba(98, 175, 255, .45);
+  box-shadow: 0 6px 18px rgba(0,0,0,.5);
+}
+
+.row { display: flex; gap: 24px; margin-top: 30px; }
+.row figure { flex: 1; min-width: 0; }
+.row .unit { border-radius: 16px; padding: 9px; }
+.row .screen { border-radius: 6px; }
+figcaption { margin-top: 15px; padding-left: 4px; font-size: 21px; font-weight: 600; color: #e1e8f0; letter-spacing: -.005em; }
+figcaption small { display: block; margin-top: 3px; font-size: 17px; font-weight: 400; color: #8496a9; }
+
+.label { margin-top: 28px; padding: 0 4px; display: flex; align-items: center; gap: 16px;
+  font-family: "Saira"; font-weight: 500; font-size: 16px; letter-spacing: .3em; text-transform: uppercase; color: #7f93a8; }
+.label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, rgba(127,147,168,.45), rgba(127,147,168,0)); }
+.grid { margin-top: 14px; display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.car { text-align: center; background: #0c1116; border: 1px solid rgba(255,255,255,.06); border-radius: 14px; overflow: hidden; padding-bottom: 11px; }
+.car img {
+  display: block; width: 100%; height: auto;
+  -webkit-mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 100%);
+          mask-image: linear-gradient(180deg, #000 0, #000 70%, transparent 100%);
+}
+.car span { display: block; margin-top: -12px; font-size: 17px; font-weight: 500; color: #d3dce6; letter-spacing: -.005em; }
+
+.foot { margin-top: auto; text-align: center; font-size: 17.5px; line-height: 1.45; color: #7b8b9d; }
+.foot b { color: #b9c6d4; font-weight: 500; }
