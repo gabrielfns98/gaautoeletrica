@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>C4 Lounge Launcher · feito para o C4 Lounge</title>
-<meta name="description" content="Launcher feito para a central Android do C4 Lounge: rota do Waze e Maps, consumo em km/L pelo OBD2, histórico de viagens, música e o seu carro em 3D. R$ 49,90, Pix ou cartão.">
+<meta name="description" content="Launcher feito para a central Android do C4 Lounge, 2013 a 2016 e 2017 em diante: rota do Waze e Maps, consumo em km/L pelo OBD2, histórico de viagens, música e o seu carro em 3D. R$ 49,90, Pix ou cartão.">
 <meta property="og:title" content="C4 Lounge Launcher">
-<meta property="og:description" content="Launcher feito para a central Android do C4 Lounge. R$ 49,90, Pix ou cartão.">
+<meta property="og:description" content="Launcher feito para a central Android do C4 Lounge, 2013 a 2016 e 2017 em diante. R$ 49,90, Pix ou cartão.">
 <meta property="og:image" content="img/og.jpg">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#07090d">
@@ -85,6 +85,12 @@ section{padding:70px 0}
 /* carro */
 .cars{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
 .cars .shot{transform:none}
+.ano{margin:0}
+.ano figcaption{margin:0 0 12px 2px;color:var(--mut);font-size:15px}
+.ano figcaption b{color:var(--tx);font-size:19px;font-weight:800;margin-right:10px}
+.perso{max-width:780px;margin:40px auto 0;text-align:center}
+.perso .shot{transform:none}
+.perso p{color:var(--mut);margin-top:14px;font-size:15px}
 
 /* como comprar */
 .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;counter-reset:s}
@@ -167,6 +173,8 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
   .feat:nth-child(even) .shot{order:0}
   .shot{transform:none}
   .steps,.compat,.cars{grid-template-columns:1fr}
+  .cars{gap:28px}
+  .perso{margin-top:28px}
   .dock{display:flex}
   .bar .btn{display:none}
 }
@@ -214,7 +222,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
     <div class="wrap">
       <span class="kick">C4 LOUNGE LAUNCHER</span>
       <h1>Feito para o C4 Lounge</h1>
-      <p class="lead">Launcher para a central Android do C4 Lounge. O seu carro em 3D, rota do Waze e do Maps, consumo em km/L, histórico de viagens e música do celular, tudo na tela inicial.</p>
+      <p class="lead">Launcher para a central Android do C4 Lounge, de 2013 a 2016 e de 2017 em diante. O seu carro em 3D, rota do Waze e do Maps, consumo em km/L, histórico de viagens e música do celular, tudo na tela inicial.</p>
       <div class="buy">
         <a class="btn lg js-buy" href="#comprar">Comprar por R$ 49,90</a>
         <div class="price"><strong>Pagamento único</strong> · Pix ou cartão</div>
@@ -229,6 +237,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
         <span class="chip">Gasolina ou etanol</span>
         <span class="chip">Música do celular</span>
         <span class="chip">Carro em 3D na sua cor</span>
+        <span class="chip">2013 a 2016 e 2017+</span>
         <span class="chip">Três visuais</span>
       </div>
     </div>
@@ -262,7 +271,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
           <div class="txt">
             <div class="n">GARAGEM</div>
             <h3>O seu C4 no meio da tela</h3>
-            <p>O carro em 3D, na cor do seu, com relógio, velocidade e consumo de um lado e a música do outro. Toque no carro para acender e apagar os faróis.</p>
+            <p>O carro em 3D, no modelo e na cor do seu, com relógio, velocidade e consumo de um lado e a música do outro. No 2017 em diante, toque no carro para acender e apagar os faróis.</p>
           </div>
         </div>
 
@@ -319,11 +328,21 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
     <div class="wrap">
       <div class="sec-h rv">
         <h2>Um C4 Lounge igual ao seu na tela</h2>
-        <p>7 cores, cromado original ou preto, rodas, vidro escuro, LED e a placa com o texto que você quiser.</p>
+        <p>Antes ou depois do facelift. Na primeira vez que abre, o app pergunta se o seu é 2013 a 2016 ou 2017 em diante, e depois a cor.</p>
       </div>
       <div class="cars rv">
-        <div class="shot"><img src="img/cores.webp" alt="As 7 cores do carro" loading="lazy" width="900" height="991"></div>
-        <div class="shot"><img src="img/personalizar.webp" alt="Opções de personalização do carro" loading="lazy" width="1100" height="596"></div>
+        <figure class="ano">
+          <figcaption><b>2013 a 2016</b>6 cores</figcaption>
+          <div class="shot"><img src="img/cores-2013.webp" alt="C4 Lounge 2013 a 2016 nas 6 cores" loading="lazy" width="900" height="740"></div>
+        </figure>
+        <figure class="ano">
+          <figcaption><b>2017 em diante</b>7 cores</figcaption>
+          <div class="shot"><img src="img/cores.webp" alt="C4 Lounge 2017 em diante nas 7 cores" loading="lazy" width="900" height="991"></div>
+        </figure>
+      </div>
+      <div class="perso rv">
+        <div class="shot"><img src="img/personalizar.webp" alt="Opções de personalização do C4 Lounge 2017 em diante" loading="lazy" width="1100" height="596"></div>
+        <p>No 2017 em diante dá para mudar também o cromado (original ou preto), as rodas, o vidro escuro, o LED e o texto da placa.</p>
       </div>
     </div>
   </section>
@@ -334,7 +353,7 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
       <div class="steps rv">
         <div class="step"><h4>Pague com Pix ou cartão</h4><p>R$ 49,90, uma vez só. No Pix a liberação sai na hora.</p></div>
         <div class="step"><h4>Receba o acesso no e-mail</h4><p>Assim que o pagamento é aprovado, chega no seu e-mail o acesso com o passo a passo e um link curto para baixar.</p></div>
-        <div class="step"><h4>Instale na central</h4><p>Digite o link no navegador da central, instale e toque em Abrir. Quando ela perguntar, escolha o C4 Lounge Launcher como tela inicial. Sem internet no carro, dá para passar por pendrive.</p></div>
+        <div class="step"><h4>Instale na central</h4><p>Digite o link no navegador da central, instale e toque em Abrir. Quando ela perguntar, escolha o C4 Lounge Launcher como tela inicial. Depois o app pergunta o modelo e a cor do seu C4. Sem internet no carro, dá para passar por pendrive.</p></div>
       </div>
     </div>
   </section>
@@ -380,6 +399,11 @@ footer{padding:50px 0 120px;text-align:center;color:var(--dim);font-size:13px;bo
     <div class="wrap">
       <div class="sec-h rv"><h2>Dúvidas</h2></div>
       <div class="faq rv">
+        <details>
+          <summary>Tem para o C4 Lounge antes do facelift (2013 a 2016)?</summary>
+          <p>Tem. Na primeira vez que abre, o app pergunta qual é o seu C4 Lounge: 2013 a 2016 ou 2017 em diante. Depois é só escolher a cor. Dá para trocar quando quiser em <b>Visual → Modelo e cor</b>.</p>
+          <p>No 2013 a 2016 são 6 cores. A personalização (cromado, rodas, vidro escuro, LED e placa) e os faróis que acendem com um toque são só do 2017 em diante.</p>
+        </details>
         <details>
           <summary>Preciso tirar a central do carro para instalar?</summary>
           <p>Não. É um app (arquivo APK). Você baixa na própria central ou copia para um pendrive, instala e escolhe como tela inicial quando a central perguntar.</p>
