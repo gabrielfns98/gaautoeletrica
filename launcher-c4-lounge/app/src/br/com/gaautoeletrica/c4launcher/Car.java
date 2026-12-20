@@ -9,14 +9,14 @@ final class Car {
     private Car() {}
 
     static final int C4_LOUNGE = 0, ONIX = 1, HB20 = 2, GOL = 3, STRADA = 4, COROLLA = 5, CIVIC = 6,
-            HILUX = 7, P207 = 8, C4_HATCH_PALLAS = 9, C3 = 10, P2008 = 11;
+            HILUX = 7, P207 = 8, C4_HATCH_PALLAS = 9, C3 = 10, P2008 = 11, P408 = 12;
     /** Prefixo das imagens do render (menos o C4, que usa garage_render_on/off sem prefixo). */
     static final String[] IDS = {"c4", "onix", "hb20", "gol", "strada", "corolla", "civic", "hilux", "p207",
-            "c4g1", "c3", "p2008"};
+            "c4g1", "c3", "p2008", "p408"};
     /** Nomes na escolha do carro. */
     static final String[] MODELS = {"Citroën C4 Lounge", "Chevrolet Onix e Onix Plus", "Hyundai HB20 e HB20S",
             "Volkswagen Gol", "Fiat Strada", "Toyota Corolla", "Honda Civic", "Toyota Hilux", "Peugeot 207",
-            "Citroën C4 Hatch e C4 Pallas", "Citroën C3", "Peugeot 2008"};
+            "Citroën C4 Hatch e C4 Pallas", "Citroën C3", "Peugeot 2008", "Peugeot 408"};
 
     static int model = -1;
     /** Coisas que só existem no C4 Lounge: abertura da Citroën, faróis e personalização do render. */
@@ -139,6 +139,12 @@ final class Car {
                 one("Peugeot 2008", "PEUGEOT 2008", "Peugeot", "Peugeot/PSA", "suv", 55, 10.8, 7.5,
                         new String[]{"1.6 16V Flex (1587 cm³)", "1.6 THP Flex (1598 cm³)"},
                         new double[]{1.587, 1.598});
+                break;
+            case P408:
+                // o sedã da 1ª geração (2011 a 2019 aqui): o 2.0 flex e, a partir de 2013, o 1.6 THP turbo
+                one("Peugeot 408", "PEUGEOT 408", "Peugeot", "Peugeot/PSA", "sedan", 60, 10.0, 7.0,
+                        new String[]{"2.0 16V Flex (1997 cm³)", "1.6 THP Flex (1598 cm³)"},
+                        new double[]{1.997, 1.598});
                 break;
             case C4_HATCH_PALLAS:
                 // o C4 de antes do Lounge: a abertura e a personalização do render continuam só do Lounge

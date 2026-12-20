@@ -37,6 +37,8 @@ CARROS = {
            ("g3", "g3.png", "c3g3", 800, None)],
     # Peugeot 2008 2016 a 2020 (1ª geração, depois da reestilização; o branco também é pintado)
     "p2008": [("suv", "p2008.png", "p2008", 800, None)],
+    # Peugeot 408 sedã 2011 a 2019 (1ª geração, feita na Argentina; o branco também é pintado)
+    "p408": [("sedan", "p408.png", "p408", 830, None)],
     "c4l1": [("sedan", "sedan.png", "c4l1", 820, None,
               ([(280, 452.5), (412.5, 456), (412.5, 494.5), (280, 489)], "C4 LOUNGE"))],
 }
