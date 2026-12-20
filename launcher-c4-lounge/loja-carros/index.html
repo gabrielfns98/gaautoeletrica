@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Car Launcher · o seu carro na tela da central Android</title>
-<meta name="description" content="Tela inicial para central Android com o seu carro em 3D: C4 Lounge, Onix, HB20, Gol, Strada, Corolla, Civic, Hilux e Peugeot 207. Rota do Waze e Maps, consumo em km/L, histórico de viagens e música. R$ 49,90, Pix ou cartão.">
+<meta name="description" content="Tela inicial para central Android com o seu carro em 3D: C4 Lounge, C4 Hatch, C4 Pallas, C3, Onix, HB20, Gol, Strada, Corolla, Civic, Hilux, Peugeot 207, 2008 e 408. Rota do Waze e Maps, consumo em km/L, histórico de viagens e música. R$ 49,90, Pix ou cartão.">
 <meta property="og:title" content="Car Launcher">
-<meta property="og:description" content="O seu carro na tela da central Android. 9 carros, 6 cores. R$ 49,90, Pix ou cartão.">
+<meta property="og:description" content="O seu carro na tela da central Android. 14 carros, 6 cores. R$ 49,90, Pix ou cartão.">
 <meta property="og:image" content="img/og.jpg">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#07090d">
@@ -96,7 +96,8 @@ section{padding:70px 0}
 .vis-grid figcaption{margin-top:12px;text-align:center;color:var(--mut);font-size:14px}
 .vis-grid figcaption b{display:block;color:var(--tx);font-size:17px;font-weight:700;margin-bottom:2px}
 /* carros */
-.garage{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.garage{display:flex;flex-wrap:wrap;justify-content:center;gap:14px}
+.garage .car{flex:0 0 calc((100% - 28px) / 3)}
 .car{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;margin:0}
 .car img{width:100%;height:auto;aspect-ratio:640/333;object-fit:cover}
 .car figcaption{padding:12px 16px 14px;font-weight:700;font-size:16px}
@@ -188,7 +189,8 @@ footer a{color:inherit}
   .feat:nth-child(even) .shot{order:0}
   .shot{transform:none}
   .steps,.compat,.cars{grid-template-columns:1fr}
-  .garage{grid-template-columns:1fr 1fr;gap:10px}
+  .garage{gap:10px}
+  .garage .car{flex-basis:calc((100% - 10px) / 2)}
   .vis-grid{grid-template-columns:1fr;gap:22px}
   .film-tag{top:8px;font-size:11px;padding:4px 10px}
   .car figcaption{font-size:14px;padding:9px 12px 11px}
@@ -255,6 +257,11 @@ footer a{color:inherit}
         <img src="img/tela-6.webp" alt="Tela inicial com o Civic" width="1280" height="720" loading="lazy">
         <img src="img/tela-7.webp" alt="Tela inicial com o Hilux" width="1280" height="720" loading="lazy">
         <img src="img/tela-8.webp" alt="Tela inicial com o Peugeot 207" width="1280" height="720" loading="lazy">
+        <img src="img/tela-9.webp" alt="Tela inicial com o C4 Hatch" width="1280" height="720" loading="lazy">
+        <img src="img/tela-10.webp" alt="Tela inicial com o C4 Pallas" width="1280" height="720" loading="lazy">
+        <img src="img/tela-11.webp" alt="Tela inicial com o C3" width="1280" height="720" loading="lazy">
+        <img src="img/tela-12.webp" alt="Tela inicial com o Peugeot 2008" width="1280" height="720" loading="lazy">
+        <img src="img/tela-13.webp" alt="Tela inicial com o Peugeot 408" width="1280" height="720" loading="lazy">
         <div class="film-tag" id="film-tag">C4 Lounge</div>
       </div>
       <div class="chips rv">
@@ -263,7 +270,7 @@ footer a{color:inherit}
         <span class="chip">Histórico de viagens</span>
         <span class="chip">Gasolina ou etanol</span>
         <span class="chip">Música do celular</span>
-        <span class="chip">9 carros em 3D, 6 cores</span>
+        <span class="chip">14 carros em 3D, 6 cores</span>
         <span class="chip">Três visuais</span>
       </div>
     </div>
@@ -285,6 +292,11 @@ footer a{color:inherit}
         <figure class="car"><img src="img/carro-6.webp" alt="Civic em 3D" loading="lazy" width="640" height="333"><figcaption>Civic</figcaption></figure>
         <figure class="car"><img src="img/carro-7.webp" alt="Hilux em 3D" loading="lazy" width="640" height="333"><figcaption>Hilux</figcaption></figure>
         <figure class="car"><img src="img/carro-8.webp" alt="Peugeot 207 em 3D" loading="lazy" width="640" height="333"><figcaption>Peugeot 207</figcaption></figure>
+        <figure class="car"><img src="img/carro-9.webp" alt="C4 Hatch em 3D" loading="lazy" width="640" height="333"><figcaption>C4 Hatch</figcaption></figure>
+        <figure class="car"><img src="img/carro-10.webp" alt="C4 Pallas em 3D" loading="lazy" width="640" height="333"><figcaption>C4 Pallas</figcaption></figure>
+        <figure class="car"><img src="img/carro-11.webp" alt="C3 em 3D" loading="lazy" width="640" height="333"><figcaption>C3 <span class="yr">as 3 gerações</span></figcaption></figure>
+        <figure class="car"><img src="img/carro-12.webp" alt="Peugeot 2008 em 3D" loading="lazy" width="640" height="333"><figcaption>Peugeot 2008</figcaption></figure>
+        <figure class="car"><img src="img/carro-13.webp" alt="Peugeot 408 em 3D" loading="lazy" width="640" height="333"><figcaption>Peugeot 408</figcaption></figure>
       </div>
       <p class="garage-note rv">O seu carro não está na lista? O app funciona igual em qualquer carro. Só a imagem do meio da tela é de outro modelo: escolha o mais parecido com o seu.</p>
     </div>
@@ -534,7 +546,7 @@ if (VERTICAL) {
 // capa: troca o carro a cada 2,6 s
 (function () {
   var imgs = document.querySelectorAll('#film img'), tag = document.getElementById('film-tag'), i = 0;
-  var nomes = ['C4 Lounge', 'Onix e Onix Plus', 'HB20 e HB20S', 'Gol', 'Strada', 'Corolla', 'Civic', 'Hilux', 'Peugeot 207'];
+  var nomes = ['C4 Lounge', 'Onix e Onix Plus', 'HB20 e HB20S', 'Gol', 'Strada', 'Corolla', 'Civic', 'Hilux', 'Peugeot 207', 'C4 Hatch', 'C4 Pallas', 'C3', 'Peugeot 2008', 'Peugeot 408'];
   if (!imgs.length) return;
   imgs[0].classList.add('on');
   document.getElementById('film').classList.add('go');
