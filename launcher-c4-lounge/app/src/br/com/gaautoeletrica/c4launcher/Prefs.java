@@ -183,6 +183,23 @@ final class Prefs {
 
     void setLastSplashBoot(int boot) { p.edit().putInt("splash_boot", boot).apply(); }
 
+    // ------------------------------------------------------------ abrir ao ligar
+
+    /** Traz o launcher para a frente quando a central liga (centrais que abrem o menu delas nessa hora). */
+    boolean openOnPowerOn() { return p.getBoolean("open_on_power_on", true); }
+
+    void setOpenOnPowerOn(boolean on) { p.edit().putBoolean("open_on_power_on", on).apply(); }
+
+    /** Tentou vir para a frente quando a central ligou e o Android não deixou (falta a permissão). */
+    boolean frontBlocked() { return p.getBoolean("front_blocked", false); }
+
+    void setFrontBlocked(boolean blocked) { p.edit().putBoolean("front_blocked", blocked).apply(); }
+
+    /** Já explicou uma vez, sozinho, a permissão "Sobrepor a outros apps" para abrir ao ligar. */
+    boolean frontAsked() { return p.getBoolean("front_asked", false); }
+
+    void setFrontAsked() { p.edit().putBoolean("front_asked", true).apply(); }
+
     boolean askedLocation() { return p.getBoolean("asked_location", false); }
 
     void setAskedLocation() { p.edit().putBoolean("asked_location", true).apply(); }

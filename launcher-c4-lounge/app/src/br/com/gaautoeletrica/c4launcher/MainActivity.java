@@ -77,6 +77,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        AutoFront.track(this);       // sabe quando uma tela do app está na frente
+        AutoFront.watchScreen(this); // central que "dorme": a tela acendendo conta como ligar
         BtMusic.register(this); // música do celular pelo Bluetooth
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
@@ -124,6 +126,21 @@ public class MainActivity extends Activity {
             prefs.countAskedDefaultHome();
             askingDefault = DefaultHome.ask(this, REQ_DEFAULT_HOME);
         }
+        if (askingOverlay) {
+            // voltou da tela "Sobrepor a outros apps"
+            askingOverlay = false;
+            if (!AutoFront.needsPermission(this)) {
+                prefs.setFrontBlocked(false);
+                Toast.makeText(this, "Pronto: o " + getString(R.string.app_name)
+                        + " abre sozinho quando a central ligar", Toast.LENGTH_LONG).show();
+            }
+        } else if (!askingDefault && prefs.frontBlocked() && !prefs.frontAsked() && prefs.openOnPowerOn()
+                && AutoFront.needsPermission(this)) {
+            // A central abriu o menu dela quando ligou e o Android não deixou o launcher vir
+            // para a frente: explica uma vez (depois fica no menu Visual).
+            prefs.setFrontAsked();
+            askFrontPermission();
+        }
         if (NavState.sharedText != null) openShared();
         rangeAt = -100000; // recalcula a autonomia já (ex.: acabou de informar o tanque)
         startSpeed();
@@ -165,6 +182,15 @@ public class MainActivity extends Activity {
 
     private boolean resumed;
     private long locSavedAt;
+    /** Abriu a tela "Sobrepor a outros apps"; ao voltar, confere se foi liberado. */
+    private boolean askingOverlay;
+
+    /** A pessoa mexeu no launcher: depois disso ele não volta sozinho para a frente. */
+    @Override
+    public void onUserInteraction() {
+        super.onUserInteraction();
+        AutoFront.touched();
+    }
 
     @Override
     protected void onDestroy() {
@@ -740,6 +766,44 @@ public class MainActivity extends Activity {
         hideSystemBars();
     }
 
+    /**
+     * Algumas centrais abrem o menu original delas quando ligam. No Android 10, para o launcher
+     * vir para a frente nessa hora, o app precisa de "Sobrepor a outros apps".
+     */
+    private void askFrontPermission() {
+        final String name = getString(R.string.app_name);
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Abrir sozinho ao ligar a central")
+                .setMessage("Algumas centrais abrem o menu original delas quando ligam, mesmo com o " + name
+                        + " como tela inicial padrão.\n\nPara o " + name + " abrir sozinho nessa hora, permita "
+                        + "\"Sobrepor a outros apps\" para ele na próxima tela.")
+                .setPositiveButton("Permitir", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        openOverlaySettings();
+                    }
+                })
+                .setNegativeButton("Agora não", null)
+                .show();
+    }
+
+    /** Ajustes de "Sobrepor a outros apps" deste app (ou a tela do app, se a central não tiver a outra). */
+    private void openOverlaySettings() {
+        android.net.Uri pkg = android.net.Uri.parse("package:" + getPackageName());
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkg));
+            askingOverlay = true;
+            return;
+        } catch (RuntimeException ignored) { /* algumas centrais não têm essa tela */ }
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg));
+            askingOverlay = true;
+            Toast.makeText(this, "Procure \"Sobrepor a outros apps\" ou \"Exibir sobre outros apps\"",
+                    Toast.LENGTH_LONG).show();
+        } catch (RuntimeException e) {
+            Toast.makeText(this, "Esta central não mostra essa opção", Toast.LENGTH_LONG).show();
+        }
+    }
+
     /** A tela de manobra só abre sozinha na ré com "Sobrepor a outros apps" liberado. */
     private void askOverlayOnce() {
         if (prefs.overlayAsked() || !prefs.manobraAuto() || ReverseWatch.canPopUp(this)) return;
@@ -772,6 +836,11 @@ public class MainActivity extends Activity {
         items.add("Cor de destaque: " + Ui.ACCENT_NAMES[prefs.accentIndex()] + "  ·  trocar"); acts.add(1);
         items.add("Tamanho das letras: " + sizeName(prefs.textSize()) + "  ·  trocar"); acts.add(14);
         items.add("Tamanho dos ícones: " + sizeName(prefs.iconSize()) + "  ·  trocar"); acts.add(15);
+        final boolean front = prefs.openOnPowerOn();
+        items.add("Abrir sozinho ao ligar a central: " + (front ? "ligado  ·  desligar" : "desligado  ·  ligar")); acts.add(16);
+        if (front && AutoFront.needsPermission(this)) {
+            items.add("Permitir abrir sozinho (\"Sobrepor a outros apps\")"); acts.add(17);
+        }
         if (Car.C4) {
             items.add("Ver a abertura agora"); acts.add(2);
             items.add("Abertura ao ligar a central: " + (on ? "ligada  ·  desligar" : "desligada  ·  ligar")); acts.add(3);
@@ -856,6 +925,18 @@ public class MainActivity extends Activity {
                                 break;
                             case 9:
                                 startActivity(new Intent(MainActivity.this, ManobraActivity.class));
+                                break;
+                            case 16:
+                                prefs.setOpenOnPowerOn(!front);
+                                if (!front && AutoFront.needsPermission(MainActivity.this)) {
+                                    askFrontPermission();
+                                } else {
+                                    Toast.makeText(MainActivity.this, front ? "Não abre mais sozinho ao ligar"
+                                            : "Ligado: abre sozinho quando a central ligar", Toast.LENGTH_SHORT).show();
+                                }
+                                break;
+                            case 17:
+                                askFrontPermission();
                                 break;
                         }
                     }
