@@ -1,4 +1,5 @@
 # Vídeo do Car Launcher, versão 3: tomadas de cinema dentro da cabine, tela ligada desde o começo.
+# 3.1: o C4 Lounge prata abre o vídeo e é o carro principal (antes era o Onix).
 # Câmera lenta e estável (sem tranco na batida), profundidade 2.5D com mapa de profundidade,
 # foco de lente, luzes de rua passando e reflexo no vidro da tela.
 # uso: python3 gerar_video_car_launcher_v3.py preview t1,t2,...   (quadros em out/prev_*.jpg)
@@ -207,11 +208,30 @@ def focus_at(s, t, sc):
 
 
 # ---------------------------------------------------------------- telas
-SCREEN = [(0.0, 6.0, 'v_g_01', 0.0)] + [x for x in mv.SCREEN if x[0] >= 6.0]
+# O C4 Lounge prata é o carro principal: abre e fecha o vídeo, aparece nas cores, no mapa e nos
+# visuais (v_c4: captura 16:9; v43_c4: 4:3). O Onix e os outros continuam na troca de carros.
+C4Q = os.environ.get('C4Q', 'v43_c4')
+HERO = {'v_g_01': 'v_c4', 'v_p_nav': 'v_p_nav_c4', 'v_p_rotas': 'v_p_rotas_c4', 'v_lista': 'v_lista_c4'}
+C4_CORES = [('v_c4', 'prata'), ('v_c4c_3', 'branco'), ('v_c4c_2', 'cinza'), ('v_c4c_0', 'preto'),
+            ('v_c4c_4', 'vermelho'), ('v_c4c_5', 'azul')]
+
+
+def _hero(x):
+    a, b, k, fd = x
+    if 8.0 <= a < 12.0 - 1e-6:      # troca de carros: fica como está (começa no Onix, tocado na lista)
+        return x
+    if 12.0 <= a < 14.0 - 1e-6:     # cores: as do C4 Lounge
+        return (a, b, C4_CORES[int(round((a - 12.0) * 3))][0], fd)
+    return (a, b, HERO.get(k, k), fd)
+
+
+SCREEN = [(0.0, 6.0, 'v_c4', 0.0)] + [_hero(x) for x in mv.SCREEN if x[0] >= 6.0]
 
 
 def key_for(k, asp):
     if asp == 'q':
+        if k == 'v_c4':
+            return C4Q
         if k.startswith('v_g_'):
             return 'v43_g_' + k[4:]
         return {'v_obd': 'v43_obd', 'v_gauge': 'v43_gauge', 'v_p_nav': 'v43_nav', 'v_p_rotas': 'v43_rotas'}.get(k, k)
@@ -351,7 +371,7 @@ def overlay_text(out, t):
     # cores
     for a, b, k, fd in SCREEN:
         if 12.0 <= a < 14.0 and a <= t < b:
-            nm = dict(mv.COLORS)[k]
+            nm = dict(C4_CORES)[k]
             L = mv.TextLine(nm.upper(), 'tag')
             pin = e_out((t - a) / 0.12)
             lines = [l for (aa, bb, l) in TEXTS if aa == 12.0][0]
@@ -369,8 +389,8 @@ def overlay_text(out, t):
         cy = 470
         items = [('Car Launcher', 'big', 0), ('Tela inicial pra central Android', 'endsub', 26)]
         mv.text_block(out, t, 34.25, 40.0, items, y=cy, align='center', stagger=0.12)
-        names1 = 'Onix · HB20 · Gol · Strada · Corolla · Civic · Hilux'
-        names2 = 'C3 · C4 Lounge · C4 Hatch · C4 Pallas · 207 · 2008 · 408'
+        names1 = 'C4 Lounge · Onix · HB20 · Gol · Strada · Corolla · Civic'
+        names2 = 'Hilux · C3 · C4 Hatch · C4 Pallas · 207 · 2008 · 408'
         mv.text_block(out, t, 34.75, 40.0, [('14 CARROS', 'eyebrow', 0), (names1, 'small', 18), (names2, 'small', 6)],
                       y=cy + 250, align='center', stagger=0.1)
         mv.text_block(out, t, 35.3, 40.0, [('Tela deitada ou em pé', 'small', 0),

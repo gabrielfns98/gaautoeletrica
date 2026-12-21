@@ -18,7 +18,8 @@ Todas as imagens são do app (telas e renders do carro). A placa é "C4 LOUNGE",
   e estável, 6 ângulos de cabine à noite (`video-cabines/`: imagens geradas, sem marca de carro) com
   profundidade 2.5D, foco de lente, luz de poste passando e reflexo leve no vidro.
   As telas são prints reais do app (teste de telas em 2x); nas centrais 4:3 da vista do motorista
-  entram prints feitos em 1024x768. Mostra a lista de carros, a troca rápida dos 14 modelos, as 6 cores,
+  entram prints feitos em 1024x768. O carro principal é o C4 Lounge prata (abre e fecha o vídeo, e aparece
+  nas cores, no mapa e nos visuais). Mostra a lista de carros, a troca rápida dos 14 modelos, as 6 cores,
   mapa e rota, consumo e motor em tempo real (avisa que precisa de leitor OBD2 Bluetooth, tipo ELM327),
   álcool ou gasolina, os 3 visuais e a tela em pé. Sem preço e sem câmera de ré.
   Música: "Arpent", de Kevin MacLeod, em domínio público (CC0), do acervo do FreePD; não precisa de crédito.
