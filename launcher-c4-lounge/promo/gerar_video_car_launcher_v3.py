@@ -1,12 +1,13 @@
-# Vídeo do Car Launcher, versão 2: tomadas de cinema dentro da cabine.
+# Vídeo do Car Launcher, versão 3: tomadas de cinema dentro da cabine, tela ligada desde o começo.
 # Câmera lenta e estável (sem tranco na batida), profundidade 2.5D com mapa de profundidade,
 # foco de lente, luzes de rua passando e reflexo no vidro da tela.
-# uso: python3 cine.py preview t1,t2,...   (quadros em out/prev_*.jpg)
-#      python3 cine.py sheet t1,t2,...     (folha de contato out/sheet.jpg)
-#      python3 cine.py render A B saida.mp4
-# Arquivos das cabines no repositório (promo/video-cabines/): a2m = cabine-3-4.jpg, b1 = cabine-motorista-a.jpg,
+# uso: python3 gerar_video_car_launcher_v3.py preview t1,t2,...   (quadros em out/prev_*.jpg)
+#      python3 gerar_video_car_launcher_v3.py sheet t1,t2,...     (folha de contato out/sheet.jpg)
+#      python3 gerar_video_car_launcher_v3.py render A B saida.mp4
+# Arquivos das cabines no repositório (promo/video-cabines/): b1 = cabine-motorista-a.jpg,
 # b2 = cabine-motorista-b.jpg, c1 = cabine-macro-a.jpg, c2 = cabine-macro-b.jpg, cab2 = cabine-tela-deitada.jpg,
 # cabv1 = cabine-tela-em-pe.jpg. Os mapas de profundidade saem de profundidade_cabines.py.
+# Música (fora deste script): "Arpent", de Kevin MacLeod, domínio público (CC0), do acervo do FreePD.
 import sys, os, math, subprocess
 import numpy as np, cv2
 from PIL import Image
@@ -52,20 +53,18 @@ def warp_rrect(quad, hw, r_frac=0.025, feather=1.0):
 
 # ---------------------------------------------------------------- cenas (fotos de cabine + profundidade)
 CFG = {
-    'a2m': dict(quad=[(473, 607), (1000, 618), (946, 997), (467, 933)], asp='h',
-                inset=(0.035, 0.07, 0.03, 0.045), refl=0.30, paint=[(926, 626, 968, 652)], vp=(700, 330)),
     'c1': dict(quad=[(298, 370), (1124, 351), (985, 950), (252, 828)], asp='h',
-               inset=(0.03, 0.04, 0.03, 0.045), refl=0.45, vp=(560, 150)),
+               inset=(0.03, 0.04, 0.03, 0.045), refl=0.15, vp=(560, 150)),
     'c2': dict(quad=[(243, 320), (1092, 285), (1056, 848), (170, 800)], asp='h',
-               inset=(0.03, 0.045, 0.03, 0.045), refl=0.40, vp=(640, 150)),
+               inset=(0.03, 0.045, 0.03, 0.045), refl=0.15, vp=(640, 150)),
     'b1': dict(quad=[(410, 521), (1046, 549), (992, 1029), (362, 975)], asp='q',
-               inset=(0.025, 0.03, 0.025, 0.03), refl=0.45, vp=(760, 300)),
+               inset=(0.025, 0.03, 0.025, 0.03), refl=0.15, vp=(760, 300)),
     'b2': dict(quad=[(432, 522), (1048, 528), (1069, 992), (436, 1018)], asp='q',
-               inset=(0.025, 0.03, 0.025, 0.03), refl=0.45, vp=(700, 260)),
+               inset=(0.025, 0.03, 0.025, 0.03), refl=0.15, vp=(700, 260)),
     'cab2': dict(quad=[(389, 604), (906, 604), (906, 860), (389, 860)], asp='h',
-                 active=[(443, 607), (889, 607), (889, 858), (443, 858)], refl=0.80, vp=(640, 400), rr=0.02),
+                 active=[(443, 607), (889, 607), (889, 858), (443, 858)], refl=0.45, vp=(640, 400), rr=0.02),
     'cabv1': dict(quad=[(480, 492), (816, 492), (816, 1084), (480, 1084)], asp='v',
-                  active=[(492, 499), (810, 499), (803, 1076), (486, 1074)], refl=0.80, vp=(640, 330), rr=0.035),
+                  active=[(492, 499), (810, 499), (803, 1076), (486, 1074)], refl=0.45, vp=(640, 330), rr=0.035),
 }
 
 
@@ -167,22 +166,22 @@ def C(z, cx, cy, tx=0.0, ty=0.0, tz=0.0, rot=0.0):
 
 # foco: lista de (t, valor); 'S' = plano da tela. A = abertura (px de desfoque por unidade de profundidade)
 SHOTS = [
-    dict(t0=0.0, t1=6.0, sc='a2m', c0=C(0.93, 650, 815, 14, 0, 0.0), c1=C(1.24, 712, 800, -12, 0, 0.05),
-         focus=[(0, 0.95), (1.25, 0.95), (2.35, 'S')], A=22, side='top'),
-    dict(t0=6.0, t1=8.0, sc='c2', c0=C(1.02, 640, 690, 10, 0, 0.0), c1=C(1.08, 636, 680, -6, 0, 0.03),
+    dict(t0=0.0, t1=6.0, sc='b1', c0=C(1.00, 690, 762, -14, 0, 0.0), c1=C(1.12, 705, 755, 12, 0, 0.035),
+         focus=[(0, 'S')], A=20, side='top'),
+    dict(t0=6.0, t1=8.0, sc='c2', c0=C(1.02, 640, 690, 10, 0, 0.0), c1=C(1.08, 636, 682, -6, 0, 0.03),
          focus=[(0, 'S')], A=20, side='bottom'),
-    dict(t0=8.0, t1=12.0, sc='b1', c0=C(1.02, 690, 790, -16, 0, 0.0), c1=C(1.10, 705, 790, 14, 0, 0.03),
+    dict(t0=8.0, t1=12.0, sc='b2', c0=C(1.06, 735, 790, -14, 0, 0.0), c1=C(1.14, 745, 785, 12, 0, 0.03),
          focus=[(0, 'S')], A=20, side='top'),
     dict(t0=12.0, t1=14.0, sc='c1', c0=C(1.00, 660, 760, 12, 0, 0.0), c1=C(1.06, 650, 755, -8, 0, 0.03),
          focus=[(0, 'S')], A=20, side='bottom'),
-    dict(t0=14.0, t1=18.0, sc='cab2', c0=C(1.28, 652, 770, 0, 0, 0.0), c1=C(1.62, 666, 745, 0, 0, 0.07),
+    dict(t0=14.0, t1=18.0, sc='cab2', c0=C(1.28, 652, 765, 0, 0, 0.0), c1=C(1.60, 666, 732, 0, 0, 0.07),
          focus=[(0, 'S')], A=16, side='top'),
-    dict(t0=18.0, t1=22.0, sc='b2', c0=C(1.10, 715, 800, 12, 0, 0.0), c1=C(1.18, 730, 790, -10, 0, 0.03),
+    dict(t0=18.0, t1=22.0, sc='b1', c0=C(1.08, 700, 715, 10, 0, 0.0), c1=C(1.14, 705, 712, -8, 0, 0.03),
          focus=[(0, 'S')], A=20, side='top'),
-    dict(t0=22.0, t1=26.0, sc='c2', c0=C(1.06, 640, 665, -8, 0, 0.0), c1=C(1.22, 640, 650, 6, 0, 0.03),
+    dict(t0=22.0, t1=26.0, sc='c2', c0=C(1.06, 640, 680, -8, 0, 0.0), c1=C(1.22, 640, 670, 6, 0, 0.03),
          focus=[(0, 'S')], A=20, side='bottom'),
-    dict(t0=26.0, t1=30.0, sc='a2m', c0=C(1.36, 722, 790, 10, 0, 0.0), c1=C(1.48, 726, 790, -8, 0, 0.03),
-         focus=[(0, 'S')], A=20, side='top'),
+    dict(t0=26.0, t1=30.0, sc='c1', c0=C(1.12, 655, 760, -10, 0, 0.0), c1=C(1.20, 650, 760, 8, 0, 0.03),
+         focus=[(0, 'S')], A=20, side='bottom'),
     dict(t0=30.0, t1=34.0, sc='cabv1', c0=C(0.98, 646, 760, 0, 0, 0.0), c1=C(1.40, 648, 690, 0, 0, 0.07),
          focus=[(0, 'S')], A=16, side='top'),
     dict(t0=34.0, t1=38.5, sc='c2', c0=C(1.05, 640, 600, 0, 0, 0.0), c1=C(1.12, 640, 600, 0, 0, 0.02),
@@ -208,7 +207,7 @@ def focus_at(s, t, sc):
 
 
 # ---------------------------------------------------------------- telas
-SCREEN = list(mv.SCREEN)
+SCREEN = [(0.0, 6.0, 'v_g_01', 0.0)] + [x for x in mv.SCREEN if x[0] >= 6.0]
 
 
 def key_for(k, asp):
@@ -220,14 +219,22 @@ def key_for(k, asp):
 
 
 def screen_state(t):
-    return mv.screen_state(t)
+    cur = None
+    for i, (a, b, k, fd) in enumerate(SCREEN):
+        if a <= t < b:
+            cur = i
+            break
+    if cur is None:
+        return [(SCREEN[-1][2], 1.0)]
+    a, b, k, fd = SCREEN[cur]
+    if fd > 0 and t < a + fd and cur > 0:
+        w = e_io((t - a) / fd)
+        return [(SCREEN[cur - 1][2], 1 - w), (k, w)]
+    return [(k, 1.0)]
 
 
 def screen_on(t):
-    a0 = SCREEN[0][0]
-    if t < a0:
-        return 0.0
-    return e_out((t - a0) / 0.35)
+    return 1.0
 
 
 # ---------------------------------------------------------------- luz
@@ -292,7 +299,12 @@ def dof(img, coc):
 
 
 # ---------------------------------------------------------------- texto
-TEXTS = [(a, b, lines) for (a, b, lines, kw) in mv.TEXTS]
+TEXTS = [(a, b, lines) for (a, b, lines, kw) in mv.TEXTS if a not in (18.15, 20.1)] + [
+    (18.15, 19.9, [('COM LEITOR OBD2', 'eyebrow', 0), ('Consumo médio', 'head', 14), ('em tempo real', 'head', 0),
+                   ('precisa de um leitor OBD2 Bluetooth (ELM327)', 'sub', 16)]),
+    (20.1, 21.9, [('COM LEITOR OBD2', 'eyebrow', 0), ('Rotação, motor', 'head', 14), ('e bateria', 'head', 0),
+                  ('ligado na entrada OBD do carro', 'sub', 16)]),
+]
 _GT = None
 _GB = None
 
@@ -316,7 +328,7 @@ def block_h(lines):
 
 def text_y(lines, side):
     if side == 'bottom':
-        return H - 130 - block_h(lines)
+        return H - 92 - block_h(lines)
     return 150
 
 
@@ -361,8 +373,10 @@ def overlay_text(out, t):
         names2 = 'C3 · C4 Lounge · C4 Hatch · C4 Pallas · 207 · 2008 · 408'
         mv.text_block(out, t, 34.75, 40.0, [('14 CARROS', 'eyebrow', 0), (names1, 'small', 18), (names2, 'small', 6)],
                       y=cy + 250, align='center', stagger=0.1)
-        mv.text_block(out, t, 35.3, 40.0, [('Tela deitada ou em pé  ·  consumo pelo OBD2', 'small', 0)],
-                      y=cy + 470, align='center')
+        mv.text_block(out, t, 35.3, 40.0, [('Tela deitada ou em pé', 'small', 0),
+                                           ('Consumo e dados do motor em tempo real', 'small', 22),
+                                           ('precisam de um leitor OBD2 Bluetooth (ELM327)', 'small', 4)],
+                      y=cy + 450, align='center', stagger=0.1)
 
 
 # ---------------------------------------------------------------- quadro
@@ -419,21 +433,14 @@ def render(t, fi=0):
         scr = cv2.warpPerspective(lay, Hm, (W, H), flags=cv2.INTER_LINEAR)
         rad = max(2, int(0.012 * tw))
         mk = cv2.warpPerspective(mv.rrect_mask(tw, th, rad, 0.7), Hm, (W, H), flags=cv2.INTER_LINEAR)[..., None]
-        flash = 0.0
-        a0 = SCREEN[0][0]
-        if a0 <= t < a0 + 0.5:
-            flash = 0.5 * (1 - (t - a0) / 0.5) ** 2
-        for a, b, k, fd in SCREEN:
-            if 8.0 <= a < 14.0 and 0 <= t - a < 0.07:
-                flash = max(flash, 0.05)
-        scr = scr * (0.92 * on) + flash * mk
+        scr = scr * (0.92 * on)
         comp = 1 - (1 - out * sc.refl_glass) * (1 - np.clip(scr, 0, 1))
         out = out * (1 - mk) + comp * mk + mk * (0.012 * on)
         small = cv2.resize(np.clip(scr * mk, 0, 1), (W // 4, H // 4), interpolation=cv2.INTER_AREA)
         bl = cv2.resize(cv2.GaussianBlur(small, (0, 0), 7), (W, H), interpolation=cv2.INTER_LINEAR)
         out = out + bl * 0.20 * on
     # reflexo no vidro (sempre, mais forte com a tela apagada)
-    out = out + glass_sheen(t, xn, yn, cam)[..., None] * glass * (0.05 if on > 0.5 else 0.08)
+    out = out + glass_sheen(t, xn, yn, cam)[..., None] * glass * 0.03
     # foco de lente
     fz = focus_at(s, t, sc)
     coc = np.maximum(np.abs(dmap - fz) * s['A'] - 0.35, 0)
