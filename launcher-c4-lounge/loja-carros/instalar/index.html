@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Como instalar o Car Launcher na central</title>
+<meta name="description" content="Passo a passo com imagens para instalar o Car Launcher na central Android e deixar como tela inicial.">
+<meta property="og:title" content="Como instalar o Car Launcher">
+<meta property="og:description" content="5 passos com imagens, direto na tela da central.">
+<meta property="og:image" content="https://carlauncher-br.vercel.app/img/og-instalar.jpg">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#07090d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07090d;--card:#10151f;--line:#1c2433;--tx:#eef2f8;--mut:#a0acbf;--acc:#3d85ff;--acc2:#6aa3ff}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--tx);font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:18px;line-height:1.55;-webkit-font-smoothing:antialiased}
+img{display:block;width:100%;height:auto}a{color:var(--acc2)}
+.wrap{max-width:1120px;margin:0 auto;padding:0 22px}
+.bar{border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
+.brand{font-weight:800;letter-spacing:.14em;font-size:13px;color:var(--tx);text-decoration:none}.brand b{color:var(--acc2)}
+.bar .wrap>a:last-child{font-size:15px;padding:10px 0}
+.top{display:grid;grid-template-columns:1fr 1.35fr;gap:48px;align-items:center;padding:48px 22px 56px}
+h1{font-size:clamp(34px,4.6vw,54px);line-height:1.06;font-weight:900;letter-spacing:-.025em;text-wrap:balance}
+.top p{color:var(--mut);margin-top:18px;font-size:19px}
+.top img,.st img{border-radius:18px;border:1px solid var(--line)}
+.st{display:grid;grid-template-columns:1.35fr 1fr;gap:48px;align-items:center;padding:36px 0;list-style:none}
+h2{font-size:clamp(26px,3vw,36px);line-height:1.14;font-weight:800;letter-spacing:-.015em;text-wrap:balance}
+.st h2 span{color:var(--acc2)}
+.st p{margin-top:14px;font-size:19px}.st .nt{color:var(--mut);font-size:16px}
+.nt b{color:var(--tx);font-weight:600}
+.help{max-width:780px;padding:64px 22px 72px;margin:0 auto}
+.help h2{margin-bottom:18px}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;padding:20px 0;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--acc2);font-size:24px;line-height:1.1}details[open] summary:after{content:"−"}
+details p{color:var(--mut);padding:0 0 22px}details b{color:var(--tx);font-weight:600}
+a:focus-visible,summary:focus-visible{outline:2px solid var(--acc2);outline-offset:4px;border-radius:4px}
+.help .nt{color:var(--mut);font-size:15px;margin-top:28px}
+@media (max-width:820px){.top,.st{grid-template-columns:1fr;gap:22px}.top{padding-top:32px;padding-bottom:28px}.st{padding:26px 0}.st p{font-size:18px}.help{padding-top:44px}}
+</style>
+<script>
+// Contador de visitas (Vercel Web Analytics). Abrir a página com ?sou-eu no fim
+// do endereço faz este aparelho parar de contar; ?contar volta a contar.
+(function () {
+  var q = location.search, off = false;
+  try {
+    if (/[?&]sou-eu\b/.test(q)) localStorage.setItem('naoContar', '1');
+    if (/[?&]contar\b/.test(q)) localStorage.removeItem('naoContar');
+    off = localStorage.getItem('naoContar') === '1';
+  } catch (e) {}
+  if (/[?&](sou-eu|contar)\b/.test(q)) {
+    history.replaceState(null, '', location.pathname + location.hash);
+    var n = document.createElement('div');
+    n.textContent = off ? 'Pronto: as visitas deste aparelho não contam mais.' : 'Este aparelho voltou a contar visitas.';
+    n.style.cssText = 'position:fixed;top:74px;left:50%;transform:translateX(-50%);z-index:99;background:#1b2a44;color:#fff;' +
+      'padding:12px 18px;border-radius:12px;font:600 15px Inter,sans-serif;box-shadow:0 10px 30px rgba(0,0,0,.5)';
+    document.addEventListener('DOMContentLoaded', function () {
+      document.body.appendChild(n);
+      setTimeout(function () { n.remove(); }, 5000);
+    });
+  }
+  if (off) return;
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  var s = document.createElement('script');
+  s.defer = true; s.src = '/_vercel/insights/script.js';
+  document.head.appendChild(s);
+})();
+</script>
+</head>
+<body>
+<header class="bar"><div class="wrap"><a class="brand" href="/">CAR <b>LAUNCHER</b></a><a href="#ajuda">Não deu certo?</a></div></header>
+<main>
+<div class="wrap top">
+  <div><h1>Como instalar o Car Launcher</h1><p>São 5 passos, direto na tela da central. Faça com o carro parado.</p></div>
+  <img src="/img/central.webp" width="1600" height="900" alt="Central multimídia no painel do carro com o Car Launcher na tela">
+</div>
+<ol class="wrap">
+  <li class="st">
+    <img src="/img/instalar-1.webp" width="1280" height="735" alt="Navegador da central com o campo do link destacado e o download em andamento">
+    <div><h2><span>1.</span> Digite o link no navegador</h2><p>Na central, abra o navegador e digite o link que você recebeu na <b>compra</b>. O arquivo começa a baixar.</p><p class="nt">Sem internet no carro? Baixe o arquivo no computador ou celular e copie para um pendrive.</p></div>
+  </li>
+  <li class="st">
+    <img src="/img/instalar-2.webp" width="1280" height="735" loading="lazy" alt="Tela Instalar apps desconhecidos com Permitir desta fonte ligado">
+    <div><h2><span>2.</span> Libere a instalação</h2><p>Abra o arquivo baixado. Se a central bloquear, toque em <b>Configurações</b> e ative <b>Permitir desta fonte</b>. Depois volte.</p><p class="nt">Não apareceu esse aviso? Vá direto para o passo 3.</p></div>
+  </li>
+  <li class="st">
+    <img src="/img/instalar-3.webp" width="1280" height="735" loading="lazy" alt="Aviso App instalado com o botão Abrir destacado">
+    <div><h2><span>3.</span> Instale e abra</h2><p>Toque em <b>Instalar</b>, espere terminar e toque em <b>Abrir</b>.</p></div>
+  </li>
+  <li class="st">
+    <img src="/img/instalar-4.webp" width="1280" height="735" loading="lazy" alt="Janela Definir Car Launcher como app de início padrão, com Car Launcher marcado">
+    <div><h2><span>4.</span> Deixe como tela inicial</h2><p>Na janela que aparece, marque <b>Car Launcher</b> e toque em <b>Definir como padrão</b>.</p><p class="nt">Algumas centrais perguntam “Só uma vez” ou “Sempre”. Nesse caso, toque em <b>Sempre</b>.</p></div>
+  </li>
+  <li class="st">
+    <img src="/img/instalar-5.webp" width="1280" height="735" loading="lazy" alt="Lista Qual é o seu carro, com um carro escolhido">
+    <div><h2><span>5.</span> Escolha o seu carro</h2><p>Toque no seu <b>carro</b> e depois na <b>cor</b>. Pronto, é só usar.</p><p class="nt">O seu carro não está na lista? Escolha o mais parecido. Dá para trocar depois no menu Visual.</p></div>
+  </li>
+</ol>
+<section class="help" id="ajuda">
+  <h2>Não deu certo?</h2>
+  <details><summary>A janela do passo 4 não apareceu</summary><p>Na central, abra <b>Configurações › Aplicativos › Aplicativos padrão › App de início</b> e escolha <b>Car Launcher</b>. Em algumas centrais essa opção se chama Tela inicial ou Launcher.</p></details>
+  <details><summary>O Car Launcher está como padrão, mas a tela antiga continua abrindo</summary><p>Reinicie a central. Se continuar, abra o Car Launcher, toque em <b>Visual</b> e, se aparecer, em <b>Tornar este app a tela inicial padrão</b>. Algumas centrais abrem o menu de fábrica ao ligar, mesmo com outro app como padrão.</p></details>
+  <details><summary>Minha central é de tela em pé</summary><p>Os passos são os mesmos. Use o link da versão tela em pé, que vem na compra dela.</p></details>
+  <details><summary>Quero voltar para a tela antiga</summary><p>Em <b>Configurações › Aplicativos › Aplicativos padrão › App de início</b>, escolha a tela da central. Os outros apps não mudam.</p></details>
+  <p class="nt">As telas do Android são ilustrações. Os nomes podem mudar um pouco de uma central para outra.</p>
+</section>
+</main>
+</body>
+</html>
