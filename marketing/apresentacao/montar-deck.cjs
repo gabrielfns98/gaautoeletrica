@@ -51,6 +51,8 @@ const CLIENTE = (process.env.CLIENTE || '').trim();
 
 const TEMA = {
   name: 'Safra LIMS',
+  /* O iPhone não tem Cambria nem Calibri e mostra o texto em Times; Georgia
+     e Arial, que ele tem, são mais largas e quebravam títulos no PowerPoint. */
   headFontFace: 'Cambria',
   bodyFontFace: 'Calibri',
   colors: {
@@ -1196,6 +1198,7 @@ async function montar() {
 
   await pres.writeFile({ fileName: ARQUIVO });
   await aplicarTema(ARQUIVO, TEMA);
+  await nomesUnicos(ARQUIVO);
   console.log('Pronto:', ARQUIVO);
 }
 
@@ -1217,6 +1220,37 @@ async function aplicarTema(arquivo, tema) {
   const vagas = ['dk1', 'lt1', 'dk2', 'lt2', 'accent1', 'accent2', 'accent3', 'accent4', 'accent5', 'accent6', 'hlink', 'folHlink'];
   const esquema = `<a:clrScheme name="${tema.name}">${vagas.map((k) => `<a:${k}><a:srgbClr val="${tema.colors[k]}"/></a:${k}>`).join('')}</a:clrScheme>`;
   zip.file(parte, xml.replace(/<a:clrScheme\b[\s\S]*?<\/a:clrScheme>/, esquema));
+  fs.writeFileSync(arquivo, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
+}
+
+/**
+ * A visualização do iPhone (e o Keynote) confunde formas de slides
+ * diferentes que têm o mesmo nome: o círculo da trilha de um slide e o
+ * losango do fluxograma apareciam desenhados em outro. Cada forma ganha
+ * número e nome únicos no deck inteiro, e saem as entradas de pasta do
+ * zip, que o compartilhamento em nuvem às vezes recusa.
+ */
+async function nomesUnicos(arquivo) {
+  const JSZip = require(require.resolve('jszip', { paths: [path.dirname(require.resolve('pptxgenjs'))] }));
+  const zip = await JSZip.loadAsync(fs.readFileSync(arquivo), { createFolders: false });
+  const BASE = { slides: 0, slideLayouts: 900, slideMasters: 990 };
+  const SIGLA = { slides: 'S', slideLayouts: 'L', slideMasters: 'M' };
+  for (const parte of Object.keys(zip.files)) {
+    const m = parte.match(/^ppt\/(slides|slideLayouts|slideMasters)\/[a-zA-Z]+(\d+)\.xml$/);
+    if (!m) continue;
+    const [, pasta, num] = m;
+    const base = (BASE[pasta] + Number(num)) * 1000;
+    let k = 0;
+    const xml = await zip.file(parte).async('string');
+    zip.file(parte, xml.replace(/<p:cNvPr\b[^>]*>/g, (tag) => {
+      k += 1;
+      return tag
+        .replace(/\bid="\d+"/, `id="${base + k}"`)
+        .replace(/\bname="([^"]*)"/, (_t, nome) => `name="${nome || 'Forma'} ${SIGLA[pasta]}${num}.${k}"`);
+    }));
+  }
+  // remove() numa pasta apaga tudo dentro dela: tira só a entrada da pasta.
+  for (const nome of Object.keys(zip.files)) if (zip.files[nome].dir) delete zip.files[nome];
   fs.writeFileSync(arquivo, await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' }));
 }
 
