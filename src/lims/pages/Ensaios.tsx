@@ -17,6 +17,7 @@ import { amostraPronta } from '../lib/liberacao';
 import { FONTE_CONFERENCIA, alertasDo, conferirSolo } from '../lib/conferencia';
 import type { AlertaConferencia, ValoresAmostra } from '../lib/conferencia';
 import { numero, tempoRelativo } from '../lib/format';
+import { compararNumero } from '../lib/numeracao';
 import {
   BarraFiltros, CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Tabela, Vazio, filtrar,
 } from '../components/primitivos';
@@ -79,8 +80,19 @@ export default function Ensaios() {
     return c;
   }, [estado.ensaios]);
 
+  /* Na sequência do número da amostra, como no livro de entrada: a fila
+     do analista começa pela amostra mais antiga. Os ensaios de uma mesma
+     amostra ficam na ordem do pacote (o sort é estável). */
+  const emSequencia = useMemo(() => {
+    const posicao = new Map(
+      [...estado.amostras].sort((a, b) => compararNumero(a.protocolo, b.protocolo)).map((a, i) => [a.id, i]),
+    );
+    const fim = posicao.size;
+    return [...estado.ensaios].sort((a, b) => (posicao.get(a.amostraId) ?? fim) - (posicao.get(b.amostraId) ?? fim));
+  }, [estado.amostras, estado.ensaios]);
+
   const doFiltro = useMemo(() => {
-    let base = estado.ensaios;
+    let base = emSequencia;
     if (filtro !== 'todos') base = base.filter((e) => e.status === filtro);
     if (parametroFiltro !== 'todos') base = base.filter((e) => e.parametroId === parametroFiltro);
     return filtrar(base, busca, (e) => [
@@ -88,7 +100,7 @@ export default function Ensaios() {
       amostraPorId.get(e.amostraId)?.identificacaoCampo,
       parametroPorId.get(e.parametroId)?.nome,
     ]);
-  }, [estado.ensaios, filtro, parametroFiltro, busca, amostraPorId, parametroPorId]);
+  }, [emSequencia, filtro, parametroFiltro, busca, amostraPorId, parametroPorId]);
 
   /* O número do botão é o que o filtro vai mostrar nesta aba — e não as
      amostras com alerta do sistema inteiro, aprovadas há meses inclusive. */

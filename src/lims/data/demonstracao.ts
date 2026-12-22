@@ -24,6 +24,7 @@ import { ajustarCurva } from '../lib/curva';
 import { avaliarVerificacao } from '../lib/equipamento';
 import { arquivoDaDemonstracao } from '../lib/arquivo';
 import { etiquetasDaDemonstracao } from '../lib/etiquetas';
+import { compararNumero, montarNumeroPedido, montarProtocolo } from '../lib/numeracao';
 import { iniciais } from '../lib/format';
 import {
   TABELA_HAL_SMP, formulas, grupos, idDe, parametros, tiposAnalise, tiposEquipamento,
@@ -910,6 +911,30 @@ for (let l = 0; l < 210; l++) {
   }
 }
 
+/* O laço sorteia a data de chegada de cada pedido, então a ordem dele
+   não é a do balcão: o pedido 0900 chegava depois do 1021 e as amostras
+   de um mesmo dia saíam com números longe uns dos outros. O balcão
+   numera na ordem em que o pedido chega, e é o que se faz aqui: pedido e
+   amostras renumerados pela data de entrada, sem sortear nada (a semente
+   segue igual, e o resto da demonstração também). Dentro do pedido, as
+   amostras guardam a ordem em que foram listadas. */
+{
+  const porChegada = lotesRecepcao
+    .map((lote, i) => ({ lote, i, quando: Date.parse(lote.dataRecepcao) }))
+    .sort((a, b) => a.quando - b.quando || a.i - b.i);
+  const doPedido = new Map<string, Amostra[]>();
+  for (const a of amostras) {
+    const lista = doPedido.get(a.loteRecepcaoId);
+    if (lista) lista.push(a);
+    else doPedido.set(a.loteRecepcaoId, [a]);
+  }
+  let seq = 14_200;
+  porChegada.forEach(({ lote }, n) => {
+    lote.numero = montarNumeroPedido(HOJE.getFullYear(), 820 + n);
+    for (const a of doPedido.get(lote.id) ?? []) a.protocolo = montarProtocolo(HOJE.getFullYear(), ++seq);
+  });
+}
+
 
 /* ---------------- Verificação metrológica ---------------- */
 
@@ -1493,3 +1518,16 @@ export const resultadosProficiencia: ResultadoProficiencia[] = [];
   }
 }
 
+
+/* ---------------- Ordem das listas ---------------- */
+
+/* Por último, quando nada mais é sorteado: pedidos, amostras e ensaios
+   ficam na sequência do número, a ordem do livro de entrada. É a ordem
+   que a tela mostra quando não escolhe outra. Os ensaios de uma amostra
+   continuam na ordem do pacote (o sort é estável). */
+lotesRecepcao.sort((a, b) => compararNumero(a.numero, b.numero));
+amostras.sort((a, b) => compararNumero(a.protocolo, b.protocolo));
+{
+  const posicao = new Map(amostras.map((a, i) => [a.id, i]));
+  ensaios.sort((a, b) => (posicao.get(a.amostraId) ?? 0) - (posicao.get(b.amostraId) ?? 0));
+}

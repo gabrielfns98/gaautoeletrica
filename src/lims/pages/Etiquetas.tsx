@@ -5,7 +5,7 @@
    ele, alguém confere número a número.
 
    A tela segue o balcão: amostras separadas por dia de entrada e,
-   dentro do dia, na ordem em que chegaram. O que já foi impresso
+   dentro do dia, na sequência do número. O que já foi impresso
    fica em verde, e a recepção escolhe o que vai para a impressora.
    No papel sai uma folha corrida, sem os títulos dos dias: título
    no meio da folha desalinharia o papel de etiquetas pré-cortado.
@@ -27,6 +27,7 @@ import type { FormatoEtiqueta } from '../components/Etiqueta';
 import { CabecalhoPagina, BarraFiltros, Secao, Segmentos, Vazio, filtrar } from '../components/primitivos';
 import { SelecaoBusca, type OpcaoBusca } from '../components/SelecaoBusca';
 import { dataHora, dataISOLocal } from '../lib/format';
+import { compararNumero } from '../lib/numeracao';
 import type { Amostra } from '../types';
 
 type Periodo = 'hoje' | '7d' | '30d' | 'tudo' | 'livre';
@@ -95,10 +96,10 @@ export default function Etiquetas() {
     [estado.grupos],
   );
 
-  /* Dia e instante de entrada calculados uma vez: a ordenação compara
-     milhares de pares e formatar data em cada comparação pesa. */
-  const entrada = useMemo(
-    () => new Map(estado.amostras.map((a) => [a.id, { dia: dataISOLocal(a.dataRecepcao), instante: +new Date(a.dataRecepcao) }])),
+  /* Dia de entrada calculado uma vez: a ordenação compara milhares de
+     pares e formatar data em cada comparação pesa. */
+  const diaDeEntrada = useMemo(
+    () => new Map(estado.amostras.map((a) => [a.id, dataISOLocal(a.dataRecepcao)])),
     [estado.amostras],
   );
 
@@ -121,7 +122,7 @@ export default function Etiquetas() {
       : estado.amostras.filter((a) => a.loteRecepcaoId === loteId);
     if (de || ate) {
       lista = lista.filter((a) => {
-        const dia = entrada.get(a.id)?.dia ?? '';
+        const dia = diaDeEntrada.get(a.id) ?? '';
         return (!de || dia >= de) && (!ate || dia <= ate);
       });
     }
@@ -131,26 +132,25 @@ export default function Etiquetas() {
       a.protocolo, a.identificacaoCampo, a.fazenda, a.talhao,
       clientePorId.get(a.clienteId)?.nome,
     ]);
-    /* Dia mais recente em cima; dentro do dia, na ordem em que chegou. */
+    /* Dia mais recente em cima; dentro do dia, na sequência do número,
+       como no livro de entrada e na folha de etiquetas pré-cortada. */
     const ordenadas = [...lista].sort((a, b) => {
-      const ea = entrada.get(a.id); const eb = entrada.get(b.id);
-      if (!ea || !eb) return 0;
-      if (ea.dia !== eb.dia) return eb.dia.localeCompare(ea.dia);
-      return ea.instante - eb.instante || a.protocolo.localeCompare(b.protocolo);
+      const da = diaDeEntrada.get(a.id) ?? ''; const db = diaDeEntrada.get(b.id) ?? '';
+      return db.localeCompare(da) || compararNumero(a.protocolo, b.protocolo);
     });
     return { visiveis: ordenadas.slice(0, LIMITE), total: ordenadas.length };
-  }, [estado.amostras, loteId, de, ate, situacao, busca, clientePorId, entrada]);
+  }, [estado.amostras, loteId, de, ate, situacao, busca, clientePorId, diaDeEntrada]);
 
   const dias = useMemo(() => {
     const grupos: Array<{ dia: string; amostras: Amostra[] }> = [];
     for (const a of visiveis) {
-      const dia = entrada.get(a.id)?.dia ?? '';
+      const dia = diaDeEntrada.get(a.id) ?? '';
       const ultimo = grupos[grupos.length - 1];
       if (ultimo?.dia === dia) ultimo.amostras.push(a);
       else grupos.push({ dia, amostras: [a] });
     }
     return grupos;
-  }, [visiveis, entrada]);
+  }, [visiveis, diaDeEntrada]);
 
   const escolhidas = visiveis.filter((a) => selecionadas.has(a.id));
   const paraImprimir = escolhidas.length > 0 ? escolhidas : visiveis;
@@ -206,7 +206,7 @@ export default function Etiquetas() {
         <CabecalhoPagina
           eyebrow="Recepção"
           titulo="Etiquetas"
-          descricao="Protocolo em Code128 para o leitor da bancada casar a amostra sozinho. Separadas por dia de entrada, na ordem em que chegaram; as já impressas ficam em verde."
+          descricao="Protocolo em Code128 para o leitor da bancada casar a amostra sozinho. Separadas por dia de entrada, na sequência do número; as já impressas ficam em verde."
           acoes={
             <Button onClick={imprimir} disabled={paraImprimir.length === 0}>
               <Printer className="h-4 w-4" />

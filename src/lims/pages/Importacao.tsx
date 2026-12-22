@@ -35,6 +35,7 @@ import { BarraFixa, CabecalhoPagina, Indicador, Pilula, Secao, Segmentos, Vazio 
 import type { TomStatus } from '../components/primitivos';
 import { SelecaoBusca } from '../components/SelecaoBusca';
 import { opcoesClientesAtivos } from '../lib/clientes';
+import { montarProtocolo, proximaSequenciaProtocolo, proximoNumeroPedido } from '../lib/numeracao';
 import type { Amostra, Ensaio, Importacao as RegistroImportacao, LoteRecepcao, Parametro } from '../types';
 
 type Fluxo = 'amostras' | 'resultados';
@@ -731,12 +732,15 @@ function ImportarAmostras() {
     const agora = new Date();
     const prazo = new Date(agora);
     prazo.setDate(prazo.getDate() + pacote.prazoDias);
-    const ano = String(agora.getFullYear()).slice(2);
-    const base = estado.amostras.length + 30_000;
+    /* Pedido e amostras continuam a sequência do balcão. A linha que já
+       traz protocolo fica com ele; as outras seguem depois do maior do
+       ano, contando também os que vieram na planilha. */
+    const trazidos = aceitas.flatMap((l) => (l.dados.protocolo ? [l.dados.protocolo] : []));
+    let proxima = proximaSequenciaProtocolo([...estado.amostras.map((a) => a.protocolo), ...trazidos], agora.getFullYear());
 
     const lote: LoteRecepcao = {
       id: `rec-imp-${Date.now()}`,
-      numero: `REC-${agora.getFullYear()}-${String(700 + estado.lotesRecepcao.length).padStart(4, '0')}`,
+      numero: proximoNumeroPedido(estado.lotesRecepcao.map((l) => l.numero), agora.getFullYear()),
       clienteId: cliente.id,
       dataRecepcao: agora.toISOString(),
       recebidoPorId: usuario.id,
@@ -747,7 +751,7 @@ function ImportarAmostras() {
 
     const novasAmostras: Amostra[] = aceitas.map((l, i) => ({
       id: `am-imp-${Date.now()}-${i}`,
-      protocolo: l.dados.protocolo ?? `${ano}.${String(base + i).padStart(6, '0')}`,
+      protocolo: l.dados.protocolo ?? montarProtocolo(agora.getFullYear(), proxima++),
       loteRecepcaoId: lote.id,
       clienteId: cliente.id,
       grupoId: pacote.grupoId,

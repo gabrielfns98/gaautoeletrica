@@ -14,7 +14,7 @@ import {
   tabelasRecomendacao, tiposAnalise, tiposEquipamento,
 } from './catalogo';
 import {
-  amostras, ensaios, equipamentos, laudos, resultadosProficiencia,
+  amostras, ensaios, equipamentos, laudos, lotesRecepcao, resultadosProficiencia,
   rodadasProficiencia, verificacoesEquipamento,
 } from './demonstracao';
 import { deRecomendacaoCultura, paraRecomendacaoCultura } from './mapas';
@@ -73,6 +73,47 @@ describe('amostras', () => {
 /* SB, CTC, V%, m%, o H+Al pela tabela do SMP e o silte são do sistema,
    não do sorteio: quem confere à mão (Ca + Mg + K/391) tem de achar o
    mesmo número que a tela mostra. */
+/* O João abriu as Etiquetas e o dia vinha 016174, 016175… e depois
+   016139: o número saía da ordem do laço, e a data de chegada era
+   sorteada. No balcão, o número segue a chegada. */
+describe('numeração em sequência', () => {
+  const sequencia = (numero: string) => Number(numero.replace(/^.*[.-]/, ''));
+
+  it('pedido mais novo tem número maior, sem pular', () => {
+    lotesRecepcao.forEach((l, i) => {
+      if (i === 0) return;
+      const anterior = lotesRecepcao[i - 1];
+      expect(sequencia(l.numero), l.numero).toBe(sequencia(anterior.numero) + 1);
+      expect(Date.parse(l.dataRecepcao), l.numero).toBeGreaterThanOrEqual(Date.parse(anterior.dataRecepcao));
+    });
+  });
+
+  it('amostras numeradas na ordem de chegada, sem pular, e listadas assim', () => {
+    amostras.forEach((a, i) => {
+      if (i === 0) return;
+      const anterior = amostras[i - 1];
+      expect(sequencia(a.protocolo), a.protocolo).toBe(sequencia(anterior.protocolo) + 1);
+      expect(Date.parse(a.dataRecepcao), a.protocolo).toBeGreaterThanOrEqual(Date.parse(anterior.dataRecepcao));
+    });
+  });
+
+  it('as amostras de um pedido ficam juntas na sequência', () => {
+    const porPedido = new Map<string, number[]>();
+    for (const a of amostras) porPedido.set(a.loteRecepcaoId, [...(porPedido.get(a.loteRecepcaoId) ?? []), sequencia(a.protocolo)]);
+    for (const [pedido, numeros] of porPedido) {
+      expect(Math.max(...numeros) - Math.min(...numeros) + 1, pedido).toBe(numeros.length);
+    }
+  });
+
+  it('ensaios listados na sequência da amostra', () => {
+    const posicao = new Map(amostras.map((a, i) => [a.id, i]));
+    ensaios.forEach((e, i) => {
+      if (i === 0) return;
+      expect(posicao.get(e.amostraId)!).toBeGreaterThanOrEqual(posicao.get(ensaios[i - 1].amostraId)!);
+    });
+  });
+});
+
 describe('calculados da demonstração', () => {
   const parametroPorId = new Map(parametros.map((p) => [p.id, p]));
   const porAmostra = new Map<string, typeof ensaios>();

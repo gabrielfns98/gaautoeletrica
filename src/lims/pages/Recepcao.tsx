@@ -20,6 +20,7 @@ import { data as fData, dataHora, moeda, tempoRelativo } from '../lib/format';
 import { BarraFiltros, CabecalhoPagina, Pilula, Secao, SemPermissao, Tabela, Vazio, filtrar } from '../components/primitivos';
 import type { Amostra, Cliente, Ensaio, GrupoAnaliseId, LoteRecepcao, Prioridade } from '../types';
 import { opcaoDeCliente } from '../lib/clientes';
+import { montarProtocolo, proximaSequenciaProtocolo, proximoNumeroPedido } from '../lib/numeracao';
 import { SelecaoBusca, type OpcaoBusca } from '../components/SelecaoBusca';
 import { ComprovantePedido } from './recepcao/ComprovantePedido';
 import { ClienteRapido } from './recepcao/ClienteRapido';
@@ -103,12 +104,13 @@ export default function Recepcao() {
     const agora = new Date();
     const prazo = new Date(agora);
     prazo.setDate(prazo.getDate() + grupo.prazoPadraoDias);
-    const ano = String(agora.getFullYear()).slice(2);
-    const base = estado.amostras.length + 20_000;
+    /* Pedido e amostras continuam a sequência do balcão: o próximo
+       número é o que vem depois do maior do ano. */
+    const primeira = proximaSequenciaProtocolo(estado.amostras.map((a) => a.protocolo), agora.getFullYear());
 
     const lote: LoteRecepcao = {
       id: `rec-${Date.now()}`,
-      numero: `REC-${agora.getFullYear()}-${String(900 + estado.lotesRecepcao.length).padStart(4, '0')}`,
+      numero: proximoNumeroPedido(estado.lotesRecepcao.map((l) => l.numero), agora.getFullYear()),
       clienteId: cliente.id,
       dataRecepcao: agora.toISOString(),
       recebidoPorId: usuario.id,
@@ -120,7 +122,7 @@ export default function Recepcao() {
 
     const novasAmostras: Amostra[] = Array.from({ length: quantidade }, (_, i) => ({
       id: `am-${Date.now()}-${i}`,
-      protocolo: `${ano}.${String(base + i).padStart(6, '0')}`,
+      protocolo: montarProtocolo(agora.getFullYear(), primeira + i),
       loteRecepcaoId: lote.id,
       clienteId: cliente.id,
       grupoId,
