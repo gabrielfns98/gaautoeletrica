@@ -457,6 +457,23 @@ html.bancada {
     border: 0 !important;
     box-shadow: none !important;
     background: #fff !important;
+    /* A reimpressão avulsa monta a etiqueta num invólucro invisível na
+       tela; no papel ele tem de aparecer. */
+    opacity: 1 !important;
+    visibility: visible !important;
+  }
+
+  /**
+   * Em cada nível do caminho até a folha, o que está do lado e não
+   * contém folha nenhuma some também. Só o nível do `body` não bastava:
+   * a barra de cima do sistema fica dentro da casca, ao lado da página,
+   * e saía no papel por cima da primeira etiqueta, cobrindo o cliente e
+   * o código de barras. Na reimpressão avulsa, a ficha da amostra
+   * inteira saía junto com a etiqueta.
+   */
+  body :has(.folha-laudo, .folha-etiquetas, .folha-protocolo, .folha-planilha)
+    > :not(:has(.folha-laudo, .folha-etiquetas, .folha-protocolo, .folha-planilha)):not(.folha-laudo, .folha-etiquetas, .folha-protocolo, .folha-planilha) {
+    display: none !important;
   }
 
   /* O fundo da tela não vai ao papel: com "gráficos de plano de fundo"
@@ -518,9 +535,13 @@ html.bancada {
     padding: 0 !important;
   }
 
+  /* No fluxo, do topo da folha para baixo, linha colada na linha: com
+     `absolute` e `inset: 0` a grade esticava até o pé da página, e
+     duas linhas de etiqueta saíam uma no topo e outra no meio da folha,
+     fora do lugar das etiquetas do papel. */
   .folha-etiquetas {
-    position: absolute;
-    inset: 0;
+    position: static;
+    align-content: start;
     margin: 0;
     padding: 0;
     gap: 0;

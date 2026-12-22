@@ -23,6 +23,7 @@ import { Label } from '@/components/ui/label';
 
 import { useAcoes, useBancada } from '../data/store';
 import { Etiqueta, FORMATOS_ETIQUETA } from '../components/Etiqueta';
+import { dadosDaEtiqueta } from '../lib/dadosEtiqueta';
 import type { FormatoEtiqueta } from '../components/Etiqueta';
 import { CabecalhoPagina, BarraFiltros, Secao, Segmentos, Vazio, filtrar } from '../components/primitivos';
 import { SelecaoBusca, type OpcaoBusca } from '../components/SelecaoBusca';
@@ -95,6 +96,11 @@ export default function Etiquetas() {
     () => new Map(estado.grupos.map((g) => [g.id, g])),
     [estado.grupos],
   );
+  const loteRecepcaoPorId = useMemo(
+    () => new Map(estado.lotesRecepcao.map((l) => [l.id, l])),
+    [estado.lotesRecepcao],
+  );
+  const indices = { clientePorId, grupoPorId, loteRecepcaoPorId };
 
   /* Dia de entrada calculado uma vez: a ordenação compara milhares de
      pares e formatar data em cada comparação pesa. */
@@ -401,13 +407,7 @@ export default function Etiquetas() {
                             ? <span className="font-medium text-emerald-700">✓ impressa {quandoImpressa(a.etiquetaImpressaEm as string)}</span>
                             : <span className="text-neutral-500">a imprimir</span>}
                         </span>
-                        <Etiqueta
-                          amostra={a}
-                          cliente={clientePorId.get(a.clienteId)?.nome ?? ''}
-                          grupo={grupoPorId.get(a.grupoId)?.abreviacao ?? ''}
-                          altura={medidas.altura}
-                          barras={medidas.barras}
-                        />
+                        <Etiqueta amostra={a} dados={dadosDaEtiqueta(a, indices)} formato={formato} />
                       </div>
                     );
                   }))}
@@ -426,14 +426,7 @@ export default function Etiquetas() {
         aria-hidden
       >
         {paraImprimir.flatMap((a) => Array.from({ length: porAmostra }, (_, i) => (
-          <Etiqueta
-            key={`${a.id}-${i}`}
-            amostra={a}
-            cliente={clientePorId.get(a.clienteId)?.nome ?? ''}
-            grupo={grupoPorId.get(a.grupoId)?.abreviacao ?? ''}
-            altura={medidas.altura}
-            barras={medidas.barras}
-          />
+          <Etiqueta key={`${a.id}-${i}`} amostra={a} dados={dadosDaEtiqueta(a, indices)} formato={formato} />
         )))}
       </div>
     </>

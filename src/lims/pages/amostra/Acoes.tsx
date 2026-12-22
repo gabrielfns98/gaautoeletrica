@@ -29,6 +29,7 @@ import { useAcoes, useBancada, useIndices } from '../../data/store';
 import { Pilula } from '../../components/primitivos';
 import { SelecaoBusca } from '../../components/SelecaoBusca';
 import { FolhaEtiquetaAvulsa } from '../../components/Etiqueta';
+import { dadosDaEtiqueta } from '../../lib/dadosEtiqueta';
 import { dataISOLocal } from '../../lib/format';
 import type { Amostra, Prioridade } from '../../types';
 
@@ -39,7 +40,7 @@ export function AcoesAmostra({ amostra }: { amostra: Amostra }) {
   const [aberta, setAberta] = useState<Aberta>(null);
   const [imprimindo, setImprimindo] = useState(false);
 
-  const { clientePorId, grupoPorId } = useIndices();
+  const indices = useIndices();
 
   const podeEditar = pode('amostras:editar');
   const encerrada = amostra.status === 'cancelada' || amostra.status === 'liberada';
@@ -86,11 +87,7 @@ export function AcoesAmostra({ amostra }: { amostra: Amostra }) {
 
       {imprimindo && (
         <div className="pointer-events-none absolute left-0 top-0 opacity-0">
-          <FolhaEtiquetaAvulsa
-            amostra={amostra}
-            cliente={clientePorId.get(amostra.clienteId)?.nome ?? ''}
-            grupo={grupoPorId.get(amostra.grupoId)?.abreviacao ?? ''}
-          />
+          <FolhaEtiquetaAvulsa amostra={amostra} dados={dadosDaEtiqueta(amostra, indices)} />
         </div>
       )}
 
