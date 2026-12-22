@@ -398,6 +398,21 @@ await foto('arquivo');
 /* ---------- Gestão e controle ---------- */
 await menu('Qualidade');
 await foto('qualidade');
+/* O slide de qualidade mostra a aba de proficiência. A explicação do viés
+   cita a carta de Levey-Jennings, que saiu da apresentação a pedido. */
+await p.getByRole('button', { name: /^Proficiência$/ })
+  .or(p.getByRole('radio', { name: /^Proficiência$/ }))
+  .or(p.getByRole('tab', { name: /^Proficiência$/ }))
+  .first().click();
+await espera(1200);
+await p.evaluate(() => window.scrollTo(0, 0));
+{
+  const citacao = p.getByText(/Levey-Jennings/);
+  if (await citacao.count()) await citacao.first().evaluate((el) => { el.style.display = 'none'; });
+}
+await p.mouse.move(5, 5);
+await espera(300);
+await foto('proficiencia');
 await menu('Equipamentos');
 await foto('equipamentos');
 await menu('Estoque');

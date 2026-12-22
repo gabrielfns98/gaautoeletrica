@@ -74,6 +74,10 @@ const COR = TEMA.colors;
 
 function lerContatos() {
   const arquivo = path.join(MARCA, 'contatos.js');
+  if (!fs.existsSync(arquivo)) {
+    console.warn('Sem contatos.js: o encerramento sai com os links da demonstração e das dúvidas.');
+    return null;
+  }
   const caixa = { window: {} };
   vm.runInNewContext(fs.readFileSync(arquivo, 'utf8'), caixa);
   return caixa.window.CONTATOS;
@@ -164,10 +168,18 @@ async function montar() {
   const DIREITA = LARGURA - MX;
 
   /* ---- Peças da marca ---- */
-  const logoDsm = await svgPng(fs.readFileSync(path.join(MARCA, 'logo-dsm-branco-recorte.svg')), 1200);
-  const logoDsmData = `image/png;base64,${logoDsm.toString('base64')}`;
-  const { width: lw, height: lh } = await sharp(logoDsm).metadata();
-  const proporcaoLogo = lw / lh;
+  /* Sem a logo (ela fica fora do repositório), o nome da DSM vai em texto. */
+  const arquivoLogo = path.join(MARCA, 'logo-dsm-branco-recorte.svg');
+  let logoDsmData = null;
+  let proporcaoLogo = 1;
+  if (fs.existsSync(arquivoLogo)) {
+    const logoDsm = await svgPng(fs.readFileSync(arquivoLogo), 1200);
+    logoDsmData = `image/png;base64,${logoDsm.toString('base64')}`;
+    const { width: lw, height: lh } = await sharp(logoDsm).metadata();
+    proporcaoLogo = lw / lh;
+  } else {
+    console.warn('Sem a logo da DSM: o nome vai em texto.');
+  }
 
   // O selo do sistema: o trigo branco sobre o quadrado verde-água, como no menu.
   const trigo = Buffer.from((await icone('Wheat', COR.lt1, 2)).split(',')[1], 'base64');
@@ -216,7 +228,9 @@ async function montar() {
       { text: { text: 'Safra', options: { x: 1.36, y: 0.55, w: 1.3, h: 0.7, fontFace: TEMA.headFontFace, fontSize: 32, color: C.background1, valign: 'bottom', margin: 0 } } },
       { text: { text: 'LIMS', options: { x: 2.36, y: 0.95, w: 1.0, h: 0.26, fontSize: 13, bold: true, color: C.accent5, charSpacing: 3, valign: 'bottom', margin: 0 } } },
       { text: { text: 'Um software', options: { x: MX, y: 6.08, w: 3, h: 0.28, fontSize: 12, color: C.accent4, margin: 0 } } },
-      { image: { x: MX, y: 6.4, w: 0.62 * proporcaoLogo, h: 0.62, data: logoDsmData } },
+      logoDsmData
+        ? { image: { x: MX, y: 6.4, w: 0.62 * proporcaoLogo, h: 0.62, data: logoDsmData } }
+        : { text: { text: 'DSM Tecnologia Científica', options: { x: MX, y: 6.4, w: 6, h: 0.5, fontSize: 22, bold: true, color: C.background1, valign: 'middle', margin: 0 } } },
       {
         placeholder: {
           options: { name: 'title', type: 'title', x: MX, y: 1.9, w: 5.75, h: 2.3, fontSize: 40, bold: true, color: C.background1, valign: 'bottom', align: 'left', margin: 0 },
@@ -360,7 +374,7 @@ async function montar() {
     liberar: await moldura('liberar', 'liberar.png', TELA),
     laudo: await moldura('laudo', 'laudo.png', { largura: 1400, raio: 8, recorte: { left: 0, top: 0, width: 1588, height: 1700 }, desbotar: 260 }),
     arquivo: await moldura('arquivo', 'arquivo.png', TELA),
-    qualidade: await moldura('qualidade', 'qualidade.png', TELA),
+    proficiencia: await moldura('proficiencia', 'proficiencia.png', TELA),
     miniPainel: await moldura('mini-painel', 'painel.png', { ...MINI, recorte: RECORTE_CONTEUDO }),
     miniClientes: await moldura('mini-clientes', 'clientes.png', { ...MINI, recorte: RECORTE_CONTEUDO }),
     miniEquipamentos: await moldura('mini-equipamentos', 'equipamentos.png', { ...MINI, recorte: RECORTE_CONTEUDO }),
@@ -663,7 +677,7 @@ async function montar() {
     alt: 'Tela de etiquetas com código de barras',
     lado: 'esquerda',
     lista: [
-      { icone: 'CalendarDays', titulo: 'Separadas por dia', texto: 'As amostras aparecem pelo dia de entrada, na ordem em que chegaram.' },
+      { icone: 'CalendarDays', titulo: 'Separadas por dia', texto: 'As amostras aparecem pelo dia de entrada, na sequência do número.' },
       { icone: 'CheckCheck', titulo: 'Escolhe o que imprimir', texto: 'Marca as amostras e imprime de 1 a 4 etiquetas para cada uma.' },
       { icone: 'CircleCheck', titulo: 'Impressa fica verde', texto: 'Com a data e a hora: dá para ver o que já saiu e o que falta.' },
       { icone: 'ScanBarcode', titulo: 'É só bipar', texto: 'O leitor bipa a etiqueta em Resultados e no Arquivo e acha a amostra.' },
@@ -671,7 +685,7 @@ async function montar() {
     notas: [
       'Cada amostra recebe a sua etiqueta, com o número em código de barras.',
       '',
-      'A tela separa as amostras por dia de entrada, na ordem em que chegaram. A pessoa marca as que quer e imprime de uma a quatro etiquetas por amostra: uma vai no saco, outra no copo da bancada e outra na caixa do arquivo.',
+      'A tela separa as amostras por dia de entrada, na sequência do número. A pessoa marca as que quer e imprime de uma a quatro etiquetas por amostra: uma vai no saco, outra no copo da bancada e outra na caixa do arquivo.',
       '',
       'A etiqueta impressa fica verde, com a data e a hora da impressão [mostre as verdes na tela], e um clique seleciona só as que faltam. Assim ninguém imprime em dobro nem esquece amostra. Funciona em folha A4, de 3×8 ou 2×7, ou em impressora térmica de 50×25 mm.',
       '',
@@ -897,23 +911,17 @@ async function montar() {
 
   {
     const s = novo('CONTEUDO', 'Gestão e controle');
-    cabecalho(s, 'QUALIDADE ANALÍTICA', 'A bancada estável e certa',
-      'Os dois controles que a acreditação cobra, acompanhados no próprio sistema.');
-    imagem(s, img.qualidade, MX, TOPO, LARGURA_TELA, 'Carta de controle de Levey-Jennings');
+    /* Sem a carta de Levey-Jennings: a parte do controle interno saiu da
+       apresentação a pedido, e o slide fica com a proficiência. */
+    cabecalho(s, 'QUALIDADE ANALÍTICA', 'A bancada conferida por fora',
+      'O ensaio de proficiência que a acreditação cobra, acompanhado no próprio sistema.');
+    imagem(s, img.proficiencia, MX, TOPO, LARGURA_TELA, 'Proficiência interlaboratorial');
     const x = MX + LARGURA_TELA + 0.45;
     const w = DIREITA - x;
     const h = (ALTURA - 0.3) / 2;
     const blocos = [
-      {
-        icone: 'Activity', titulo: 'Controle interno', sub: 'A bancada está estável?',
-        texto: [
-          { text: 'Carta de Levey-Jennings do material de referência, com as regras de Westgard: 1', options: {} },
-          { text: '3s', options: { subscript: true } }, { text: ', 2', options: {} }, { text: '2s', options: { subscript: true } },
-          { text: ', R', options: {} }, { text: '4s', options: { subscript: true } }, { text: ', 4', options: {} }, { text: '1s', options: { subscript: true } },
-          { text: ' e 10', options: {} }, { text: 'x', options: { subscript: true } }, { text: '.', options: {} },
-        ],
-      },
       { icone: 'Target', titulo: 'Proficiência', sub: 'A bancada está certa?', texto: "Rodadas interlaboratoriais (PAQLF/Embrapa, IAC) com z, z' e En calculados para cada ensaio." },
+      { icone: 'TrendingUp', titulo: 'Viés do método', sub: 'O erro se repete?', texto: 'Três rodadas seguidas do mesmo lado do valor designado acusam o viés, ensaio por ensaio.' },
     ];
     for (const [i, b] of blocos.entries()) {
       const y = TOPO + i * (h + 0.3);
@@ -925,8 +933,6 @@ async function montar() {
     }
     s.addNotes([
       'Além do fluxo da amostra, o sistema cuida da qualidade analítica, que é o que a acreditação cobra.',
-      '',
-      'O controle interno usa a carta de Levey-Jennings do material de referência com as regras de Westgard. Ele responde: a bancada está estável?',
       '',
       'A proficiência registra as rodadas interlaboratoriais — PAQLF da Embrapa, IAC — e calcula o z-score de cada ensaio: até 2 é satisfatório, entre 2 e 3 questionável, a partir de 3 insatisfatório. Três rodadas seguidas do mesmo lado do valor designado acusam viés do método. Ele responde: a bancada está certa?',
     ].join('\n'));
@@ -1149,10 +1155,14 @@ async function montar() {
     s.addText('Perguntas?', { placeholder: 'title' });
     s.addText('Fico à disposição. A demonstração continua aberta para vocês testarem com calma.', { placeholder: 'chamada' });
     const linhas = [
-      { icone: 'Phone', texto: contatos.telefone },
-      { icone: 'Mail', texto: contatos.email, link: `mailto:${contatos.email}` },
-      { icone: 'Globe', texto: contatos.site, link: `https://${contatos.site}` },
+      ...(contatos ? [
+        { icone: 'Phone', texto: contatos.telefone },
+        { icone: 'Mail', texto: contatos.email, link: `mailto:${contatos.email}` },
+        { icone: 'Globe', texto: contatos.site, link: `https://${contatos.site}` },
+      ] : []),
       { icone: 'MonitorPlay', texto: LINK_DEMO, link: `https://${LINK_DEMO}`, nota: 'demonstração' },
+      // Sem os contatos (fora do repositório), entra o link das dúvidas.
+      ...(contatos ? [] : [{ icone: 'CircleHelp', texto: `${LINK_DEMO}/duvidas`, link: `https://${LINK_DEMO}/duvidas`, nota: 'dúvidas' }]),
     ];
     for (const [i, l] of linhas.entries()) {
       const y = 2.75 + i * 0.78;
@@ -1171,11 +1181,14 @@ async function montar() {
       { text: '  LIMS', options: { fontSize: 18, bold: true, color: C.accent5, charSpacing: 3 } },
     ], { x: xm + 1.12, y: 2.82, w: 3.4, h: 1.06, valign: 'middle' });
     texto(s, 'Um software', { x: xm, y: 4.5, w: 3, h: 0.3, fontSize: 13, color: C.accent4 });
-    s.addImage({ data: logoDsmData, x: xm, y: 4.86, w: 0.9 * proporcaoLogo, h: 0.9, altText: 'DSM Tecnologia Científica' });
+    if (logoDsmData) s.addImage({ data: logoDsmData, x: xm, y: 4.86, w: 0.9 * proporcaoLogo, h: 0.9, altText: 'DSM Tecnologia Científica' });
+    else texto(s, 'DSM Tecnologia Científica', { x: xm, y: 4.86, w: 4.4, h: 0.6, fontSize: 24, bold: true, color: C.background1, valign: 'middle' });
     s.addNotes([
       'Obrigado! Fico à disposição para perguntas.',
       '',
-      'O endereço da demonstração continua aberto para vocês testarem com calma, e os nossos contatos estão na tela.',
+      contatos
+        ? 'O endereço da demonstração continua aberto para vocês testarem com calma, e os nossos contatos estão na tela.'
+        : 'O endereço da demonstração continua aberto para vocês testarem com calma, e a página de dúvidas também.',
       '',
       '[Antes de encerrar, combine o próximo passo: data do levantamento ou o envio da proposta.]',
     ].join('\n'));
