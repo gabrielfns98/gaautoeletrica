@@ -114,6 +114,28 @@ describe('numeração em sequência', () => {
   });
 });
 
+describe('nome da amostra no pedido', () => {
+  const porPedido = new Map<string, typeof amostras>();
+  for (const a of amostras) porPedido.set(a.loteRecepcaoId, [...(porPedido.get(a.loteRecepcaoId) ?? []), a]);
+
+  it('fora solo e folha, um nome só por pedido, numerado em sequência', () => {
+    let conferidos = 0;
+    for (const [pedido, lista] of porPedido) {
+      if (lista[0].grupoId === 'solo' || lista[0].grupoId === 'foliar') continue;
+      const prefixo = lista[0].identificacaoCampo.replace(/ \d+$/, '');
+      lista.forEach((a, i) => expect(a.identificacaoCampo, pedido).toBe(`${prefixo} ${i + 1}`));
+      conferidos += 1;
+    }
+    expect(conferidos).toBeGreaterThan(0);
+  });
+
+  it('solo traz o mesmo talhão da ficha', () => {
+    const solo = amostras.filter((a) => a.grupoId === 'solo');
+    expect(solo.length).toBeGreaterThan(0);
+    for (const a of solo) expect(a.identificacaoCampo, a.protocolo).toBe(`${a.fazenda} / ${a.talhao}`);
+  });
+});
+
 describe('calculados da demonstração', () => {
   const parametroPorId = new Map(parametros.map((p) => [p.id, p]));
   const porAmostra = new Map<string, typeof ensaios>();

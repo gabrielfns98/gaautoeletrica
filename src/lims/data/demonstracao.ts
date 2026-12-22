@@ -456,6 +456,13 @@ function sortearStatus(diasDesdeRecepcao: number, prazoDias: number): StatusAmos
  * produzia etiqueta de fertilizante para empresa de saneamento, e quem
  * conhece o ramo vê na hora.
  */
+/* Água se identifica pelo ponto de coleta; produto, pelo lote. */
+const PREFIXO_DO_NOME: Partial<Record<GrupoAnaliseId, string>> = {
+  'agua-efluentes': 'Ponto',
+  fertilizantes: 'Lote', 'corretivos-agricolas': 'Lote', gesso: 'Lote',
+  'compostos-organicos': 'Lote', 'produtos-biologicos': 'Lote', sementes: 'Lote',
+};
+
 const GRUPOS_POR_SEGMENTO: Record<string, GrupoAnaliseId[]> = {
   Usina: ['solo', 'solo', 'foliar', 'derivados-cana', 'derivados-cana', 'corretivos-agricolas', 'seiva'],
   'Produtor rural': ['solo', 'solo', 'solo', 'foliar', 'nematoides', 'corretivos-agricolas', 'seiva'],
@@ -931,8 +938,22 @@ for (let l = 0; l < 210; l++) {
   let seq = 14_200;
   porChegada.forEach(({ lote }, n) => {
     lote.numero = montarNumeroPedido(HOJE.getFullYear(), 820 + n);
-    for (const a of doPedido.get(lote.id) ?? []) a.protocolo = montarProtocolo(HOJE.getFullYear(), ++seq);
+    (doPedido.get(lote.id) ?? []).forEach((a, i) => {
+      a.protocolo = montarProtocolo(HOJE.getFullYear(), ++seq);
+      a.identificacaoCampo = nomeNoPedido(a, i + 1);
+    });
   });
+}
+
+/* O nome que o cliente dá à amostra, o que vem escrito no frasco ou no
+   saco. O sorteio do laço misturava "Amostra 21", "Ponto 45" e "Lote 27"
+   no mesmo pedido; o cliente usa um nome só, numerado em sequência. Solo
+   sai como fazenda / talhão, com o mesmo talhão da ficha da amostra. O
+   sorteio continua no laço para não mudar o resto da demonstração. */
+function nomeNoPedido(a: Amostra, n: number): string {
+  if (a.grupoId === 'foliar') return a.identificacaoCampo;
+  if (a.grupoId === 'solo') return a.fazenda && a.talhao ? `${a.fazenda} / ${a.talhao}` : a.identificacaoCampo;
+  return `${PREFIXO_DO_NOME[a.grupoId] ?? 'Amostra'} ${n}`;
 }
 
 
