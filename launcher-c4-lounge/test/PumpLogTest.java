@@ -50,6 +50,16 @@ public class PumpLogTest {
         odd.add(new PumpLog.Fill(2, 10010, 40, true, Fuel.GASOLINE));
         check("média impossível (0,25 km/L) é ignorada", odd.lastTank() == null);
 
+        // km desde o tanque cheio que começou o tanque do computador de bordo (para calibrar pela bomba).
+        PumpLog k = new PumpLog();
+        k.add(new PumpLog.Fill(1000, 50000, 45, true, Fuel.ETHANOL));
+        check("km desde o tanque cheio anterior", near(k.kmSinceFull(50400, 1000), 400));
+        check("tanque do app começou em outro abastecimento: não sabe", Double.isNaN(k.kmSinceFull(50400, 999999)));
+        k.add(new PumpLog.Fill(2000, Double.NaN, 20, false, Fuel.ETHANOL));
+        check("último foi parcial: não sabe", Double.isNaN(k.kmSinceFull(50400, 2000)));
+        k.add(new PumpLog.Fill(3000, 50500, 30, true, Fuel.ETHANOL));
+        check("km menor que o do último: não sabe", Double.isNaN(k.kmSinceFull(50400, 3000)));
+
         if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
         System.out.println("BOMBA OK");
     }

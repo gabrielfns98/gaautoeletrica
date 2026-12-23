@@ -762,9 +762,9 @@ public class ObdActivity extends Activity {
                 ? "Sem OBD2, o app mede o consumo na bomba: toda vez que abastecer, encha o tanque até o "
                 + "automático e informe os km do painel e os litros. A partir do segundo tanque cheio aparece "
                 + "a média real (km rodados ÷ litros que entraram)."
-                : "Escolha o que você colocou no tanque. Para deixar o consumo mais preciso, encha o tanque "
-                + "até o automático da bomba e informe os litros: o app compara com o que ele estimou e se ajusta. "
-                + "Funciona melhor se o abastecimento anterior também foi de tanque cheio.");
+                : "Escolha o que você colocou no tanque. Para deixar o consumo certo, encha o tanque até o "
+                + "automático da bomba e informe os km do painel e os litros: no tanque cheio seguinte o app "
+                + "compara com a média real da bomba e se corrige sozinho.");
         help.setTextColor(Ui.TEXT_DIM);
         help.setTextSize(Ui.t(15));
         box.addView(help);
@@ -821,12 +821,15 @@ public class ObdActivity extends Activity {
                         prefs.setFuelType(type);
                         long now = System.currentTimeMillis();
                         boolean wasFull = prefs.tankStartedFull();
-                        double[] cal = store.refuel(prefs, l, full.isChecked(), type, now);
-                        double ratio = cal[0];
-                        if (l > 0) store.addRefuel(now, l, l * prefs.price(type));
                         // Consumo na bomba: km do painel + litros.
                         double km = parseKm(odo.getText().toString());
                         boolean kmOk = pump.odoOk(km);
+                        // km do painel desde o tanque cheio anterior: calibra pela média real da bomba.
+                        double odoKm = kmOk ? pump.kmSinceFull(km, store.tankSnapshot().startedAt) : Double.NaN;
+                        double[] cal = store.refuel(prefs, l, full.isChecked(), type, now, odoKm);
+                        double ratio = cal[0];
+                        boolean byKm = cal[2] > 0;
+                        if (l > 0) store.addRefuel(now, l, l * prefs.price(type));
                         String pumpMsg = null;
                         if (!Double.isNaN(km) && !kmOk) {
                             pumpMsg = "O km do painel tem que ser maior que o do último abastecimento ("
@@ -854,9 +857,14 @@ public class ObdActivity extends Activity {
                         String msg;
                         if (!Double.isNaN(ratio)) {
                             int diff = (int) Math.round((ratio - 1) * 100);
+                            // ratio > 1: entrou mais combustível que o estimado, o km/L do app estava alto.
                             msg = diff == 0 ? "Estimativa certinha! Calibração mantida."
-                                    : "Calibrado: a estimativa estava " + Math.abs(diff) + "% "
-                                    + (diff > 0 ? "abaixo" : "acima") + " do real.";
+                                    : "Calibrado" + (byKm ? " pela média da bomba" : "") + ": o app marcava "
+                                    + Math.abs(diff) + "% " + (diff > 0 ? "a mais" : "a menos")
+                                    + " de km/L que o real. Daqui pra frente já sai corrigido.";
+                        } else if (cal[3] > 0) {
+                            msg = "Abastecimento salvo. A calibração continua a que veio da média da bomba. "
+                                    + "Para conferir de novo, informe também os km do painel no próximo tanque cheio.";
                         } else if (l > 0 && !full.isChecked()) {
                             msg = "Abastecimento salvo. A calibração só é feita com o tanque cheio.";
                         } else if (l > 0 && !wasFull) {
@@ -864,8 +872,12 @@ public class ObdActivity extends Activity {
                                     + "(precisa de dois tanques cheios seguidos).";
                         } else if (l > 0 && !Double.isNaN(cal[1])) {
                             msg = "Abastecimento salvo. Não calibrei: entraram " + Ui.num(l, 1) + " L e o app estimou "
-                                    + Ui.num(l / cal[1], 1) + " L desde o último tanque cheio. Diferença grande demais "
-                                    + "(o app ficou desligado parte do tempo?).";
+                                    + Ui.num(l / cal[1], 1) + " L desde o último tanque cheio. "
+                                    + (Double.isNaN(odoKm)
+                                    ? "Para corrigir uma diferença grande assim, informe também os km do painel "
+                                    + "nos dois tanques cheios: aí eu comparo com a média real da bomba."
+                                    : "Diferença grande demais: confira os km e os litros (o app ficou desligado "
+                                    + "boa parte do caminho?).");
                         } else if (l > 0) {
                             msg = "Tanque zerado. Para calibrar é preciso ter rodado com pelo menos 5 L estimados.";
                         } else {
@@ -1048,12 +1060,15 @@ public class ObdActivity extends Activity {
     private void confirmResetCalibration() {
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Calibração")
-                .setMessage("A calibração é ajustada sozinha quando você informa os litros em ABASTECI. "
+                .setMessage("A calibração é ajustada sozinha quando você informa os km do painel e os litros "
+                        + "em ABASTECI, com o tanque cheio. "
                         + "Quer voltar os dois combustíveis para 100%?")
                 .setPositiveButton("VOLTAR PARA 100%", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         prefs.setCalibration(Fuel.GASOLINE, 1);
                         prefs.setCalibration(Fuel.ETHANOL, 1);
+                        prefs.setCalFromPump(Fuel.GASOLINE, false);
+                        prefs.setCalFromPump(Fuel.ETHANOL, false);
                         showSettings();
                     }
                 })

@@ -63,6 +63,24 @@ final class Fuel {
         return r >= 0.75 && r <= 1.33 ? r : Double.NaN;
     }
 
+    /** Limites da calibração quando ela vem da média da bomba (km do painel): corrige até 2x. */
+    static final double CAL_MIN = 0.5, CAL_MAX = 2.0;
+
+    /**
+     * Correção pela média da bomba, entre dois tanques cheios com o km do painel: litros por km de
+     * verdade (litros que couberam ÷ km do painel) ÷ litros por km que o app estimou nos km que ele
+     * acompanhou pelo OBD2. Por comparar médias, vale mesmo se o app ficou desligado em parte do
+     * caminho (precisa ter acompanhado pelo menos metade). Diferença acima de 2x quase sempre é km
+     * ou litros digitados errado: aí não mexe (NaN).
+     */
+    static double calibrationRatioByKm(double realLiters, double odoKm, double estLiters, double obdKm) {
+        if (!(realLiters >= 10) || !(odoKm >= 60) || !(obdKm >= 30) || !(estLiters >= 3)) return Double.NaN;
+        double coverage = obdKm / odoKm;
+        if (coverage < 0.5 || coverage > 1.25) return Double.NaN;
+        double r = (realLiters / odoKm) / (estLiters / obdKm);
+        return r >= 0.5 && r <= 2.0 ? r : Double.NaN;
+    }
+
     /** Calibração "estragada" por um abastecimento antigo (antes da 2.9.17 o limite era 60%–160%). */
     static boolean suspiciousCalibration(double cal) {
         return cal >= 1.4 || cal <= 0.7;

@@ -84,6 +84,19 @@ final class PumpLog {
         return Double.isNaN(last) || (odo > last && odo - last < 3000);
     }
 
+    /**
+     * km do painel rodados desde o abastecimento que começou o tanque atual do computador de bordo
+     * (o que começou em {@code tankStartedAt}), se ele foi de tanque cheio e teve o km informado.
+     * NaN se não der para saber.
+     */
+    double kmSinceFull(double odoNow, long tankStartedAt) {
+        if (fills.isEmpty() || Double.isNaN(odoNow)) return Double.NaN;
+        Fill last = fills.get(fills.size() - 1);
+        if (!last.full || Double.isNaN(last.odo) || Math.abs(last.at - tankStartedAt) > 120000) return Double.NaN;
+        double d = odoNow - last.odo;
+        return d > 0 ? d : Double.NaN;
+    }
+
     void add(Fill f) {
         fills.add(f);
         while (fills.size() > MAX) fills.remove(0);

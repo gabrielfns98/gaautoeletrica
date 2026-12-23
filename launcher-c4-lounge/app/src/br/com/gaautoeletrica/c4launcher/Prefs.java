@@ -307,6 +307,13 @@ final class Prefs {
         p.edit().putFloat(fuel == Fuel.ETHANOL ? "cal_eth" : "cal_gas", (float) v).apply();
     }
 
+    /** A calibração deste combustível veio da média da bomba (km do painel): só ela pode mudar de novo. */
+    boolean calFromPump(int fuel) { return p.getBoolean(fuel == Fuel.ETHANOL ? "cal_pump_eth" : "cal_pump_gas", false); }
+
+    void setCalFromPump(int fuel, boolean v) {
+        p.edit().putBoolean(fuel == Fuel.ETHANOL ? "cal_pump_eth" : "cal_pump_gas", v).apply();
+    }
+
     // ------------------------------------------------------------ manutenção
 
     Maint.Item[] maintItems() { return Maint.parse(p.getString("maint", null)); }

@@ -123,25 +123,42 @@ final class TripStore {
 
     /**
      * Novo abastecimento. Calibra o combustível que estava no tanque só quando este e o anterior
-     * foram de tanque cheio e os litros batem razoavelmente com a estimativa.
-     * @return {razão aplicada ou NaN, razão real/estimado ou NaN}
+     * foram de tanque cheio. Com o km do painel nos dois, compara a média real da bomba com a do app
+     * e corrige até 2x; sem ele, compara os litros e só aceita diferença de até ~33%.
+     * @param odoKm km do painel rodados desde o tanque cheio anterior (NaN se não informados)
+     * @return {fator aplicado ou NaN, razão real/estimado em litros ou NaN, 1 se foi pela média da bomba,
+     *          1 se só vieram os litros e a calibração (que veio da bomba) ficou como estava}
      */
-    synchronized double[] refuel(Prefs prefs, double realLiters, boolean full, int newFuel, long now) {
+    synchronized double[] refuel(Prefs prefs, double realLiters, boolean full, int newFuel, long now, double odoKm) {
         double applied = Double.NaN, raw = Double.NaN;
+        boolean byKm = false, keptPump = false;
         int oldFuel = tank.fuelType;
         if (full && realLiters > 0 && tank.liters >= 5) raw = realLiters / tank.liters;
-        double ratio = Fuel.calibrationRatio(full ? realLiters : 0, tank.liters);
-        if (!Double.isNaN(ratio) && prefs.tankStartedFull() && oldFuel != Fuel.AUTO) {
-            applied = ratio;
-            double cal = prefs.calibration(oldFuel) * ratio;
-            prefs.setCalibration(oldFuel, Math.max(0.7, Math.min(1.4, cal)));
+        if (full && prefs.tankStartedFull() && oldFuel != Fuel.AUTO) {
+            double ratio = Fuel.calibrationRatioByKm(realLiters, odoKm, tank.liters, tank.km);
+            byKm = !Double.isNaN(ratio);
+            if (!byKm) {
+                // Só os litros (sem o km do painel) erram quando o app ficou desligado parte do
+                // caminho: não mexem numa calibração que veio da média da bomba.
+                if (prefs.calFromPump(oldFuel)) keptPump = true;
+                else ratio = Fuel.calibrationRatio(realLiters, tank.liters);
+            }
+            if (!Double.isNaN(ratio)) {
+                double cur = prefs.calibration(oldFuel);
+                // Pela média da bomba pode ir até 2x; só pelos litros fica entre 70% e 140%.
+                double lo = byKm ? Fuel.CAL_MIN : 0.7, hi = byKm ? Fuel.CAL_MAX : 1.4;
+                double cal = Math.max(lo, Math.min(hi, cur * ratio));
+                prefs.setCalibration(oldFuel, cal);
+                if (byKm) prefs.setCalFromPump(oldFuel, true);
+                applied = cal / cur;
+            }
         }
         prefs.setTankStartedFull(full);
         tank = new Accum(now, newFuel);
         trip.fuelType = newFuel;
         dirty = true;
         save();
-        return new double[]{applied, raw};
+        return new double[]{applied, raw, byKm ? 1 : 0, keptPump ? 1 : 0};
     }
 
     /** Soma das viagens dos últimos {@code days} dias (inclui a atual): {km, litros}. */

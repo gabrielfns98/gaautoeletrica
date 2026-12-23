@@ -24,6 +24,19 @@ public class ObdEngineTest {
         check(Double.isNaN(Fuel.calibrationRatio(45, 15)), "calibração: tanque anterior não estava cheio, não mexe");
         check(Double.isNaN(Fuel.calibrationRatio(40, 3)), "calibração: estimativa pequena demais");
         check(Fuel.suspiciousCalibration(1.6) && !Fuel.suspiciousCalibration(1.1), "calibração de 160% é suspeita");
+        // Pela média da bomba (km do painel nos dois tanques cheios): o caso do C4 que marcava 8,3 km/L
+        // e fez 4,9 de verdade. 400 km no painel, 81,6 L na bomba; o app acompanhou 396 km e estimou 47,7 L.
+        double byKm = Fuel.calibrationRatioByKm(81.6, 400, 47.7, 396);
+        check(Math.abs(byKm - (81.6 / 400) / (47.7 / 396)) < 1e-9 && byKm > 1.6 && byKm < 1.8,
+                String.format("calibração pela bomba corrige 8,3 → 4,9 km/L (%.2fx)", byKm));
+        check(Double.isNaN(Fuel.calibrationRatio(81.6, 47.7)), "só pelos litros essa diferença não seria corrigida");
+        // App desligado em parte do caminho: compara médias, não litros totais.
+        double half = Fuel.calibrationRatioByKm(40, 400, 18, 240); // real 10 km/L; app 240 km com 18 L (13,3)
+        check(Math.abs(half - (40 / 400.0) / (18 / 240.0)) < 1e-9, String.format("app ligado em 60%% do caminho: %.2fx", half));
+        check(Double.isNaN(Fuel.calibrationRatioByKm(40, 400, 8, 120)), "app acompanhou menos da metade: não mexe");
+        check(Double.isNaN(Fuel.calibrationRatioByKm(80, 400, 18, 396)), "diferença acima de 2x (digitado errado?): não mexe");
+        check(Double.isNaN(Fuel.calibrationRatioByKm(5, 40, 3, 40)), "tanque curto demais: não mexe");
+        check(Double.isNaN(Fuel.calibrationRatioByKm(40, Double.NaN, 30, 300)), "sem o km do painel: não usa este jeito");
         double idleAir = Fuel.airFromMap(33, 750, 45, 1.997);
         double idleLph = Fuel.litersPerHour(idleAir, gas[0], gas[1], 0, 1, 1);
         System.out.printf("marcha lenta: VE %.2f, %.2f L/h%n", Fuel.ve(33), idleLph);
