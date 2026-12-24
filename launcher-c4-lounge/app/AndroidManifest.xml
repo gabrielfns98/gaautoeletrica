@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="br.com.gaautoeletrica.c4launcher"
-    android:versionCode="85"
-    android:versionName="2.9.62">
+    android:versionCode="86"
+    android:versionName="2.9.63">
 
     <uses-sdk android:minSdkVersion="19" android:targetSdkVersion="29" />
 
@@ -21,7 +21,8 @@
     <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
     <!-- Tela de manobra: imagem da câmera de ré dentro do app. -->
     <uses-permission android:name="android.permission.CAMERA" />
-    <!-- Abrir a tela de manobra sozinho ao engatar a ré (o usuário libera, se quiser). -->
+    <!-- Abrir sozinho (o usuário libera em "Sobrepor a outros apps"): o launcher quando a central
+         liga, em todas as edições; e a tela de manobra ao engatar a ré, só na de teste. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />

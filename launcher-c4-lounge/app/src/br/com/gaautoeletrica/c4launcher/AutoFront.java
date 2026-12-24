@@ -21,6 +21,10 @@ import android.provider.Settings;
  * uma tela do app já está na frente, nem se a pessoa já mexeu no launcher desde que a central
  * ligou. No Android 10 um app só abre uma tela sozinho com "Sobrepor a outros apps" liberado;
  * sem isso, guarda que não deu para avisar na próxima vez que o app abrir.
+ *
+ * Nunca vem por cima de uma câmera: se a central estiver mostrando a ré ou a câmera da frente
+ * (ex.: ligou o carro e já engatou a ré), espera a câmera fechar e só então vem, até 1 minuto
+ * depois de a central ligar.
  */
 final class AutoFront {
     private AutoFront() {}
@@ -30,6 +34,10 @@ final class AutoFront {
     static final long MIN_OFF_MS = 20000;
     /** Quanto esperar para ver se o launcher veio mesmo para a frente. */
     static final long CHECK_MS = 1500;
+    /** Até quanto tempo depois de a central ligar ainda vem, se estava esperando uma câmera fechar. */
+    static final long CAMERA_WAIT_MS = 60000;
+    /** Depois que a câmera fecha, espera a central trocar de tela antes de vir. */
+    static final long AFTER_CAMERA_MS = 1500;
 
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static long poweredAt = -1;   // elapsedRealtime de quando a central ligou
@@ -94,6 +102,7 @@ final class AutoFront {
             if (done != null) done.run();
             return;
         }
+        CameraInUse.watch(app); // para não vir por cima da câmera de ré
         final long at = SystemClock.elapsedRealtime();
         poweredAt = at;
         for (int k = 0; k < DELAYS_MS.length; k++) {
@@ -112,6 +121,10 @@ final class AutoFront {
     static void bringToFront(final Context c) {
         if (inFront() || touchedAt > poweredAt) return;
         if (!new Prefs(c).openOnPowerOn()) return;
+        if (CameraInUse.any()) {
+            afterCamera(c, poweredAt);
+            return;
+        }
         Intent i = new Intent(c, MainActivity.class);
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         try {
@@ -126,5 +139,21 @@ final class AutoFront {
                 if (!inFront() && needsPermission(c)) new Prefs(c).setFrontBlocked(true);
             }
         }, CHECK_MS);
+    }
+
+    /** A central está mostrando uma câmera: não cobre. Tenta de novo logo depois que ela fechar. */
+    private static void afterCamera(final Context c, final long at) {
+        CameraInUse.whenAllClosed(new Runnable() {
+            @Override
+            public void run() {
+                if (poweredAt != at || SystemClock.elapsedRealtime() - at > CAMERA_WAIT_MS) return;
+                main.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        if (poweredAt == at) bringToFront(c);
+                    }
+                }, AFTER_CAMERA_MS);
+            }
+        });
     }
 }
