@@ -9,8 +9,9 @@
 Todas as imagens são do app (telas e renders do carro). A placa é "C4 LOUNGE", não a real.
 - `post-facebook.jpg`: imagem 1080x1350 (4:5) para post em grupo. Gerada por `gerar_post.py` (mesmos argumentos do comercial).
 - `post-grupo-c4-lounge.jpg` e `post-grupo-car-launcher.jpg`: imagens 4:5 (2160x2700) para grupos, sem preço.
+  O do Car Launcher mostra os 13 modelos (C4 Lounge prata na tela grande, Onix na tela em pé) e foi refeito em 24/12.
   Telas tiradas do próprio app (velocidade, consumo, rota e música preenchidos) e carros em 3D do app.
-  Fonte em `post-grupos/` (HTML + CSS, gerado com `node render.js 2` no Chromium do Playwright).
+  Fonte em `post-grupos/` (HTML + CSS, gerado com `node render.cjs 2` no Chromium do Playwright).
   As telas (c4gar.png, oxgar.png...) e os recortes dos carros (cars/) não vão no repositório: são prints do app
   e recortes dos renders de `app/res/drawable-nodpi/`.
 - `car-launcher-video.mp4`: vídeo de propaganda do Car Launcher, 1080x1350 (4:5), 38 s, com música.

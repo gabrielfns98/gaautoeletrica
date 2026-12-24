@@ -76,3 +76,23 @@ figcaption small { display: block; margin-top: 3px; font-size: 17px; font-weight
 
 .foot { margin-top: auto; text-align: center; font-size: 17.5px; line-height: 1.45; color: #7b8b9d; }
 .foot b { color: #b9c6d4; font-weight: 500; }
+
+/* post geral com os 13 modelos: aparelho um pouco menor e grade de 5 colunas, a última linha centrada */
+.hero.slim { width: 958px; margin: 26px auto 0; }
+.dots { margin-left: auto; order: 2; display: flex; gap: 7px; }
+.label .dots i { display: block; width: 15px; height: 15px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255,255,255,.22), 0 1px 3px rgba(0,0,0,.6); }
+.grid13 { margin-top: 12px; display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
+.grid13 .car { width: calc((100% - 36px) / 5); padding-bottom: 9px; }
+.grid13 .car span { margin-top: -15px; font-size: 16.5px; }
+.g13 { padding-top: 54px; }
+.g13 h1 { margin-top: 12px; }
+.g13 .sub { margin-top: 12px; }
+.g13 .hero.slim { width: 930px; margin-top: 24px; }
+.g13 .label { margin-top: 24px; }
+.g13 .foot { padding-top: 14px; }
+.g13 .label { margin-top: 20px; }
+.g13 .grid13 { margin-top: 10px; gap: 9px; }
+.g13 .grid13 .car { padding-bottom: 8px; }
+.g13 .grid13 .car img { -webkit-mask-image: linear-gradient(180deg, #000 0, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, #000 0, #000 86%, transparent 100%); }
+.g13 .grid13 .car span { margin-top: 0; line-height: 20px; }
+.g13 .hero.slim { width: 912px; }

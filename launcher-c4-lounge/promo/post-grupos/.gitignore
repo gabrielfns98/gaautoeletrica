@@ -1,0 +1,4 @@
+# prints do app, recortes dos carros e saídas do render (ficam só na máquina)
+*.png
+cars/
+cars2/
