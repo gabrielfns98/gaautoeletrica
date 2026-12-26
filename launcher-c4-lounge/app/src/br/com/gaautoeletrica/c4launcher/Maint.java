@@ -6,8 +6,9 @@ import java.util.Locale;
 
 /**
  * Lembretes de manutenção por km e por tempo. Java puro.
- * Intervalos sugeridos para o C4 Lounge 2.0 16V Flex automático em uso misto/severo
- * (cidade, trânsito, flex): todos podem ser mudados pelo usuário.
+ * No C4 Lounge, intervalos sugeridos para o 2.0 16V Flex automático em uso misto/severo
+ * (cidade, trânsito, flex); nos outros carros, intervalos comuns de carro flex, sem peças de um
+ * modelo só (câmbio AT6). Todos podem ser mudados pelo usuário.
  */
 final class Maint {
     private Maint() {}
@@ -31,7 +32,36 @@ final class Maint {
         }
     }
 
+    /** Padrões do carro escolhido: os do C4 Lounge só nele (Car.C4), os comuns nos outros. */
     static Item[] defaults() {
+        return Car.C4 ? c4Lounge() : generic();
+    }
+
+    /** De onde vêm os intervalos sugeridos, para o texto embaixo da lista. */
+    static String note() {
+        return Car.C4
+                ? "Intervalos sugeridos para o 2.0 Flex automático em uso severo (cidade, trânsito, álcool/gasolina). "
+                        + "Confira o manual e o seu mecânico e mude o que quiser tocando no item."
+                : "Intervalos comuns de carro flex em uso severo (cidade, trânsito, álcool/gasolina). Cada carro tem "
+                        + "os seus: confira o manual e o seu mecânico e mude o que quiser tocando no item.";
+    }
+
+    private static Item[] generic() {
+        return new Item[]{
+                new Item("oleo", "Óleo do motor e filtro de óleo", "Óleo do motor", 10000, 12),
+                new Item("ar", "Filtro de ar do motor", "Filtro de ar", 20000, 24),
+                new Item("comb", "Filtro de combustível", "Filtro de combustível", 20000, 24),
+                new Item("cabine", "Filtro do ar-condicionado (cabine)", "Filtro de cabine", 10000, 12),
+                new Item("velas", "Velas de ignição", "Velas", 30000, 36),
+                new Item("correia", "Correia dentada (se o motor tiver)", "Correia dentada", 50000, 48),
+                new Item("cambio", "Óleo do câmbio", "Óleo do câmbio", 60000, 60),
+                new Item("freio", "Fluido de freio", "Fluido de freio", 0, 24),
+                new Item("arref", "Líquido de arrefecimento", "Arrefecimento", 60000, 48),
+                new Item("alinh", "Alinhamento e balanceamento", "Alinhamento", 10000, 12),
+        };
+    }
+
+    private static Item[] c4Lounge() {
         return new Item[]{
                 new Item("oleo", "Óleo do motor e filtro de óleo", "Óleo do motor", 10000, 12),
                 new Item("ar", "Filtro de ar do motor", "Filtro de ar", 20000, 24),

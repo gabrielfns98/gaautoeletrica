@@ -337,6 +337,15 @@ public class ObdEngineTest {
         check(Maint.countDue(mi, 90300, jan + 30 * Maint.DAY) == 2, "conta 2 itens vencendo");
         Maint.Item[] back = Maint.parse(Maint.serialize(mi));
         check(back[0].lastKm == 80000 && back[0].lastAt == jan && back[7].lastAt == brake.lastAt, "salva e lê a manutenção");
+        boolean c4Antes = Car.C4;
+        Car.C4 = false;
+        Maint.Item[] gen = Maint.defaults();
+        Car.C4 = true;
+        Maint.Item[] c4m = Maint.defaults();
+        Car.C4 = c4Antes;
+        check(gen.length == c4m.length && "Óleo do câmbio".equals(gen[6].name) && c4m[6].name.endsWith("AT6")
+                && gen[5].name.contains("se o motor tiver"), "manutenção: câmbio AT6 só no C4 Lounge, comum nos outros carros");
+        for (int i = 0; i < gen.length; i++) check(gen[i].key.equals(c4m[i].key), "mesmas chaves salvas nos dois: " + gen[i].key);
 
         // 12) Aviso de velocidade
         SpeedWarn sw = new SpeedWarn();

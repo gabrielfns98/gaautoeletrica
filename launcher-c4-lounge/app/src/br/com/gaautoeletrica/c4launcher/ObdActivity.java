@@ -1569,9 +1569,8 @@ public class ObdActivity extends Activity {
             });
             box.addView(row, maintLp(true));
         }
-        box.addView(dialogText("Intervalos sugeridos para o 2.0 Flex automático em uso severo (cidade, trânsito, "
-                + "álcool/gasolina). Confira o manual e o seu mecânico e mude o que quiser tocando no item. "
-                + "Ao ligar o carro, o launcher avisa o que estiver vencendo.", 13, Ui.TEXT_FAINT, false));
+        box.addView(dialogText(Maint.note() + " Ao ligar o carro, o launcher avisa o que estiver vencendo.",
+                13, Ui.TEXT_FAINT, false));
         dlg[0] = new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Manutenção")
                 .setView(scroll(box))
