@@ -711,6 +711,9 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
 
     @Override
     public void onReading(ObdEngine.Reading r) {
+        // Adaptador que mede a tensão errado: a correção vale para a tela e para os avisos.
+        r.volts = Alerts.fixVolts(r.volts, prefs.voltsFix());
+        alerts.setVoltageAlerts(prefs.voltageAlerts());
         double dt = lastReadingAt == 0 ? 0 : (r.time - lastReadingAt) / 1000.0;
         if (dt > 5) dt = 0; // buraco nos dados: não inventa distância
         lastReadingAt = r.time;

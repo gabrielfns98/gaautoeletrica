@@ -357,6 +357,16 @@ final class Prefs {
 
     void setVoice(boolean v) { p.edit().putBoolean("voice", v).apply(); }
 
+    /** Correção da tensão lida pelo adaptador, em volts (somada à leitura; 0 = sem correção). */
+    double voltsFix() { return p.getFloat("volts_fix", 0f); }
+
+    void setVoltsFix(double v) { p.edit().putFloat("volts_fix", (float) v).apply(); }
+
+    /** Avisos de tensão (bateria/alternador fraco e tensão alta). */
+    boolean voltageAlerts() { return p.getBoolean("volt_alerts", true); }
+
+    void setVoltageAlerts(boolean on) { p.edit().putBoolean("volt_alerts", on).apply(); }
+
     /** Aviso de velocidade pelo limite da rua (do mapa), em vez de um número fixo. */
     static final int LIMIT_ROAD = -1;
 

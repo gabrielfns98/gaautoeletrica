@@ -15,9 +15,33 @@ final class Alerts {
     static final long LOW_V_MS = 20000;
     /** A alta também: uma leitura solta errada não pode acusar o alternador. */
     static final long HIGH_V_MS = 20000;
+    /** Correção máxima da tensão: adaptador mais errado que isso é melhor desligar os avisos de tensão. */
+    static final double MAX_VOLTS_FIX = 3;
+    /** Faixa da tensão certa que a pessoa pode informar (carro 12 V, motor ligado ou desligado). */
+    static final double FIX_MIN_V = 9, FIX_MAX_V = 16;
 
     private boolean hot, lowV, highV;
     private long lowVSince = -1, highVSince = -1;
+    /** Avisos de tensão ligados (adaptador que mede a tensão errado: a pessoa pode desligar só eles). */
+    private boolean voltageAlerts = true;
+
+    void setVoltageAlerts(boolean on) { voltageAlerts = on; }
+
+    /** Tensão lida mais a correção que a pessoa informou (diferença fixa, em volts). */
+    static double fixVolts(double raw, double fix) {
+        return Double.isNaN(raw) ? raw : raw + fix;
+    }
+
+    /**
+     * Diferença para a tensão lida pelo adaptador virar a certa (a do indicador da central ou de um
+     * voltímetro), em centésimos de volt; NaN sem leitura, com número fora de 9–16 V ou se a
+     * diferença passar de 3 V.
+     */
+    static double voltsFix(double raw, double real) {
+        if (Double.isNaN(raw) || Double.isNaN(real) || real < FIX_MIN_V || real > FIX_MAX_V) return Double.NaN;
+        double fix = Math.round((real - raw) * 100) / 100.0;
+        return Math.abs(fix) <= MAX_VOLTS_FIX ? fix : Double.NaN;
+    }
     private String active;
 
     /** Alerta atual (o mais grave) ou null. */
@@ -46,7 +70,10 @@ final class Alerts {
             else if (r.coolant <= HOT_OFF) hot = false;
         }
 
-        if (running && !Double.isNaN(r.volts) && r.volts > 5) {
+        if (!voltageAlerts) {
+            lowVSince = highVSince = -1;
+            lowV = highV = false;
+        } else if (running && !Double.isNaN(r.volts) && r.volts > 5) {
             if (r.volts < LOW_V_ON) {
                 if (lowVSince < 0) lowVSince = now;
                 if (now - lowVSince >= LOW_V_MS) lowV = true;

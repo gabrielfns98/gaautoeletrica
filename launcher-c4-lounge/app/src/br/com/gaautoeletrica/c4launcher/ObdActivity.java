@@ -946,6 +946,8 @@ public class ObdActivity extends Activity {
                 "Avisos falados:  " + (prefs.voice() ? "Sim" + Voice.get(this).statusText() : "Não"),
                 "Aviso de velocidade:  " + (prefs.speedLimit() == Prefs.LIMIT_ROAD ? "limite da rua (mapa)"
                         : prefs.speedLimit() > 0 ? "acima de " + prefs.speedLimit() + " km/h" : "desligado"),
+                "Tensão da bateria:  " + voltsLabel(),
+                "Avisos de tensão:  " + (prefs.voltageAlerts() ? "Sim" : "Não"),
         };
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setTitle("Ajustes do computador de bordo")
@@ -972,11 +974,89 @@ public class ObdActivity extends Activity {
                                 showSettings();
                                 break;
                             case 8: chooseSpeedLimit(); break;
+                            case 9: editVoltsFix(); break;
+                            case 10:
+                                prefs.setVoltageAlerts(!prefs.voltageAlerts());
+                                showSettings();
+                                break;
                         }
                     }
                 })
                 .setNegativeButton("FECHAR", null)
                 .show();
+    }
+
+    /** "14,3 V  ·  corrigida -2,1 V" ou "16,4 V  ·  corrigir". */
+    private String voltsLabel() {
+        double fix = prefs.voltsFix();
+        ObdEngine.Reading lr = Obd.connected ? Obd.last : null;
+        String now = lr == null || Double.isNaN(lr.volts) ? "sem leitura" : Ui.num(lr.volts, 1) + " V";
+        return now + (Math.abs(fix) >= 0.005 ? "  ·  corrigida " + signedVolts(fix) : "  ·  corrigir");
+    }
+
+    private static String signedVolts(double v) {
+        return (v > 0 ? "+" : "-") + Ui.num(Math.abs(v), 1) + " V";
+    }
+
+    /**
+     * Corrigir a tensão: alguns adaptadores medem a tensão errado (ex.: 16,4 V com a central
+     * mostrando 14,3 V). A pessoa digita a tensão certa agora e o app guarda a diferença.
+     */
+    private void editVoltsFix() {
+        final double fix = prefs.voltsFix();
+        final boolean hasFix = Math.abs(fix) >= 0.005;
+        ObdEngine.Reading lr = Obd.connected ? Obd.last : null;
+        final double raw = lr == null || Double.isNaN(lr.volts) ? Double.NaN : lr.volts - fix;
+        boolean running = lr != null && lr.engineRunning();
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(px(28), px(8), px(28), 0);
+        final EditText e = numberField("Ex.: 14,3", "");
+        if (Double.isNaN(raw) || !running) {
+            box.addView(dialogText("Para corrigir, o adaptador precisa estar conectado e o motor ligado. Ligue o "
+                    + "motor, espere 1 minuto e volte aqui.", 15, Ui.TEXT, false));
+        } else {
+            box.addView(dialogText("O adaptador está lendo " + Ui.num(raw, 1) + " V"
+                    + (hasFix ? " (com a correção, " + Ui.num(raw + fix, 1) + " V)" : "") + ".\n\n"
+                    + "Veja a tensão certa no indicador da central (muitas mostram em cima da tela) ou num "
+                    + "voltímetro e digite aqui. Daqui pra frente o launcher desconta a diferença na tela e "
+                    + "nos avisos.", 15, Ui.TEXT, false));
+            box.addView(fieldLabel("Tensão certa agora (V)"));
+            box.addView(e);
+        }
+        AlertDialog.Builder b = new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Tensão da bateria")
+                .setView(box)
+                .setNegativeButton(Double.isNaN(raw) || !running ? "FECHAR" : "CANCELAR", null);
+        if (!Double.isNaN(raw) && running) {
+            b.setPositiveButton("SALVAR", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    double real = parse(e.getText().toString());
+                    double f = Alerts.voltsFix(raw, real);
+                    if (!Double.isNaN(f)) {
+                        prefs.setVoltsFix(f);
+                        Toast.makeText(ObdActivity.this, Math.abs(f) < 0.005 ? "A leitura já estava certa"
+                                : "Tensão corrigida em " + signedVolts(f), Toast.LENGTH_LONG).show();
+                    } else if (Double.isNaN(real) || real < Alerts.FIX_MIN_V || real > Alerts.FIX_MAX_V) {
+                        Toast.makeText(ObdActivity.this, "Digite a tensão em volts, entre 9 e 16 (ex.: 14,3)",
+                                Toast.LENGTH_LONG).show();
+                    } else {
+                        Toast.makeText(ObdActivity.this, "Diferença de mais de 3 V: esse adaptador mede a tensão "
+                                + "muito errado. Melhor desligar os avisos de tensão.", Toast.LENGTH_LONG).show();
+                    }
+                    showSettings();
+                }
+            });
+        }
+        if (hasFix) {
+            b.setNeutralButton("TIRAR A CORREÇÃO", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) {
+                    prefs.setVoltsFix(0);
+                    showSettings();
+                }
+            });
+        }
+        b.show();
     }
 
     private void chooseSpeedLimit() {

@@ -249,6 +249,35 @@ public class ObdEngineTest {
         String h2 = hv.update(hr, 41000);
         check(h2 != null && h2.startsWith("Tensão alta: 15,6"), "tensão alta por 20 s avisa: " + h2);
 
+        // 6c) Tensão corrigida pela pessoa e avisos de tensão desligados
+        check(Math.abs(Alerts.fixVolts(16.4, -2.1) - 14.3) < 1e-9 && Double.isNaN(Alerts.fixVolts(Double.NaN, -2.1)),
+                "corrige a tensão lida (16,4 V com -2,1 V vira 14,3 V)");
+        check(Math.abs(Alerts.voltsFix(16.4, 14.3) + 2.1) < 1e-9, "diferença da correção: " + Alerts.voltsFix(16.4, 14.3));
+        check(Double.isNaN(Alerts.voltsFix(Double.NaN, 14.3)) && Double.isNaN(Alerts.voltsFix(16.4, 143))
+                && Double.isNaN(Alerts.voltsFix(19.9, 14.3)), "sem leitura, número errado ou diferença acima de 3 V: não corrige");
+        Alerts fixed = new Alerts();
+        ObdEngine.Reading fr = new ObdEngine.Reading();
+        fr.rpm = 900; fr.coolant = 90; fr.volts = Alerts.fixVolts(16.4, Alerts.voltsFix(16.4, 14.3));
+        fixed.update(fr, 0);
+        check(fixed.update(fr, 30000) == null, "com a correção, 16,4 V lidos (14,3 V certos) não avisam");
+        Alerts off = new Alerts();
+        off.setVoltageAlerts(false);
+        ObdEngine.Reading or = new ObdEngine.Reading();
+        or.rpm = 900; or.coolant = 90; or.volts = 16.4;
+        off.update(or, 0);
+        check(off.update(or, 30000) == null, "avisos de tensão desligados: 16,4 V por 30 s não avisa");
+        or.volts = 11.9;
+        off.update(or, 31000);
+        check(off.update(or, 60000) == null, "avisos de tensão desligados: bateria fraca também não avisa");
+        or.coolant = 110;
+        String oh = off.update(or, 61000);
+        check(oh != null && oh.startsWith("Motor esquentando"), "os outros avisos continuam: " + oh);
+        off.setVoltageAlerts(true);
+        or.coolant = 90; or.volts = 16.4;
+        off.update(or, 62000);
+        String on2 = off.update(or, 83000);
+        check(on2 != null && on2.startsWith("Tensão alta"), "religando, o aviso de tensão volta: " + on2);
+
         // 7) Autonomia e álcool ou gasolina
         java.util.List<Accum> trips = new java.util.ArrayList<>();
         Accum g1 = new Accum(0, Fuel.GASOLINE); g1.km = 200; g1.liters = 20; trips.add(g1);   // 10 km/L
