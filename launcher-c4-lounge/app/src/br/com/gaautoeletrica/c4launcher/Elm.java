@@ -63,6 +63,11 @@ final class Elm {
         if (closed) throw new IOException(closeReason == null ? "Conexão fechada" : closeReason);
         out.write((c + "\r").getBytes(ASCII));
         out.flush();
+        return await(c, timeoutMs);
+    }
+
+    /** Espera a próxima resposta sem mandar nada (a anterior era de outro pedido). */
+    String await(String c, long timeoutMs) throws IOException {
         long end = System.currentTimeMillis() + timeoutMs;
         synchronized (buf) {
             while (true) {
@@ -159,14 +164,30 @@ final class Elm {
         return null;
     }
 
-    /** Tensão de "ATRV" ("12.6V") ou NaN. */
+    /** Fora disso não é tensão de carro 12 V: é lixo na resposta. */
+    static final double MIN_VOLTS = 6, MAX_VOLTS = 20;
+    private static final java.util.regex.Pattern VOLTS =
+            java.util.regex.Pattern.compile("(?:ATRV)?(\\d{1,2}\\.\\d{1,2}V?|\\d{1,2}V)");
+
+    /**
+     * Tensão de "ATRV" ("12.6V") ou NaN. Só aceita o formato de tensão: em alguns adaptadores a
+     * resposta do PID anterior chega atrasada ("410774") e já foi lida como 410.774 volts.
+     */
     static double volts(String resp) {
         for (String l : lines(resp)) {
-            String t = l.replace("V", "");
-            try {
-                return Double.parseDouble(t);
-            } catch (NumberFormatException ignored) {}
+            java.util.regex.Matcher m = VOLTS.matcher(l);
+            if (m.matches()) return saneVolts(Double.parseDouble(m.group(1).replace("V", "")));
         }
         return Double.NaN;
+    }
+
+    /** A própria tensão se for possível num carro, senão NaN. */
+    static double saneVolts(double v) { return v >= MIN_VOLTS && v <= MAX_VOLTS ? v : Double.NaN; }
+
+    /** A resposta é de modo 01 (41 xx), mas não deste PID (-1 = nenhum): sobrou de um pedido anterior. */
+    static boolean stale(String resp, int pid) {
+        if (pid >= 0 && parse(resp, pid) != null) return false;
+        for (String l : lines(resp)) if (l.matches("41[0-9A-F]{4,}")) return true;
+        return false;
     }
 }

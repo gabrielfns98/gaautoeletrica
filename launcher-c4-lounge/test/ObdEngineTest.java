@@ -225,6 +225,30 @@ public class ObdEngineTest {
         String a4 = al.update(rr, 29000);
         check(a4 != null && a4.startsWith("Luz de injeção acesa (1 código)"), "luz de injeção: " + a4);
 
+        // 6b) Tensão falsa: a resposta atrasada do PID 07 ("41 07 74") era lida como 410.774 volts
+        check(Elm.volts("12.6V\r\r") == 12.6 && Elm.volts("ATRV\r14.2V\r") == 14.2 && Elm.volts("14.2") == 14.2, "lê a tensão do ATRV");
+        check(Double.isNaN(Elm.volts("41 07 74\r\r")) && Double.isNaN(Elm.volts("410774")), "41 07 74 não é tensão");
+        check(Double.isNaN(Elm.volts("99.9V")) && Double.isNaN(Elm.volts("0.0V")) && Double.isNaN(Elm.volts("?")), "tensão impossível é ignorada");
+        check(Elm.stale("41 07 74", 0x05) && !Elm.stale("41 05 7B", 0x05) && !Elm.stale("NO DATA", 0x05) && !Elm.stale("14.2V", -1), "reconhece resposta de outro pedido");
+        java.io.PipedInputStream pin = new java.io.PipedInputStream();
+        final java.io.PipedOutputStream pout = new java.io.PipedOutputStream(pin);
+        Elm slow = new Elm(pin, new java.io.OutputStream() {
+            @Override public void write(int b) throws java.io.IOException {
+                if (b == '\r') { pout.write("41 07 74\r\r>14.2V\r\r>".getBytes("US-ASCII")); pout.flush(); }
+            }
+        });
+        String r1 = slow.cmd("ATRV", 1000);
+        check(Elm.stale(r1, -1) && Elm.volts(slow.await("", 1000)) == 14.2, "resposta atrasada: a tensão certa vem logo atrás");
+        Alerts hv = new Alerts();
+        ObdEngine.Reading hr = new ObdEngine.Reading();
+        hr.rpm = 900; hr.coolant = 90; hr.volts = 15.6;
+        check(hv.update(hr, 0) == null, "tensão alta por instantes não avisa");
+        hr.volts = 14.2; hv.update(hr, 10000);
+        hr.volts = 15.6;
+        check(hv.update(hr, 21000) == null, "tensão alta recomeça a contagem");
+        String h2 = hv.update(hr, 41000);
+        check(h2 != null && h2.startsWith("Tensão alta: 15,6"), "tensão alta por 20 s avisa: " + h2);
+
         // 7) Autonomia e álcool ou gasolina
         java.util.List<Accum> trips = new java.util.ArrayList<>();
         Accum g1 = new Accum(0, Fuel.GASOLINE); g1.km = 200; g1.liters = 20; trips.add(g1);   // 10 km/L

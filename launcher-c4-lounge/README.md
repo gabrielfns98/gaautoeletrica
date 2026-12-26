@@ -174,7 +174,7 @@ de **reserva**, com o combustível que compensa. A calibração agora só é fei
 
 **Alertas:** com o OBD2 conectado, aparecem em laranja no cartão de consumo e no computador de bordo:
 - motor esquentando (≥ 108 °C; some abaixo de 103 °C), **com som**;
-- bateria/alternador: abaixo de 12,8 V por 20 s com o motor ligado, ou acima de 15,2 V, **com som**;
+- bateria/alternador: abaixo de 12,8 V por 20 s com o motor ligado, ou acima de 15,2 V por 20 s, **com som**;
 - luz de injeção acesa (só na tela);
 - rotação acima de 3.500 rpm com o motor frio (abaixo de 55 °C, só na tela).
 

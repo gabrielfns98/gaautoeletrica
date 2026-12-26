@@ -13,9 +13,11 @@ final class Alerts {
     static final double COLD = 55, COLD_RPM = 3500;
     /** A tensão baixa precisa durar um tempo (partida e ventoinha derrubam por instantes). */
     static final long LOW_V_MS = 20000;
+    /** A alta também: uma leitura solta errada não pode acusar o alternador. */
+    static final long HIGH_V_MS = 20000;
 
     private boolean hot, lowV, highV;
-    private long lowVSince = -1;
+    private long lowVSince = -1, highVSince = -1;
     private String active;
 
     /** Alerta atual (o mais grave) ou null. */
@@ -52,11 +54,16 @@ final class Alerts {
                 lowVSince = -1;
                 if (r.volts >= LOW_V_OFF) lowV = false;
             }
-            if (r.volts >= HIGH_V_ON) highV = true;
-            else if (r.volts <= HIGH_V_OFF) highV = false;
+            if (r.volts >= HIGH_V_ON) {
+                if (highVSince < 0) highVSince = now;
+                if (now - highVSince >= HIGH_V_MS) highV = true;
+            } else {
+                highVSince = -1;
+                if (r.volts <= HIGH_V_OFF) highV = false;
+            }
         } else if (!running) {
             // Motor desligado: bateria abaixo de 12,8 V é normal, não é alternador.
-            lowVSince = -1;
+            lowVSince = highVSince = -1;
             lowV = false;
             highV = false;
         }
@@ -91,7 +98,7 @@ final class Alerts {
 
     void reset() {
         hot = lowV = highV = reserve = false;
-        lowVSince = -1;
+        lowVSince = highVSince = -1;
         active = null;
     }
 

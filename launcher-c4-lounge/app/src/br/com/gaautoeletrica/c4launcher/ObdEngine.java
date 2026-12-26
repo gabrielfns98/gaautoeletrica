@@ -212,7 +212,7 @@ final class ObdEngine {
                 cur.ltft = trim(0x07);
                 if (cur.usingMaf) cur.iat = one(0x0F) - 40;
             }
-            if (cycle % (sport ? 5 : 20) == 0) cur.volts = supports(0x42) ? two(0x42) / 1000.0 : atrv();
+            if (cycle % (sport ? 5 : 20) == 0) cur.volts = supports(0x42) ? Elm.saneVolts(two(0x42) / 1000.0) : atrv();
             if (cycle % 20 == 0) {
                 cur.fuelLevel = one(0x2F) * 100.0 / 255.0;
                 cur.ethanol = one(0x52) * 100.0 / 255.0;
@@ -354,6 +354,7 @@ final class ObdEngine {
         if (!supports(pid)) return null;
         try {
             String r = elm.cmd(String.format(Locale.ROOT, "01%02X", pid), 2500);
+            if (Elm.stale(r, pid)) r = late(r);
             if (pid == 0x0C) lastRpmRaw = r;
             timeouts = 0;
             return Elm.parse(r, pid);
@@ -378,9 +379,20 @@ final class ObdEngine {
         return Double.isNaN(v) ? 0 : (v - 128) * 100.0 / 128.0;
     }
 
+    /** Veio a resposta atrasada de outro pedido: a certa costuma estar logo atrás. */
+    private String late(String old) throws IOException {
+        try {
+            return elm.await("", 1000);
+        } catch (Elm.Timeout t) {
+            return old;
+        }
+    }
+
     private double atrv() throws IOException {
         try {
-            return Elm.volts(elm.cmd("ATRV", 2000));
+            String r = elm.cmd("ATRV", 2000);
+            if (Elm.stale(r, -1)) r = late(r);
+            return Elm.volts(r);
         } catch (Elm.Timeout t) {
             return Double.NaN;
         }
