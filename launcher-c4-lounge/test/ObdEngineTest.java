@@ -187,6 +187,65 @@ public class ObdEngineTest {
             check(rpmOk[0] >= 5 && end3[0] == null, "com duas centrais respondendo, lê rotação e consumo do motor"
                     + (end3[0] == null ? "" : " (parou: " + end3[0] + ")"));
         }
+        // 4b) Adaptador que às vezes não traz a resposta: fica o último valor bom, sem "--" nem consumo zero.
+        if (a.length > 3) {
+            ObdEngine.forgetProtocol();
+            Socket s4 = new Socket("127.0.0.1", Integer.parseInt(a[3]));
+            Elm elm4 = new Elm(s4.getInputStream(), s4.getOutputStream());
+            final int[] n4 = {0}, holes = {0}, zeroLph = {0};
+            final String[] end4 = {null};
+            final ObdEngine e4 = new ObdEngine(elm4, new ObdEngine.Params() {
+                public int fuelType() { return Fuel.GASOLINE; }
+                public double displacementL() { return 1.997; }
+                public double calibration(int t) { return 1.0; }
+            }, new ObdEngine.Listener() {
+                public void onStatus(String t) {}
+                public void onAdapter(String v) {}
+                public void onConnected(String i) {}
+                public void onDtc(Dtc.Result r) {}
+                public void onReading(ObdEngine.Reading r) {
+                    if (++n4[0] <= 5) return; // a temperatura só é lida a cada 5 ciclos
+                    if (Double.isNaN(r.coolant) || Double.isNaN(r.map) || Double.isNaN(r.rpm)) holes[0]++;
+                    if (r.fuelStatus == 2 && !(r.litersPerHour > 0)) zeroLph[0]++;
+                }
+            });
+            Thread t4 = new Thread(new Runnable() { public void run() {
+                try { e4.run(); } catch (Exception e) { end4[0] = e.getMessage(); }
+            }});
+            t4.start();
+            for (int i = 0; i < 50 && n4[0] < 30 && end4[0] == null; i++) Thread.sleep(100);
+            e4.stop();
+            t4.join(5000);
+            s4.close();
+            check(n4[0] >= 30 && end4[0] == null && holes[0] == 0,
+                    "com leituras falhando, temperatura, pressão e rotação não somem (" + n4[0] + " leituras, "
+                            + holes[0] + " com buraco" + (end4[0] == null ? "" : ", parou: " + end4[0]) + ")");
+            check(zeroLph[0] == 0, "e o consumo não cai para zero quando a pressão do coletor falha (" + zeroLph[0] + ")");
+        }
+        check(ObdEngine.hold(Double.NaN, 90, 1000, 61000, 60000) == 90
+                && Double.isNaN(ObdEngine.hold(Double.NaN, 90, 1000, 61001, 60000))
+                && Double.isNaN(ObdEngine.hold(Double.NaN, 90, 0, 2000, 60000))
+                && ObdEngine.hold(85, 90, 1000, 2000, 60000) == 85,
+                "último valor bom vale pelo tempo certo e nunca passa por cima de leitura nova");
+        check(new ObdEngine.CarSilent("x") instanceof java.io.IOException, "ignição desligada é um caso à parte");
+
+        // 4c) Quedas da conexão anotadas: hora, motivo e em quanto tempo voltou.
+        java.util.TimeZone spTz = java.util.TimeZone.getTimeZone("America/Sao_Paulo");
+        long d0 = 1798379520000L; // 27/12/2026 10:52 em São Paulo
+        String dl = Drops.add("", d0, "O adaptador parou de responder");
+        dl = Drops.back(dl, d0 + 6200);
+        dl = Drops.add(dl, d0 + 60000, "Conexão caiu");
+        java.util.List<String> dls = Drops.lines(dl, spTz);
+        check(dls.size() == 2 && dls.get(0).equals("27/12 10:53 · Conexão caiu")
+                && dls.get(1).equals("27/12 10:52 · O adaptador parou de responder · voltou em 6 s"),
+                "lista as quedas, a mais nova primeiro: " + dls);
+        check(Drops.back(dl, d0 + 60000 + Drops.BACK_MAX_MS + 1).equals(dl), "reconectar em outra viagem não fecha a queda");
+        String many = "";
+        for (int i = 0; i < Drops.MAX + 5; i++) many = Drops.add(many, d0 + i * 1000L, "q" + i);
+        check(Drops.count(many) == Drops.MAX && Drops.lines(many, spTz).get(0).contains("q" + (Drops.MAX + 4)),
+                "guarda só as " + Drops.MAX + " últimas");
+        check(Drops.count(Drops.add("", d0, "a\tb\nc")) == 1, "motivo com tab ou quebra de linha não estraga a lista");
+
         // 5) Decodificação de códigos e descrições
         check("P0133".equals(Dtc.decode(0x01, 0x33)) && "C0035".equals(Dtc.decode(0x40, 0x35))
                 && "U0100".equals(Dtc.decode(0xC1, 0x00)) && "P2187".equals(Dtc.decode(0x21, 0x87)), "decodifica P/C/U");

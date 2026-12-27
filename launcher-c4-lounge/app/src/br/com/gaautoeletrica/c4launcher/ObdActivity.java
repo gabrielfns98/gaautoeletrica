@@ -1452,12 +1452,14 @@ public class ObdActivity extends Activity {
     private void showMore() {
         boolean hist = historyView.getVisibility() == View.VISIBLE;
         int due = Maint.countDue(prefs.maintItems(), prefs.odometer(store), System.currentTimeMillis());
+        int drops = Drops.count(prefs.obdDrops());
         String[] items = {
                 hist ? "Voltar ao consumo" : "Histórico de viagens",
                 "Relatório do mês",
                 "Manutenção" + (due > 0 ? "  ·  " + due + (due == 1 ? " item vencendo" : " itens vencendo") : ""),
                 "Painel esportivo",
                 "Resumo da última viagem",
+                "Quedas da conexão" + (drops > 0 ? "  ·  " + drops : ""),
         };
         new AlertDialog.Builder(this, DIALOG_THEME)
                 .setItems(items, new DialogInterface.OnClickListener() {
@@ -1468,11 +1470,32 @@ public class ObdActivity extends Activity {
                             case 2: showMaintenance(); break;
                             case 3: startActivity(new Intent(ObdActivity.this, GaugeActivity.class)); break;
                             case 4: showLastSummary(); break;
+                            case 5: showDrops(); break;
                         }
                     }
                 })
                 .setNegativeButton("FECHAR", null)
                 .show();
+    }
+
+    /** Quedas da conexão com o adaptador com o motor ligado: hora, motivo e em quanto tempo voltou. */
+    private void showDrops() {
+        java.util.List<String> lines = Drops.lines(prefs.obdDrops(), java.util.TimeZone.getDefault());
+        StringBuilder sb = new StringBuilder();
+        for (String l : lines) sb.append(sb.length() == 0 ? "" : "\n\n").append(l);
+        if (lines.isEmpty()) sb.append("Nenhuma queda com o motor ligado até agora.");
+        sb.append("\n\nFica anotado aqui quando a conexão com o adaptador OBD2 cai com o motor ligado. "
+                + "O launcher tenta conectar de novo em 2 segundos.");
+        AlertDialog.Builder b = new AlertDialog.Builder(this, DIALOG_THEME)
+                .setTitle("Quedas da conexão")
+                .setMessage(sb.toString())
+                .setNegativeButton("FECHAR", null);
+        if (!lines.isEmpty()) {
+            b.setNeutralButton("LIMPAR", new DialogInterface.OnClickListener() {
+                @Override public void onClick(DialogInterface d, int w) { prefs.setObdDrops(""); }
+            });
+        }
+        b.show();
     }
 
     // ------------------------------------------------------------ resumo e nota

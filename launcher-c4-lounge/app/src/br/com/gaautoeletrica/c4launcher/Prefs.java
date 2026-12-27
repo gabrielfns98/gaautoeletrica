@@ -362,6 +362,11 @@ final class Prefs {
 
     void setVoltsFix(double v) { p.edit().putFloat("volts_fix", (float) v).apply(); }
 
+    /** Quedas da conexão com o adaptador com o motor ligado (ver {@link Drops}). */
+    String obdDrops() { return p.getString("obd_drops", ""); }
+
+    void setObdDrops(String s) { p.edit().putString("obd_drops", s).apply(); }
+
     /** Avisos de tensão (bateria/alternador fraco e tensão alta). */
     boolean voltageAlerts() { return p.getBoolean("volt_alerts", true); }
 

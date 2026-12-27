@@ -60,6 +60,36 @@ final class ObdEngine {
     /** Painel esportivo aberto: lê a carga a cada ciclo e a bateria com mais frequência. */
     volatile boolean sport;
     private int timeouts;
+    /**
+     * Quanto tempo vale o último valor bom quando uma leitura falha (sem resposta, NO DATA):
+     * rotação, velocidade, ar e carga por 3 s; temperaturas e bateria por 1 min; tanque e
+     * etanol, lidos de vez em quando, por 3 min. Assim uma falha de vez em quando não vira
+     * "--" na tela nem consumo zero naquele trecho.
+     */
+    static final long HOLD_FAST_MS = 3000, HOLD_SLOW_MS = 60000, HOLD_RARE_MS = 180000;
+    private final double[] good = new double[0x61];
+    private final long[] goodAt = new long[0x61];
+
+    /** O carro parou de responder com o adaptador ligado: ignição desligada, fim da viagem. */
+    static final class CarSilent extends IOException {
+        CarSilent(String m) { super(m); }
+    }
+
+    /** Leitura que falhou: o último valor bom, se ainda tiver no máximo maxMs; senão NaN. */
+    static double hold(double fresh, double last, long lastAt, long now, long maxMs) {
+        if (!Double.isNaN(fresh)) return fresh;
+        return lastAt > 0 && now - lastAt <= maxMs ? last : Double.NaN;
+    }
+
+    private double kept(int pid, double fresh, long maxMs) {
+        long now = System.currentTimeMillis();
+        if (!Double.isNaN(fresh)) {
+            good[pid] = fresh;
+            goodAt[pid] = now;
+            return fresh;
+        }
+        return hold(fresh, good[pid], goodAt[pid], now, maxMs);
+    }
     /** 0 = nada; 1 = ler os códigos de falha; 2 = apagar e ler de novo. */
     private volatile int dtcRequest;
     /** Protocolo CAN (lê os códigos com cabeçalho para saber de qual central vieram). */
@@ -191,32 +221,32 @@ final class ObdEngine {
         int cycle = 0, silent = 0;
         while (!stop) {
             if (dtcRequest != 0) handleDtc();
-            cur.speed = one(0x0D);
-            cur.rpm = two(0x0C) / 4.0;
+            cur.speed = kept(0x0D, one(0x0D), HOLD_FAST_MS);
+            cur.rpm = kept(0x0C, two(0x0C) / 4.0, HOLD_FAST_MS);
             cur.usingMaf = supports(0x10);
             if (cur.usingMaf) {
-                cur.maf = two(0x10) / 100.0;
+                cur.maf = kept(0x10, two(0x10) / 100.0, HOLD_FAST_MS);
             } else {
-                cur.map = one(0x0B);
-                if (cycle % 5 == 0 || Double.isNaN(cur.iat)) cur.iat = one(0x0F) - 40;
+                cur.map = kept(0x0B, one(0x0B), HOLD_FAST_MS);
+                if (cycle % 5 == 0 || Double.isNaN(cur.iat)) cur.iat = kept(0x0F, one(0x0F) - 40, HOLD_SLOW_MS);
             }
             if (supports(0x03)) {
                 double fs = one(0x03);
                 cur.fuelStatus = Double.isNaN(fs) ? -1 : (int) fs;
             }
             // Em malha aberta a carga decide se é corte de combustível: precisa ser atual.
-            if (sport || cycle % 5 == 0 || cur.fuelStatus == 4) cur.load = one(0x04) * 100.0 / 255.0;
+            if (sport || cycle % 5 == 0 || cur.fuelStatus == 4) cur.load = kept(0x04, one(0x04) * 100.0 / 255.0, HOLD_FAST_MS);
             if (cycle % 5 == 0) {
-                cur.coolant = one(0x05) - 40;
+                cur.coolant = kept(0x05, one(0x05) - 40, HOLD_SLOW_MS);
                 cur.stft = trim(0x06);
                 cur.ltft = trim(0x07);
-                if (cur.usingMaf) cur.iat = one(0x0F) - 40;
+                if (cur.usingMaf) cur.iat = kept(0x0F, one(0x0F) - 40, HOLD_SLOW_MS);
             }
-            if (cycle % (sport ? 5 : 20) == 0) cur.volts = supports(0x42) ? Elm.saneVolts(two(0x42) / 1000.0) : atrv();
+            if (cycle % (sport ? 5 : 20) == 0) cur.volts = kept(0x42, supports(0x42) ? Elm.saneVolts(two(0x42) / 1000.0) : atrv(), HOLD_SLOW_MS);
             if (cycle % 20 == 0) {
-                cur.fuelLevel = one(0x2F) * 100.0 / 255.0;
-                cur.ethanol = one(0x52) * 100.0 / 255.0;
-                cur.phi = two(0x44) * 2.0 / 65536.0;
+                cur.fuelLevel = kept(0x2F, one(0x2F) * 100.0 / 255.0, HOLD_RARE_MS);
+                cur.ethanol = kept(0x52, one(0x52) * 100.0 / 255.0, HOLD_RARE_MS);
+                cur.phi = kept(0x44, two(0x44) * 2.0 / 65536.0, HOLD_RARE_MS);
                 readMil(cur);
             }
             compute(cur);
@@ -236,7 +266,7 @@ final class ObdEngine {
                     }
                     String detail = lastRpmRaw == null ? "" : " · 010C: " + oneLine(lastRpmRaw);
                     if (Elm.parse(alive, 0x00) == null) {
-                        throw new IOException("O carro parou de responder (ignição desligada?)" + detail);
+                        throw new CarSilent("O carro parou de responder (ignição desligada?)" + detail);
                     }
                     listener.onStatus("Conectado, mas o carro não informa rotação/velocidade" + detail);
                     sleep(1000);

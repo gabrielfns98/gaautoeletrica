@@ -124,6 +124,10 @@ painel, do lado do motorista.
   rápido") e depois de atualizar o launcher. Centrais que só dormem quando o carro desliga (não reiniciam)
   acordam a busca na hora quando a tela liga, quando o Bluetooth volta e quando a tela inicial aparece,
   sem esperar a pausa entre tentativas. Se o carro ainda estiver desligado, tenta de novo a cada até 15 s.
+- **Aguenta falha de leitura**: se uma leitura não vem (adaptador lento, NO DATA), fica o último valor bom
+  (rotação, velocidade e consumo por 3 s; temperaturas e bateria por 1 min; tanque e etanol por 3 min), em
+  vez de "--" na tela e consumo zero naquele trecho. Se a conexão cai com o motor ligado, tenta de novo em
+  2 s e anota a queda em **MAIS → Quedas da conexão** (hora, motivo e em quanto tempo voltou).
 - **Acha o adaptador sozinho**: enquanto nenhum adaptador foi escolhido, procura entre os aparelhos
   Bluetooth pareados com nome de OBD2 (OBDII, ELM327, V-LINK, Vgate, iCar, Konnwei, Veepeak…) e nos
   endereços padrão dos adaptadores Wi-Fi (192.168.0.10:35000 e 192.168.1.10:35000). O primeiro que

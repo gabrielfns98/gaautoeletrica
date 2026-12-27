@@ -43,6 +43,10 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     private int searchRound;
     /** Tentativas seguidas em que o adaptador salvo nem respondeu. */
     private int silentStreak;
+    /** A conexão atual já leu o motor ligado: se cair agora, é queda no meio do caminho. */
+    private boolean sessionRan;
+    /** Depois de uma queda com o motor ligado, tenta de novo logo (não espera o intervalo maior). */
+    static final long QUICK_RETRY_MS = 2000;
     /** O adaptador respondeu nesta tentativa (mesmo com o carro desligado). */
     private volatile boolean adapterAnswered;
     private final Alerts alerts = new Alerts();
@@ -220,6 +224,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         long backoff = 3000;
         while (!stopped) {
             adapterAnswered = false;
+            sessionRan = false;
             try {
                 connectAndRun();
                 backoff = 3000;
@@ -227,6 +232,13 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
                 silentStreak = adapterAnswered ? 0 : silentStreak + 1;
                 if (stopped) break;
                 String msg = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                // Caiu com o motor ligado (não foi a ignição desligando nem a central indo dormir):
+                // anota e tenta de novo logo, sem esperar o intervalo das tentativas anteriores,
+                // que chega a 15 s.
+                if (sessionRan && !(e instanceof ObdEngine.CarSilent) && screenOn()) {
+                    backoff = QUICK_RETRY_MS;
+                    prefs.setObdDrops(Drops.add(prefs.obdDrops(), System.currentTimeMillis(), msg));
+                }
                 Obd.setStatus(msg + " · tentando de novo em " + backoff / 1000 + " s", false);
                 notifyText(msg);
             } finally {
@@ -249,6 +261,17 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
             // tenta com menos frequência para não ocupar o Bluetooth da central à toa.
             long max = !prefs.obdConfigured() ? 60000 : silentStreak >= 6 ? 60000 : 15000;
             backoff = woke ? 3000 : Math.min(backoff * 2, max);
+        }
+    }
+
+    /** Tela acesa: a central está ligada. Com a tela apagada ela está indo dormir (carro desligado). */
+    @SuppressWarnings("deprecation")
+    private boolean screenOn() {
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getSystemService(POWER_SERVICE);
+            return pm == null || (Build.VERSION.SDK_INT >= 20 ? pm.isInteractive() : pm.isScreenOn());
+        } catch (RuntimeException e) {
+            return true;
         }
     }
 
@@ -671,6 +694,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
     public void onConnected(String info) {
         Obd.info = info;
         store.onConnected(System.currentTimeMillis(), prefs.fuelType());
+        prefs.setObdDrops(Drops.back(prefs.obdDrops(), System.currentTimeMillis()));
         Obd.setStatus("Conectado", true);
         notifyText("Conectado · " + info);
         remindMaintenance();
@@ -711,6 +735,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
 
     @Override
     public void onReading(ObdEngine.Reading r) {
+        if (r.engineRunning()) sessionRan = true;
         // Adaptador que mede a tensão errado: a correção vale para a tela e para os avisos.
         r.volts = Alerts.fixVolts(r.volts, prefs.voltsFix());
         alerts.setVoltageAlerts(prefs.voltageAlerts());

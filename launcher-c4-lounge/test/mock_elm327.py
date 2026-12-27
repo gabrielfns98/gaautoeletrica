@@ -8,6 +8,10 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 35000
 NOAUTO = "--sem-auto" in sys.argv
 # --duas-centrais: o câmbio automático (TCU) responde ao 0100 antes do motor, como no C4 Lounge AT6.
 MULTI = "--duas-centrais" in sys.argv
+# --falhas: adaptador que às vezes não traz a resposta (NO DATA): temperatura em 1 de cada 2
+# pedidos, pressão do coletor em 1 de cada 3 e rotação em 1 de cada 5.
+FAILS = "--falhas" in sys.argv
+ASKED = {}
 T0 = None
 # Códigos de falha gravados (some depois do modo 04).
 DTCS = {"on": True}
@@ -68,6 +72,9 @@ def answer(cmd, proto="0", headers=False):
         tcu = {"0100": "41 00 80 08 00 01", "0120": "41 20 00 00 00 00"}
         if c in tcu: return ("SEARCHING...\r" if c == "0100" else "") + tcu[c] + "\r" + pids[c]
     if c == "0100": return "SEARCHING...\r" + pids[c]
+    if FAILS and c in ("0105", "010B", "010C"):
+        n = ASKED[c] = ASKED.get(c, 0) + 1
+        if n % {"0105": 2, "010B": 3, "010C": 5}[c] == 0: return "NO DATA"
     return pids.get(c, "NO DATA")
 
 def client(conn):
