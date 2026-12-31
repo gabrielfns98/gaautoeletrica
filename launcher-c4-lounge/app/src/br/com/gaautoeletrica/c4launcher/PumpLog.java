@@ -97,6 +97,15 @@ final class PumpLog {
         return d > 0 ? d : Double.NaN;
     }
 
+    /**
+     * Abasteceu e não anotou (o "SÓ ZERAR"): entra um abastecimento sem litros, e a média da bomba
+     * recomeça no próximo tanque cheio com km, em vez de dividir os km de dois tanques pelos
+     * litros de um só.
+     */
+    void unlogged(long at, int fuel) {
+        if (!fills.isEmpty()) add(new Fill(at, Double.NaN, 0, false, fuel));
+    }
+
     void add(Fill f) {
         fills.add(f);
         while (fills.size() > MAX) fills.remove(0);

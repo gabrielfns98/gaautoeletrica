@@ -53,7 +53,7 @@ final class Alerts {
     private boolean reserve;
 
     /**
-     * @param rangeKm autonomia estimada (NaN = não sabe)
+     * @param rangeKm autonomia pelo nível do tanque que o carro informa (NaN = não sabe: não avisa reserva)
      * @param fuelHint combustível que compensa ("etanol"/"gasolina") para a dica da reserva, ou null
      */
     String update(ObdEngine.Reading r, long now, double rangeKm, String fuelHint) {

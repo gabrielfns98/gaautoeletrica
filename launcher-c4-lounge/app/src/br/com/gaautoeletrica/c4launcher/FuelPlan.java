@@ -92,6 +92,22 @@ final class FuelPlan {
         return Math.max(0, startLiters - usedSinceRefuel);
     }
 
+    /**
+     * A conta do tanque passou do que havia sem o carro informar o nível: com o carro andando
+     * não é tanque vazio, é abastecimento que não foi marcado em ABASTECI.
+     */
+    static boolean refuelMissed(double levelPct, double startLiters, double usedSinceRefuel) {
+        return !(levelPct >= 0 && levelPct <= 100) && startLiters > 0 && usedSinceRefuel >= startLiters;
+    }
+
+    /**
+     * Autonomia que vale para o aviso de reserva: só com o nível do tanque vindo do carro.
+     * Pela conta do consumo o aviso disparava sem parar quando um abastecimento não era marcado.
+     */
+    static double reserveRangeKm(double levelPct, double rangeKm) {
+        return levelPct >= 0 && levelPct <= 100 ? rangeKm : Double.NaN;
+    }
+
     /** km/L para a autonomia: o tanque atual, senão a média medida desse combustível, senão a referência. */
     static double rangeKmL(Accum tank, double[] measured) {
         double t = tank.kmPerLiter();

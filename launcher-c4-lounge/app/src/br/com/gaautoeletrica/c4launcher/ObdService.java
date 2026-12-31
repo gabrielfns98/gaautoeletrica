@@ -767,7 +767,7 @@ public class ObdService extends Service implements ObdEngine.Params, ObdEngine.L
         }
         FuelPlan.Advice adv = fuelInfo.advice;
         String hint = adv.best < 0 ? null : adv.best == Fuel.ETHANOL ? "etanol" : "gasolina";
-        String fresh = alerts.update(r, r.time, fuelInfo.rangeKm, hint);
+        String fresh = alerts.update(r, r.time, fuelInfo.reserveKm, hint);
         Obd.alert = alerts.active();
         // Com som só o que é grave (motor esquentando, bateria/alternador); luz de injeção e
         // motor frio aparecem só na tela, para não apitar toda vez que o carro liga.

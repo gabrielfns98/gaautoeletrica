@@ -185,6 +185,17 @@ final class TripStore {
         return all;
     }
 
+    /**
+     * Zera a conta "desde o abastecimento" sem calibrar nada: abastecimento que não foi marcado
+     * na hora. O tanque novo não conta como cheio, para a calibração não comparar contas erradas.
+     */
+    synchronized void newTank(Prefs prefs, long now) {
+        prefs.setTankStartedFull(false);
+        tank = new Accum(now, prefs.fuelType());
+        dirty = true;
+        save();
+    }
+
     synchronized Accum tankSnapshot() { return tank; }
 
     synchronized void saveIfDirty() { if (dirty) save(); }

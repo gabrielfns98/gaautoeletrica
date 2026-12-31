@@ -60,6 +60,20 @@ public class PumpLogTest {
         k.add(new PumpLog.Fill(3000, 50500, 30, true, Fuel.ETHANOL));
         check("km menor que o do último: não sabe", Double.isNaN(k.kmSinceFull(50400, 3000)));
 
+        // "SÓ ZERAR": abasteceu e não anotou. Sem isso, os km de dois tanques eram divididos
+        // pelos litros de um só (média de 15 km/L num carro que faz 7,5).
+        PumpLog z = new PumpLog();
+        z.unlogged(500, Fuel.GASOLINE);
+        check("zerar sem nada anotado não guarda nada", z.fills.isEmpty());
+        z.add(new PumpLog.Fill(1000, 20000, 40, true, Fuel.GASOLINE));
+        z.unlogged(2000, Fuel.GASOLINE);
+        z.add(new PumpLog.Fill(3000, 20600, 40, true, Fuel.GASOLINE));
+        check("abastecimento não anotado no meio: não inventa a média de 15 km/L", z.tanks().isEmpty());
+        z.add(new PumpLog.Fill(4000, 20900, 40, true, Fuel.GASOLINE));
+        check("e volta a medir no tanque cheio seguinte (300 km / 40 L)",
+                z.tanks().size() == 1 && near(z.lastTank().kmPerLiter(), 300.0 / 40));
+        check("o abastecimento não anotado não atrapalha o km do painel", z.odoOk(21000) && !z.odoOk(20800));
+
         if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
         System.out.println("BOMBA OK");
     }

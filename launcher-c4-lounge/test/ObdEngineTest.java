@@ -369,6 +369,19 @@ public class ObdEngineTest {
         check(ar.active() != null, "reserva continua até passar de 100 km");
         ar.update(rq, 2000, 400, null);
         check(ar.active() == null, "reserva some depois de abastecer");
+        // Abastecimento não marcado em ABASTECI: a conta do tanque zera com o carro andando.
+        check(FuelPlan.refuelMissed(Double.NaN, 60, 61), "conta do tanque passou do que havia: abastecimento não marcado");
+        check(!FuelPlan.refuelMissed(Double.NaN, 60, 59.5), "ainda tem combustível na conta: não pergunta");
+        check(!FuelPlan.refuelMissed(30, 60, 61), "com o nível vindo do carro nunca pergunta");
+        check(!FuelPlan.refuelMissed(Double.NaN, -1, 100), "sem saber quanto tinha no tanque não pergunta");
+        check(Double.isNaN(FuelPlan.reserveRangeKm(Double.NaN, 40)), "sem o nível vindo do carro a reserva não avisa");
+        check(FuelPlan.reserveRangeKm(12, 40) == 40, "com o nível vindo do carro a reserva continua avisando");
+        Alerts ar2 = new Alerts();
+        check(ar2.update(rq, 0, FuelPlan.reserveRangeKm(Double.NaN, 0), "etanol") == null && ar2.active() == null,
+                "conta do tanque zerada (esqueceu de marcar) não manda aviso de reserva");
+        ar.update(rq, 3000, 60, null);
+        ar.update(rq, 4000, FuelPlan.reserveRangeKm(Double.NaN, 60), null);
+        check(ar.active() == null, "aviso de reserva que já estava na tela some quando o nível do carro some");
 
         // 8) Nota de direção
         Eco.Detector det = new Eco.Detector();

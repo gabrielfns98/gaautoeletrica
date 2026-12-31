@@ -174,7 +174,14 @@ Por isso, no C4 (que não manda o nível pelo OBD2), aparece depois de um **ABAS
 marcado ou de **informar quanto tem no tanque**: toque em "No tanque" ou "Autonomia" no computador de bordo (ou,
 no Painel, no quadro "Toque e informe") e escolha Cheio, 3/4, meio, 1/4, reserva, ou digite a autonomia que o
 painel do carro mostra. Isso não zera as contas "desde o abastecimento". Abaixo de 80 km aparece o aviso
-de **reserva**, com o combustível que compensa. A calibração agora só é feita com o tanque cheio.
+de **reserva**, com o combustível que compensa, só quando o carro manda o nível do tanque: pela conta do
+consumo o aviso disparava sem parar quando um abastecimento não era marcado. A calibração agora só é feita
+com o tanque cheio.
+
+**Esqueceu de marcar o abastecimento?** Em **ABASTECI**, toque em **SÓ ZERAR**: o app pergunta quanto tem no
+tanque agora e começa a conta "desde o abastecimento" dali, sem calibrar nada (a média da bomba também
+recomeça no próximo tanque cheio com km). Se a conta do tanque chegar a zero com o carro andando, a autonomia
+mostra "abasteceu? toque aqui", que abre a mesma pergunta.
 
 **Alertas:** com o OBD2 conectado, aparecem em laranja no cartão de consumo e no computador de bordo:
 - motor esquentando (≥ 108 °C; some abaixo de 103 °C), **com som**;
