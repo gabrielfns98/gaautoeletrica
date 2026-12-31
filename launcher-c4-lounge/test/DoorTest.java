@@ -202,6 +202,32 @@ public class DoorTest {
         check("mapa vazio ou quebrado não derruba nada", DoorMap.parse("x;=;5=a;7=2").size() == 1
                 && DoorMap.mask("7", "0", "x;=;5=a;7=2") == DoorMap.FR);
 
+        // Tabelas dos apps do CAN (content://): quais olhar e como cada célula vira uma chave.
+        check("tabela do CAN achada no app", DoorContent.wantedUri("content://com.tw.canbus.provider/carinfo"));
+        check("tabela de outro app de carro", DoorContent.wantedUri("content://com.syu.car/door")
+                && DoorContent.wantedUri("content://com.example.vehicle.data"));
+        check("agenda, ligações, música e arquivos nunca", !DoorContent.wantedUri("content://com.tw.bt.phonebook/contacts")
+                && !DoorContent.wantedUri("content://com.tw.canbus.calllog/x") && !DoorContent.wantedUri("content://com.tw.music.media")
+                && !DoorContent.wantedUri("content://com.tw.canbus.fileprovider/x"));
+        check("sem cara de CAN não olha", !DoorContent.wantedUri("content://com.example.notes/items")
+                && !DoorContent.wantedUri("content://carrier.x/y") && !DoorContent.wantedUri("https://com.tw.canbus/x")
+                && !DoorContent.wantedUri("content://com.tw.can bus/x") && !DoorContent.wantedUri(null));
+        check("tabela de app do CAN: só não pode ser pessoal", DoorContent.allowedAuthority("com.tw.canbus.settingprovider")
+                && !DoorContent.allowedAuthority("com.tw.canbus.fileprovider") && !DoorContent.allowedAuthority("")
+                && !DoorContent.allowedAuthority(null));
+        check("endereço só com o app", DoorContent.authority("content://Com.TW.Canbus/info/1").equals("com.tw.canbus")
+                && DoorContent.authority("content://com.tw.canbus").equals("com.tw.canbus"));
+        String ck = DoorContent.key("content://com.tw.canbus/info", "door_fl", "value");
+        check("chave da célula", ck.equals("conteudo content://com.tw.canbus/info · door_fl:value"));
+        check("endereço de volta da chave", "content://com.tw.canbus/info".equals(DoorContent.uriOf(ck))
+                && DoorContent.uriOf("prop x") == null && DoorContent.uriOf("conteudo sem-separador") == null);
+        check("coluna de nome da linha", DoorContent.labelColumn(new String[]{"_id", "Name", "value"}) == 1
+                && DoorContent.labelColumn(new String[]{"_id", "key", "name"}) == 2
+                && DoorContent.labelColumn(new String[]{"_id", "fl", "fr"}) == -1 && DoorContent.labelColumn(null) == -1);
+        check("linha sem nome vira o número", DoorContent.rowName(null, 3).equals("3") && DoorContent.rowName("  ", 0).equals("0")
+                && DoorContent.rowName("door\nfl", 0).equals("door fl"));
+        check("valor comprido corta", DoorContent.clean("0123456789", 4).equals("0123") && DoorContent.clean(null, 4) == null);
+
         if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
         System.out.println("PORTA OK");
     }

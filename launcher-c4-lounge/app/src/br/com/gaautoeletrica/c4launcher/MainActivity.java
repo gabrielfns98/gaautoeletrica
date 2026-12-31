@@ -1217,7 +1217,7 @@ public class MainActivity extends Activity {
                 .setMessage("A tela inicial mostra o carro visto de cima com a porta aberta, como no painel. "
                         + "O OBD2 não informa a porta: quem sabe é o módulo CAN da central, e cada central guarda "
                         + "isso de um jeito. Este teste procura onde fica na sua. Só lê; não mexe em nada.\n\n"
-                        + "1. Feche todas as portas e toque em COMEÇAR.\n"
+                        + "1. Ligue a chave (o motor pode ficar desligado), feche todas as portas e toque em COMEÇAR.\n"
                         + "2. Espere aparecer \"PODE ABRIR\" (uns segundos).\n"
                         + "3. Abra a porta do motorista, espere 3 segundos e feche. Faça isso 3 vezes.\n"
                         + "4. Toque em PRONTO e escolha o que mudou junto com a porta.")
@@ -1225,9 +1225,13 @@ public class MainActivity extends Activity {
                     @Override public void onClick(android.content.DialogInterface d, int w) { startDoorProbe(); }
                 })
                 .setNegativeButton("Fechar", null);
-        if (DoorProbe.hasResult()) {
+        if (DoorProbe.hasResult() || DoorProbe.saved(this) != null) {
             b.setNeutralButton("ÚLTIMO TESTE", new android.content.DialogInterface.OnClickListener() {
-                @Override public void onClick(android.content.DialogInterface d, int w) { showDoorResult(); }
+                @Override public void onClick(android.content.DialogInterface d, int w) {
+                    // Com a central desligada e ligada de novo, o teste só existe no relatório guardado.
+                    if (DoorProbe.hasResult()) showDoorResult();
+                    else showDoorReportText(DoorProbe.saved(MainActivity.this));
+                }
             });
         }
         b.show();
@@ -1295,7 +1299,7 @@ public class MainActivity extends Activity {
                 .setPositiveButton("PRONTO", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
                         DoorProbe.stop(MainActivity.this);
-                        showDoorResult();
+                        askCentralShows();
                     }
                 })
                 .setNegativeButton("CANCELAR", new android.content.DialogInterface.OnClickListener() {
@@ -1313,12 +1317,37 @@ public class MainActivity extends Activity {
         }, 500);
     }
 
+    /**
+     * A tela da central mostra a porta sozinha? Vai no relatório: se mostra, o módulo CAN entende a
+     * porta deste carro e falta achar onde a central guarda; se não, a porta nem chega na central.
+     */
+    private void askCentralShows() {
+        android.content.DialogInterface.OnClickListener answer = new android.content.DialogInterface.OnClickListener() {
+            @Override public void onClick(android.content.DialogInterface d, int w) {
+                DoorProbe.centralShows = w == android.content.DialogInterface.BUTTON_POSITIVE ? "sim"
+                        : w == android.content.DialogInterface.BUTTON_NEGATIVE ? "não" : "não reparou";
+                DoorProbe.save(MainActivity.this);
+                showDoorResult();
+            }
+        };
+        android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Uma pergunta")
+                .setMessage("Quando você abriu a porta, a tela da central mostrou sozinha algum aviso ou desenho de "
+                        + "porta aberta?\n\n(O painel do carro não conta: só a tela da central.)")
+                .setPositiveButton("SIM", answer)
+                .setNegativeButton("NÃO", answer)
+                .setNeutralButton("NÃO REPAREI", answer)
+                .create();
+        dlg.setCancelable(false);
+        dlg.show();
+    }
+
     /** Depois do teste: escolher o que mudou junto com a porta (ou ver o relatório para mandar). */
     private void showDoorResult() {
         final java.util.List<Toggles.Item> c = DoorProbe.candidates();
         if (c.isEmpty()) {
-            showDoorReport("Nada foi e voltou junto com a porta. Tire uma foto deste relatório (role até o fim) e me "
-                    + "mande: com ele dá para ver onde esta central guarda a porta.\n\n");
+            showDoorReport("Nada foi e voltou junto com a porta. Toque em ENVIAR: o relatório chega direto pra mim "
+                    + "e com ele eu vejo onde esta central guarda a porta.\n\n");
             return;
         }
         final int n = Math.min(c.size(), 8);
@@ -1362,8 +1391,13 @@ public class MainActivity extends Activity {
     }
 
     private void showDoorReport(String head) {
+        showDoorReportText(head + DoorProbe.report());
+    }
+
+    /** O relatório na tela, com ENVIAR (chega com um toque, sem tirar foto). */
+    private void showDoorReportText(final String text) {
         android.widget.TextView tv = new android.widget.TextView(this);
-        tv.setText(head + DoorProbe.report());
+        tv.setText(text);
         tv.setTextIsSelectable(true);
         tv.setTextSize(Ui.t(13));
         tv.setTypeface(android.graphics.Typeface.MONOSPACE);
@@ -1374,11 +1408,39 @@ public class MainActivity extends Activity {
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Resultado do teste da porta (" + versionName() + ")")
                 .setView(sv)
-                .setPositiveButton("Fechar", null)
+                .setPositiveButton("ENVIAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { sendDoorReport(text); }
+                })
+                .setNegativeButton("Fechar", null)
                 .setNeutralButton("GRAVAR DE NOVO", new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) { startDoorProbe(); }
                 })
                 .show();
+    }
+
+    private void sendDoorReport(final String text) {
+        Toast.makeText(this, "Enviando o relatório…", Toast.LENGTH_SHORT).show();
+        ReportSender.send(this, text, versionName(), new ReportSender.Done() {
+            @Override public void done(String code, String error) {
+                if (isFinishing()) return;
+                android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(MainActivity.this,
+                        android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK);
+                if (error == null) {
+                    b.setTitle("Relatório enviado")
+                            .setMessage("Chegou. Código: " + code)
+                            .setPositiveButton("OK", null);
+                } else {
+                    b.setTitle("Não deu para enviar")
+                            .setMessage("Veja se a central está com internet e toque em TENTAR DE NOVO. "
+                                    + "O relatório fica guardado na central.\n\n(" + error + ")")
+                            .setPositiveButton("TENTAR DE NOVO", new android.content.DialogInterface.OnClickListener() {
+                                @Override public void onClick(android.content.DialogInterface d, int w) { sendDoorReport(text); }
+                            })
+                            .setNegativeButton("Fechar", null);
+                }
+                b.show();
+            }
+        });
     }
 
     /** Acessórios do carro no render 3D: cada item liga ou desliga uma camada. */

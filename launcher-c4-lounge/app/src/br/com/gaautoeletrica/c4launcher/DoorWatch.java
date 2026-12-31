@@ -162,7 +162,13 @@ final class DoorWatch {
                 String v = DoorProbe.readSmall(key.substring(8));
                 return v == null ? null : Toggles.norm(v);
             }
-            if (key.startsWith(DoorContent.PREFIX)) return DoorContent.readOne(app, key);
+            if (key.startsWith(DoorContent.PREFIX)) {
+                String uri = DoorContent.uriOf(key);
+                if (uri == null) return null;
+                java.util.Map<String, String> m = new java.util.HashMap<>();
+                if (DoorProbe.readTable(app, uri, m) < 0) return null;
+                return Toggles.norm(m.get(key)); // linha que sumiu = (nada), como no teste
+            }
         } catch (RuntimeException ignored) {
         }
         return null;

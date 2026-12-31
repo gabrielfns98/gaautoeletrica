@@ -59,7 +59,8 @@ final class DoorProbe {
     /** Nunca mostrar (a pessoa pode tirar foto e postar). */
     private static final Pattern PRIVATE = Pattern.compile(
             "(?i).*(imei|serial|meid|iccid|imsi|mac_|_mac|\\.mac|macaddr|bt\\.addr|bdaddr|bluetooth_address|bluetooth_name|"
-            + "device_name|android_id|wifi|ssid|password|passwd|token|account|phone|location|gps).*");
+            + "device_name|android_id|wifi|ssid|password|passwd|token|account|phone|location|gps|name|addr|email|owner|"
+            + "plate|placa).*");
     /** Avisos com nome de porta que algumas centrais usam (palpites; não custa ouvir). */
     private static final String[] GUESSES = {
             "com.tw.canbus.door", "com.tw.door", "com.tw.canbus.action.DOOR", "com.ts.canbus.door",
@@ -385,17 +386,29 @@ final class DoorProbe {
                 if (f != null && f >= 2) continue; // não abre: para de tentar
             }
             String status;
+            int fail = 0;
             try {
-                int rows = DoorContent.read(app, u, m);
-                status = rows < 0 ? "o app não devolveu nada" : "lida, " + rows + (rows == 1 ? " linha" : " linhas");
+                int rows = readTable(app, u, m);
+                if (rows == -2) {
+                    status = "grande demais, pulei";
+                    fail = 99;
+                } else if (rows < 0) {
+                    status = "o app não devolveu nada";
+                    fail = 1;
+                } else {
+                    status = "lida, " + rows + (rows == 1 ? " linha" : " linhas");
+                }
             } catch (RuntimeException e) {
                 status = "não abre (" + e.getClass().getSimpleName() + ")";
-                synchronized (DoorProbe.class) {
+                fail = 1;
+            }
+            synchronized (DoorProbe.class) {
+                uris.put(u, status);
+                if (fail > 0) {
                     Integer f = uriFails.get(u);
-                    uriFails.put(u, f == null ? 1 : f + 1);
+                    uriFails.put(u, (f == null ? 0 : f) + fail);
                 }
             }
-            synchronized (DoorProbe.class) { uris.put(u, status); }
         }
         return m;
     }
@@ -412,6 +425,48 @@ final class DoorProbe {
         } catch (RuntimeException ignored) {
         } finally {
             if (c != null) c.close();
+        }
+    }
+
+    /**
+     * Lê uma tabela de um app do CAN (até {@link DoorContent#MAX_ROWS} linhas) para {@code into}.
+     * Devolve quantas linhas leu; -1 se o app não devolveu nada; -2 se a tabela é grande demais
+     * (lista de carros, rádios...: não é o estado do carro). Lança a exceção do app quando ele não
+     * deixa ler. Só lê.
+     */
+    static int readTable(Context ctx, String uri, Map<String, String> into) {
+        Cursor c = ctx.getContentResolver().query(Uri.parse(uri), null, null, null, null);
+        if (c == null) return -1;
+        try {
+            if (c.getCount() > DoorContent.MAX_TABLE) return -2;
+            String[] cols = c.getColumnNames();
+            int label = DoorContent.labelColumn(cols);
+            int row = 0;
+            while (row < DoorContent.MAX_ROWS && c.moveToNext()) {
+                String name = DoorContent.rowName(label >= 0 ? cell(c, label) : null, row);
+                for (int i = 0; i < cols.length && i < DoorContent.MAX_COLS; i++) {
+                    if (i != label) into.put(DoorContent.key(uri, name, cols[i]), cell(c, i));
+                }
+                row++;
+            }
+            return row;
+        } finally {
+            c.close();
+        }
+    }
+
+    private static String cell(Cursor c, int i) {
+        try {
+            if (c.getType(i) == Cursor.FIELD_TYPE_BLOB) {
+                byte[] b = c.getBlob(i);
+                if (b == null) return null;
+                StringBuilder s = new StringBuilder("0x");
+                for (int k = 0; k < b.length && k < 16; k++) s.append(String.format(Locale.ROOT, "%02x", b[k]));
+                return s.toString();
+            }
+            return DoorContent.clean(c.getString(i), DoorContent.MAX_VALUE);
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
@@ -454,6 +509,39 @@ final class DoorProbe {
     private static String cut(String s, int max) {
         if (s == null) return Toggles.NADA;
         return s.length() > max ? s.substring(0, max) + "…" : s;
+    }
+
+    private static final String SAVED = "teste_porta.txt";
+
+    /** Guarda o relatório do último teste: a central desliga com o carro e a memória se perde. */
+    static void save(Context ctx) {
+        String text = "Teste de " + new SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.ROOT).format(new Date(startedAt))
+                + "\n" + report();
+        try {
+            java.io.Writer w = new java.io.OutputStreamWriter(
+                    new java.io.FileOutputStream(new File(ctx.getFilesDir(), SAVED)), "UTF-8");
+            w.write(text);
+            w.close();
+        } catch (Exception ignored) {
+            // sem espaço: fica só na memória
+        }
+    }
+
+    /** O relatório guardado do último teste; null se nunca fez. */
+    static String saved(Context ctx) {
+        File f = new File(ctx.getFilesDir(), SAVED);
+        if (!f.isFile()) return null;
+        try {
+            java.io.Reader r = new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8");
+            StringBuilder b = new StringBuilder();
+            char[] buf = new char[4096];
+            int n;
+            while ((n = r.read(buf)) > 0 && b.length() < 300_000) b.append(buf, 0, n);
+            r.close();
+            return b.toString();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** Enquanto grava: o que fazer agora e as últimas mudanças. */

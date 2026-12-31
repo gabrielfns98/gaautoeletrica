@@ -195,13 +195,16 @@ mostra "abasteceu? toque aqui", que abre a mesma pergunta.
 piscando como a luz do painel (porta-malas aberto aparece levantado atrás); com tudo fechado, o desenho some.
 Sem texto. O OBD2 não informa as portas (no C4 elas passam na rede de conforto, que o módulo CAN da central lê
 atrás do rádio). Cada central guarda isso de um jeito, então o launcher descobre na sua: **Visual → Marcador de
-porta aberta → COMEÇAR**, com as portas fechadas; quando aparecer "PODE ABRIR", abra e feche a porta do motorista
-3 vezes e toque em **PRONTO**. O teste só lê (propriedades do sistema, ajustes do Android, arquivos do kernel e
-avisos que os apps da central mandam; procura os nomes dentro desses apps) e lista o que foi e voltou junto com a
-porta. Depois de escolher, dá para **ensinar as outras portas** (passageiro, traseiras e porta-malas: abre só
+porta aberta → COMEÇAR**, com a chave ligada (o motor pode ficar desligado) e as portas fechadas; quando aparecer
+"PODE ABRIR", abra e feche a porta do motorista 3 vezes e toque em **PRONTO**. O teste só lê (propriedades do
+sistema, ajustes do Android, arquivos do kernel, as tabelas que os apps do CAN deixam outros apps lerem e os
+avisos que os apps da central mandam; procura os nomes dentro desses apps), pergunta se a própria tela da central
+mostrou a porta e lista o que foi e voltou junto com a porta. Depois de escolher, dá para **ensinar as outras portas** (passageiro, traseiras e porta-malas: abre só
 aquela e toca em PRONTO), e o desenho passa a mostrar a porta certa. Valor que não foi ensinado aparece como as
 quatro portas abertas (o símbolo de "alguma porta aberta"). Se nada mudar no teste, o relatório mostra o que a
-central tem; uma foto dele serve para achar o caminho.
+central tem: o botão **ENVIAR** manda esse texto com um toque (com um código curto para achar do outro lado), sem
+precisar de foto. O relatório do último teste fica guardado na central (**ÚLTIMO TESTE**), mesmo depois de
+desligar o carro.
 
 **Botões do computador de bordo:** CONECTAR · **ESPORTIVO** · **MAIS** (histórico, relatório do mês, manutenção,
 painel esportivo, resumo da última viagem) · FALHAS · AJUSTES · fechar.
