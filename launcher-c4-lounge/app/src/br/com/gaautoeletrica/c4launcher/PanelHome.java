@@ -717,7 +717,8 @@ final class PanelHome {
         statRangeLabel.setText(rangeUnknown ? (portrait && Ui.textBoost > 1f ? "Informar" : "Toque e informe") : "Autonomia");
         String st;
         int color = DIM;
-        if (on) {
+        if (DoorWatch.open) { st = "Porta aberta"; color = 0xFFFFB13B; } // vem da central, com ou sem OBD2
+        else if (on) {
             if (Obd.alert != null) { st = Obd.alert; color = 0xFFFFB13B; }
             else if (r.mil) { st = "Luz de injeção acesa"; color = 0xFFFFB13B; }
             else if (r.dtcCount == 0) st = "Nenhuma falha registrada";

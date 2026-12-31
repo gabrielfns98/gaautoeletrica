@@ -1,0 +1,171 @@
+package br.com.gaautoeletrica.c4launcher;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
+
+/** Teste da porta: textos dos apps da central (.dex) e o que foi e voltou junto com a porta. */
+public class DoorTest {
+    static int fails = 0;
+
+    static void check(String name, boolean ok) {
+        System.out.println((ok ? "  OK   " : "  FALHOU ") + name);
+        if (!ok) fails++;
+    }
+
+    /** Um .dex mínimo: cabeçalho, a lista de onde ficam os textos e os textos. */
+    static byte[] dex(String... strings) {
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        int base = 0x70 + 4 * strings.length;
+        int[] offs = new int[strings.length];
+        for (int i = 0; i < strings.length; i++) {
+            offs[i] = base + data.size();
+            byte[] b = strings[i].getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            data.write(strings[i].length()); // tamanho (cabe em 1 byte de uleb128)
+            data.write(b, 0, b.length);
+            data.write(0);
+        }
+        byte[] out = new byte[base + data.size()];
+        byte[] magic = {'d', 'e', 'x', '\n', '0', '3', '5', 0};
+        System.arraycopy(magic, 0, out, 0, 8);
+        put(out, 0x38, strings.length);
+        put(out, 0x3C, 0x70);
+        for (int i = 0; i < strings.length; i++) put(out, 0x70 + 4 * i, offs[i]);
+        byte[] d = data.toByteArray();
+        System.arraycopy(d, 0, out, base, d.length);
+        return out;
+    }
+
+    static void put(byte[] b, int o, int v) {
+        b[o] = (byte) v;
+        b[o + 1] = (byte) (v >> 8);
+        b[o + 2] = (byte) (v >> 16);
+        b[o + 3] = (byte) (v >> 24);
+    }
+
+    public static void main(String[] a) throws Exception {
+        Pattern door = Pattern.compile("(?i)(?!.*(outdoor|indoor)).*door.*");
+        String longName = "com.tw.canbus.action.DOOR_STATE_CHANGED_NOW"; // 43 letras: o tamanho vira "+"
+        byte[] d = dex("Lcom/tw/canbus/DoorView;", "com.tw.canbus.action.DOOR_STATE", "door porta aberta",
+                "outdoor_mode", "door", "persist.sys.can.door", "com.tw.music", "abc", longName);
+        Set<String> got = new LinkedHashSet<>();
+        DexStrings.scan(d, DexStrings.collect(door, got, 50));
+        check("acha os textos de porta do .dex: " + got, got.contains("Lcom/tw/canbus/DoorView;")
+                && got.contains("com.tw.canbus.action.DOOR_STATE") && got.contains("door") && got.contains("persist.sys.can.door"));
+        check("o byte de tamanho que gruda na frente sai: " + longName, got.contains(longName) && !got.contains("+" + longName));
+        check("texto com espaço fica de fora (é frase da tela, não nome)", !got.contains("door porta aberta"));
+        check("\"outdoor\" não é porta", !got.contains("outdoor_mode"));
+        Set<String> two = new LinkedHashSet<>();
+        DexStrings.scan(d, DexStrings.collect(door, two, 2));
+        check("para quando já tem o bastante", two.size() == 2);
+        byte[] junk = new byte[200000];
+        new java.util.Random(7).nextBytes(junk);
+        Set<String> none = new LinkedHashSet<>();
+        DexStrings.scan(junk, DexStrings.collect(door, none, 50));
+        DexStrings.scan(new byte[0], DexStrings.collect(door, none, 50));
+        check("arquivo qualquer (bytes soltos) não derruba nada", none.isEmpty());
+        byte[] edge = new byte[65536 + 64];
+        byte[] name = "persist.tw.door_rr".getBytes("UTF-8");
+        System.arraycopy(name, 0, edge, 65536 - 7, name.length); // metade de cada lado do pedaço de leitura
+        Set<String> cross = new LinkedHashSet<>();
+        DexStrings.scan(edge, DexStrings.collect(door, cross, 50));
+        check("texto partido entre dois pedaços da leitura: " + cross, cross.contains("persist.tw.door_rr"));
+        byte[] huge = new byte[400];
+        java.util.Arrays.fill(huge, (byte) 'd');
+        System.arraycopy("door".getBytes("UTF-8"), 0, huge, 100, 4);
+        Set<String> big = new LinkedHashSet<>();
+        DexStrings.scan(huge, DexStrings.collect(door, big, 50));
+        check("pedaço longo demais (não é nome) fica de fora", big.isEmpty());
+
+        // Dentro de um APK (zip com classes.dex e classes2.dex).
+        File dir = java.nio.file.Files.createTempDirectory("central").toFile();
+        File apk = new File(dir, "Canbus.apk");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(apk))) {
+            z.putNextEntry(new ZipEntry("classes.dex"));
+            z.write(dex("com.tw.launcher.Home", "persist.tw.door_fl"));
+            z.closeEntry();
+            z.putNextEntry(new ZipEntry("classes2.dex"));
+            z.write(dex("com.tw.canbus.DOOR_CHANGED"));
+            z.closeEntry();
+            z.putNextEntry(new ZipEntry("res/door.txt"));
+            z.write("door.nao.e.dex".getBytes("UTF-8"));
+            z.closeEntry();
+        }
+        Set<String> inApk = new LinkedHashSet<>();
+        boolean whole = DexStrings.scanApp(apk.getPath(), DexStrings.collect(door, inApk, 50));
+        check("lê os .dex de dentro do APK: " + inApk, whole && inApk.contains("persist.tw.door_fl")
+                && inApk.contains("com.tw.canbus.DOOR_CHANGED") && !inApk.contains("door.nao.e.dex"));
+        check("APK que não existe não derruba nada", DexStrings.scanApp("/nao/existe.apk", DexStrings.collect(door, inApk, 50)));
+
+        // Central que tirou o código do APK: ele fica em oat/arm64/Nome.vdex.
+        File sys = new File(dir, "CanUI");
+        new File(sys, "oat/arm64").mkdirs();
+        File stripped = new File(sys, "CanUI.apk");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(stripped))) {
+            z.putNextEntry(new ZipEntry("AndroidManifest.xml"));
+            z.write(new byte[]{3, 0, 8, 0});
+            z.closeEntry();
+        }
+        try (FileOutputStream f = new FileOutputStream(new File(sys, "oat/arm64/CanUI.vdex"))) {
+            f.write("vdex021\0".getBytes("UTF-8"));
+            f.write(dex("com.fyt.car.DOOR_INFO", "sys.fyt.door_state"));
+        }
+        check("acha o .vdex ao lado do APK", DexStrings.oatFiles(stripped.getPath()).size() == 1
+                && DexStrings.oatFiles(apk.getPath()).isEmpty());
+        Set<String> inVdex = new LinkedHashSet<>();
+        DexStrings.scanApp(stripped.getPath(), DexStrings.collect(door, inVdex, 50));
+        check("lê o código que ficou fora do APK: " + inVdex, inVdex.contains("com.fyt.car.DOOR_INFO")
+                && inVdex.contains("sys.fyt.door_state"));
+
+        // O que foi e voltou junto com a porta.
+        Toggles t = new Toggles();
+        t.base("prop persist.can.door", "0");
+        t.base("prop sys.counter", "1");
+        t.base("ajuste system volume", "5");
+        t.base("prop sys.brilho", "10");
+        for (int i = 0; i < 3; i++) { // abre e fecha 3 vezes
+            t.see("prop persist.can.door", "1");
+            t.see("ajuste system luz_teto", "acesa");
+            t.see("prop persist.can.door", "0");
+            t.see("ajuste system luz_teto", "apagada");
+        }
+        for (int i = 2; i < 60; i++) t.see("prop sys.counter", String.valueOf(i)); // relógio/contador
+        t.see("ajuste system volume", "6"); // mudou uma vez só
+        t.see("prop sys.brilho", "12");
+        t.see("prop sys.brilho", "14");
+        t.see("prop sys.brilho", "16");
+        t.see("prop sys.brilho", "18"); // muitos valores diferentes
+        List<Toggles.Item> c = t.candidates();
+        List<String> keys = new ArrayList<>();
+        for (Toggles.Item it : c) keys.add(it.key);
+        check("candidatos são só os que foram e voltaram: " + keys, keys.size() == 2
+                && keys.contains("prop persist.can.door") && keys.contains("ajuste system luz_teto"));
+        check("o que tem \"door\" no nome vem primeiro", "prop persist.can.door".equals(keys.get(0)));
+        Toggles.Item doorItem = c.get(0);
+        check("porta: 6 mudanças entre 0 e 1, fechada = 0", doorItem.changes == 6 && doorItem.values.size() == 2
+                && "0".equals(doorItem.closed()));
+        check("algo que só apareceu no teste: fechada = o valor do fim", "apagada".equals(c.get(1).closed()));
+        check("nada mudou: sem candidatos", new Toggles().candidates().isEmpty());
+        check("conta quantas coisas mudaram", t.changed() == 5);
+        check("see devolve o valor anterior quando muda", "0".equals(t.see("prop persist.can.door", "1"))
+                && t.see("prop persist.can.door", "1") == null);
+
+        // Aviso de porta aberta com o que foi aprendido.
+        check("valor diferente do de fechada = porta aberta", Toggles.isOpen("1", "0") && Toggles.isOpen("0x80", "0"));
+        check("igual ao de fechada = fechada", !Toggles.isOpen("0", "0"));
+        check("sem leitura ou propriedade sumida não acende o aviso",
+                !Toggles.isOpen(null, "0") && !Toggles.isOpen(Toggles.NADA, "0"));
+        check("sinal que só existe com a porta aberta", Toggles.isOpen("1", Toggles.NADA) && !Toggles.isOpen(Toggles.NADA, Toggles.NADA));
+        check("vazio vira \"(nada)\"", Toggles.NADA.equals(Toggles.norm("")) && Toggles.NADA.equals(Toggles.norm(null)));
+
+        if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
+        System.out.println("PORTA OK");
+    }
+}

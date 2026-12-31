@@ -372,6 +372,13 @@ final class Prefs {
 
     void setVoltageAlerts(boolean on) { p.edit().putBoolean("volt_alerts", on).apply(); }
 
+    /** Aviso de porta aberta: de onde ler na central (achado no teste da porta) e o valor com a porta fechada. */
+    String doorSource() { return p.getString("door_src", ""); }
+
+    String doorClosed() { return p.getString("door_closed", ""); }
+
+    void setDoor(String src, String closed) { p.edit().putString("door_src", src).putString("door_closed", closed).apply(); }
+
     /** Aviso de velocidade pelo limite da rua (do mapa), em vez de um número fixo. */
     static final int LIMIT_ROAD = -1;
 

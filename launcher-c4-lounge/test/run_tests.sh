@@ -19,3 +19,6 @@ java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.NavTest
 # Consumo pela bomba (sem OBD2).
 javac -nowarn -encoding UTF-8 -d "$OUT" $SRC/Fuel.java $SRC/PumpLog.java PumpLogTest.java
 java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.PumpLogTest
+# Teste da porta: textos dos apps da central e o que foi e voltou junto com a porta.
+javac -nowarn -encoding UTF-8 -d "$OUT" $SRC/DexStrings.java $SRC/Toggles.java DoorTest.java
+java -Dstdout.encoding=UTF-8 -cp "$OUT" br.com.gaautoeletrica.c4launcher.DoorTest

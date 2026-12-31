@@ -145,6 +145,7 @@ public class MainActivity extends Activity {
         rangeAt = -100000; // recalcula a autonomia já (ex.: acabou de informar o tanque)
         startSpeed();
         Obd.addListener(obdRefresher);
+        DoorWatch.start(this, prefs, doorChanged);
         resumed = true;
         startObdIfNeeded(); // ex.: o adaptador acabou de ser pareado nos ajustes
         updateObdCard();
@@ -177,8 +178,18 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(timeReceiver); } catch (IllegalArgumentException ignored) {}
         stopSpeed();
         Obd.removeListener(obdRefresher);
+        DoorWatch.stop();
         resumed = false;
     }
+
+    /** Porta abriu ou fechou (vem de outra thread): redesenha onde ficam os avisos. */
+    private final Runnable doorChanged = new Runnable() {
+        @Override public void run() {
+            handler.post(new Runnable() {
+                @Override public void run() { if (resumed) updateObdCard(); }
+            });
+        }
+    };
 
     private boolean resumed;
     private long locSavedAt;
@@ -629,7 +640,7 @@ public class MainActivity extends Activity {
     private void applyAlert() {
         if (obdSub == null) return;
         if (obdSub.getTag() == null) obdSub.setTag(obdSub.getCurrentTextColor());
-        String alert = Obd.connected ? Obd.alert : null;
+        String alert = DoorWatch.open ? "Porta aberta" : Obd.connected ? Obd.alert : null;
         // Manutenção vencendo: no primeiro minuto depois de conectar e com o OBD2 parado.
         boolean early = Obd.connected && System.currentTimeMillis() - Obd.connectedAt < 60000;
         if (alert == null && (early || !Obd.running)) {
@@ -852,6 +863,8 @@ public class MainActivity extends Activity {
         items.add(Car.CHOICE_ITEM + ": " + Car.NAMES[prefs.carColor()] + "  ·  trocar"); acts.add(5);
         if (Car.lights(prefs.carColor())) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
         items.add("Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar"); acts.add(7);
+        items.add("Aviso de porta aberta: " + (DoorProbe.running() ? "testando  ·  ver"
+                : DoorWatch.configured(prefs) ? "ligado  ·  testar de novo ou desligar" : "descobrir na central")); acts.add(18);
         // Edição de venda: sem os itens da câmera de ré.
         if (Edition.MANOBRA) {
             items.add("Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
@@ -937,6 +950,9 @@ public class MainActivity extends Activity {
                                 break;
                             case 17:
                                 askFrontPermission();
+                                break;
+                            case 18:
+                                doorMenu();
                                 break;
                         }
                     }
@@ -1144,6 +1160,137 @@ public class MainActivity extends Activity {
     private void startReverseProbe() {
         ReverseProbe.start(this);
         Toast.makeText(this, "Gravando por 2 minutos: engate a ré agora", Toast.LENGTH_LONG).show();
+    }
+
+    /**
+     * Aviso de porta aberta. O OBD2 não informa a porta: quem sabe é o módulo CAN da central, e
+     * cada central guarda isso de um jeito. O teste descobre onde (só lê) e a pessoa escolhe.
+     */
+    private void doorMenu() {
+        if (DoorProbe.running()) {
+            showDoorLive();
+            return;
+        }
+        final boolean on = DoorWatch.configured(prefs);
+        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Aviso de porta aberta")
+                .setMessage((on ? "Ligado. Lendo: " + DoorWatch.describe(prefs) + "\n\n" : "")
+                        + "O OBD2 não informa a porta. Quem sabe é o módulo CAN da central, e cada central guarda "
+                        + "isso de um jeito. Este teste procura onde fica na sua. Só lê; não mexe em nada.\n\n"
+                        + "1. Feche todas as portas e toque em COMEÇAR.\n"
+                        + "2. Espere aparecer \"PODE ABRIR\" (uns segundos).\n"
+                        + "3. Abra a porta do motorista, espere 3 segundos e feche. Faça isso 3 vezes.\n"
+                        + "4. Toque em PRONTO e escolha o que mudou junto com a porta.")
+                .setPositiveButton("COMEÇAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { startDoorProbe(); }
+                })
+                .setNegativeButton("Fechar", null);
+        if (on) {
+            b.setNeutralButton("DESLIGAR", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) {
+                    DoorWatch.forget(prefs);
+                    DoorWatch.start(MainActivity.this, prefs, doorChanged);
+                    Toast.makeText(MainActivity.this, "Aviso de porta aberta desligado", Toast.LENGTH_SHORT).show();
+                    updateObdCard();
+                }
+            });
+        } else if (DoorProbe.hasResult()) {
+            b.setNeutralButton("ÚLTIMO TESTE", new android.content.DialogInterface.OnClickListener() {
+                @Override public void onClick(android.content.DialogInterface d, int w) { showDoorResult(); }
+            });
+        }
+        b.show();
+    }
+
+    private void startDoorProbe() {
+        DoorProbe.start(this);
+        showDoorLive();
+    }
+
+    /** Enquanto grava, o que muda aparece na hora. */
+    private void showDoorLive() {
+        final android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setTextSize(Ui.t(14));
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        int pad = Ui.dp(this, 16);
+        tv.setPadding(pad, pad, pad, pad);
+        tv.setText(DoorProbe.live());
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Teste da porta")
+                .setView(sv)
+                .setPositiveButton("PRONTO", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        DoorProbe.stop(MainActivity.this);
+                        showDoorResult();
+                    }
+                })
+                .setNegativeButton("CANCELAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { DoorProbe.stop(MainActivity.this); }
+                })
+                .create();
+        dlg.setCanceledOnTouchOutside(false);
+        dlg.show();
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (!dlg.isShowing()) return;
+                tv.setText(DoorProbe.live());
+                handler.postDelayed(this, 500);
+            }
+        }, 500);
+    }
+
+    /** Depois do teste: escolher o que mudou junto com a porta (ou ver o relatório para mandar). */
+    private void showDoorResult() {
+        final java.util.List<Toggles.Item> c = DoorProbe.candidates();
+        if (c.isEmpty()) {
+            showDoorReport("Nada foi e voltou junto com a porta. Tire uma foto deste relatório (role até o fim) e me "
+                    + "mande: com ele dá para ver onde esta central guarda a porta.\n\n");
+            return;
+        }
+        final int n = Math.min(c.size(), 8);
+        String[] items = new String[n + 1];
+        for (int i = 0; i < n; i++) items[i] = DoorProbe.describe(c.get(i));
+        items[n] = "Nenhum destes  ·  ver o relatório";
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("O que mudou junto com a porta?")
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        if (w >= n) {
+                            showDoorReport("");
+                            return;
+                        }
+                        Toggles.Item it = c.get(w);
+                        prefs.setDoor(it.key, it.closed());
+                        DoorWatch.start(MainActivity.this, prefs, doorChanged);
+                        Toast.makeText(MainActivity.this, "Pronto. Abra a porta para conferir: a tela inicial mostra "
+                                + "\"Porta aberta\".", Toast.LENGTH_LONG).show();
+                        updateObdCard();
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    private void showDoorReport(String head) {
+        android.widget.TextView tv = new android.widget.TextView(this);
+        tv.setText(head + DoorProbe.report());
+        tv.setTextIsSelectable(true);
+        tv.setTextSize(Ui.t(13));
+        tv.setTypeface(android.graphics.Typeface.MONOSPACE);
+        int pad = Ui.dp(this, 16);
+        tv.setPadding(pad, pad, pad, pad);
+        android.widget.ScrollView sv = new android.widget.ScrollView(this);
+        sv.addView(tv);
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Resultado do teste da porta (" + versionName() + ")")
+                .setView(sv)
+                .setPositiveButton("Fechar", null)
+                .setNeutralButton("GRAVAR DE NOVO", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { startDoorProbe(); }
+                })
+                .show();
     }
 
     /** Acessórios do carro no render 3D: cada item liga ou desliga uma camada. */
