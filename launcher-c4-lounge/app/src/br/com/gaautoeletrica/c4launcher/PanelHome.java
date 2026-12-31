@@ -616,6 +616,9 @@ final class PanelHome {
 
     // ------------------------------------------------------------ carro
 
+    /** Desenho da porta aberta (o carro visto de cima). */
+    DoorIcon doorIcon;
+
     private View buildCar() {
         RoundFrame card = new RoundFrame(a, px(16), 0xFF0C1117);
         final GarageBackdrop car = new GarageBackdrop(a, accent, Prefs.CAR_RENDER, prefs);
@@ -646,6 +649,10 @@ final class PanelHome {
             hd.addView(hint, hl);
         }
         card.addView(hd, at(px(300), -2, Gravity.TOP | Gravity.LEFT, 22, 18, 0, 0));
+        // Porta aberta: o carro visto de cima, no canto do cartão (some com tudo fechado).
+        doorIcon = new DoorIcon(a);
+        if (portrait) card.addView(doorIcon, at(px(70), px(92), Gravity.TOP | Gravity.RIGHT, 0, 10, 14, 0));
+        else card.addView(doorIcon, at(px(86), px(112), Gravity.BOTTOM | Gravity.LEFT, 18, 0, 0, 82));
 
         LinearLayout stats = new LinearLayout(a);
         stats.setOrientation(LinearLayout.HORIZONTAL);
@@ -717,8 +724,7 @@ final class PanelHome {
         statRangeLabel.setText(rangeUnknown ? (portrait && Ui.textBoost > 1f ? "Informar" : "Toque e informe") : "Autonomia");
         String st;
         int color = DIM;
-        if (DoorWatch.open) { st = "Porta aberta"; color = 0xFFFFB13B; } // vem da central, com ou sem OBD2
-        else if (on) {
+        if (on) {
             if (Obd.alert != null) { st = Obd.alert; color = 0xFFFFB13B; }
             else if (r.mil) { st = "Luz de injeção acesa"; color = 0xFFFFB13B; }
             else if (r.dtcCount == 0) st = "Nenhuma falha registrada";

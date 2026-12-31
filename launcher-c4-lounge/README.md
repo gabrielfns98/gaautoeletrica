@@ -191,13 +191,17 @@ mostra "abasteceu? toque aqui", que abre a mesma pergunta.
 - luz de injeção acesa (só na tela);
 - rotação acima de 3.500 rpm com o motor frio (abaixo de 55 °C, só na tela).
 
-**Porta aberta:** o OBD2 não informa as portas (no C4 elas passam na rede de conforto, que o módulo CAN da
-central lê atrás do rádio). Cada central guarda isso de um jeito, então o launcher descobre na sua: **Visual →
-Aviso de porta aberta → COMEÇAR**, com as portas fechadas; quando aparecer "PODE ABRIR", abra e feche a porta do
-motorista 3 vezes e toque em **PRONTO**. O teste só lê (propriedades do sistema, ajustes do Android, arquivos do
-kernel e avisos que os apps da central mandam; procura os nomes dentro desses apps) e lista o que foi e voltou
-junto com a porta. Escolhido o certo, "Porta aberta" aparece em laranja na tela inicial (com ou sem OBD2), sem
-som. Se nada mudar, o relatório do teste mostra o que a central tem; uma foto dele serve para achar o caminho.
+**Porta aberta (desenho):** a tela inicial mostra o carro visto de cima com a porta aberta em laranja,
+piscando como a luz do painel (porta-malas aberto aparece levantado atrás); com tudo fechado, o desenho some.
+Sem texto. O OBD2 não informa as portas (no C4 elas passam na rede de conforto, que o módulo CAN da central lê
+atrás do rádio). Cada central guarda isso de um jeito, então o launcher descobre na sua: **Visual → Marcador de
+porta aberta → COMEÇAR**, com as portas fechadas; quando aparecer "PODE ABRIR", abra e feche a porta do motorista
+3 vezes e toque em **PRONTO**. O teste só lê (propriedades do sistema, ajustes do Android, arquivos do kernel e
+avisos que os apps da central mandam; procura os nomes dentro desses apps) e lista o que foi e voltou junto com a
+porta. Depois de escolher, dá para **ensinar as outras portas** (passageiro, traseiras e porta-malas: abre só
+aquela e toca em PRONTO), e o desenho passa a mostrar a porta certa. Valor que não foi ensinado aparece como as
+quatro portas abertas (o símbolo de "alguma porta aberta"). Se nada mudar no teste, o relatório mostra o que a
+central tem; uma foto dele serve para achar o caminho.
 
 **Botões do computador de bordo:** CONECTAR · **ESPORTIVO** · **MAIS** (histórico, relatório do mês, manutenção,
 painel esportivo, resumo da última viagem) · FALHAS · AJUSTES · fechar.

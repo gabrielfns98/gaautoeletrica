@@ -377,7 +377,14 @@ final class Prefs {
 
     String doorClosed() { return p.getString("door_closed", ""); }
 
-    void setDoor(String src, String closed) { p.edit().putString("door_src", src).putString("door_closed", closed).apply(); }
+    /** Valor de cada porta ensinada ({@link DoorMap}): "128=1;64=2". */
+    String doorMap() { return p.getString("door_map", ""); }
+
+    void setDoorMap(String m) { p.edit().putString("door_map", m).apply(); }
+
+    void setDoor(String src, String closed, String map) {
+        p.edit().putString("door_src", src).putString("door_closed", closed).putString("door_map", map).apply();
+    }
 
     /** Aviso de velocidade pelo limite da rua (do mapa), em vez de um número fixo. */
     static final int LIMIT_ROAD = -1;

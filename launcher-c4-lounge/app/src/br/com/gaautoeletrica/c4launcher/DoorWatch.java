@@ -16,14 +16,17 @@ import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 
 /**
- * Aviso de porta aberta na tela inicial. Lê na central o sinal que o teste da porta achou
- * ({@link DoorProbe}): uma propriedade do sistema, um ajuste do Android, um arquivo ou um aviso
- * de outro app. Só lê, e só enquanto a tela inicial está na frente.
+ * Porta aberta na tela inicial ({@link DoorIcon}). Lê na central o sinal que o teste da porta
+ * achou ({@link DoorProbe}): uma propriedade do sistema, um ajuste do Android, um arquivo ou um
+ * aviso de outro app; {@link DoorMap} diz qual porta. Só lê, e só com a tela inicial na frente.
  */
 final class DoorWatch {
     private DoorWatch() {}
 
-    static volatile boolean open;
+    /** Portas abertas agora ({@link DoorMap}); 0 = tudo fechado. */
+    static volatile int doors;
+    /** Último valor lido do sinal (para ensinar as outras portas). */
+    static volatile String lastValue;
     private static final long STEP_MS = 700;
     private static HandlerThread thread;
     private static volatile Handler handler;
@@ -31,24 +34,29 @@ final class DoorWatch {
     private static Context appCtx;
     private static volatile Runnable listener;
     private static Method getProp;
+    private static volatile Prefs prefsRef;
 
     static boolean configured(Prefs p) { return !p.doorSource().isEmpty(); }
 
     /** "prop persist.x (porta fechada = 0)". */
     static String describe(Prefs p) { return p.doorSource() + " (porta fechada = " + p.doorClosed() + ")"; }
 
+    static boolean open() { return doors != 0; }
+
     static void forget(Prefs p) {
-        p.setDoor("", "");
-        set(false);
+        p.setDoor("", "", "");
+        set(0);
     }
 
     /** Começa a ler; {@code changed} roda (em qualquer thread) quando a porta abre ou fecha. */
-    static synchronized void start(Context ctx, Prefs prefs, Runnable changed) {
+    static synchronized void start(Context ctx, final Prefs prefs, Runnable changed) {
         stop();
         listener = changed;
         final String src = prefs.doorSource(), closed = prefs.doorClosed();
+        prefsRef = prefs;
+        lastValue = null;
         if (src.isEmpty()) {
-            set(false);
+            set(0);
             return;
         }
         final Context app = ctx.getApplicationContext();
@@ -59,12 +67,18 @@ final class DoorWatch {
             int sep = body.indexOf(" · ");
             if (sep < 0) return;
             final String action = body.substring(0, sep), extra = body.substring(sep + 3);
-            set(false); // o que estava antes de sair da tela inicial já não vale; o próximo aviso diz
+            set(0); // o que estava antes de sair da tela inicial já não vale; o próximo aviso diz
             receiver = new BroadcastReceiver() {
                 @Override public void onReceive(Context c, Intent i) {
-                    Bundle e = i.getExtras();
-                    if (e == null || !e.containsKey(extra)) return;
-                    set(Toggles.isOpen(String.valueOf(e.get(extra)), closed));
+                    try {
+                        Bundle e = i.getExtras();
+                        if (e == null || !e.containsKey(extra)) return;
+                        String v = String.valueOf(e.get(extra));
+                        lastValue = v;
+                        set(DoorMap.mask(v, closed, prefs.doorMap()));
+                    } catch (RuntimeException ignored) {
+                        // dado de outro app que não abre aqui
+                    }
                 }
             };
             try { app.registerReceiver(receiver, new IntentFilter(action)); } catch (RuntimeException ignored) {}
@@ -77,10 +91,19 @@ final class DoorWatch {
         h.post(new Runnable() {
             @Override public void run() {
                 if (h != handler) return; // parou
-                set(Toggles.isOpen(read(app, src), closed));
+                String v = read(app, src);
+                lastValue = v;
+                set(DoorMap.mask(v, closed, prefs.doorMap()));
                 h.postDelayed(this, STEP_MS);
             }
         });
+    }
+
+    /** Portas ensinadas mudaram: desenha de novo com o último valor lido, sem esperar o próximo. */
+    static void refresh() {
+        Prefs p = prefsRef;
+        if (p == null || p.doorSource().isEmpty()) return;
+        set(DoorMap.mask(lastValue, p.doorClosed(), p.doorMap()));
     }
 
     static synchronized void stop() {
@@ -97,11 +120,19 @@ final class DoorWatch {
         }
     }
 
-    private static void set(boolean v) {
-        if (open == v) return;
-        open = v;
+    private static void set(int v) {
+        if (doors == v) return;
+        doors = v;
         Runnable l = listener;
         if (l != null) l.run();
+    }
+
+    /** Valor do sinal agora: lê de novo (propriedade, ajuste, arquivo) ou o último aviso que chegou. */
+    static String current(Context ctx, Prefs p) {
+        String src = p.doorSource();
+        if (src.isEmpty()) return null;
+        if (src.startsWith("aviso ")) return lastValue;
+        return read(ctx.getApplicationContext(), src);
     }
 
     /** Valor atual de "prop X", "ajuste system|global|secure X" ou "arquivo /caminho"; null se não deu para ler. */

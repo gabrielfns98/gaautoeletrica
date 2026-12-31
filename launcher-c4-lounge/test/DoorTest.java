@@ -165,6 +165,43 @@ public class DoorTest {
         check("sinal que só existe com a porta aberta", Toggles.isOpen("1", Toggles.NADA) && !Toggles.isOpen(Toggles.NADA, Toggles.NADA));
         check("vazio vira \"(nada)\"", Toggles.NADA.equals(Toggles.norm("")) && Toggles.NADA.equals(Toggles.norm(null)));
 
+        // Qual porta: valores ensinados (desenho do carro visto de cima).
+        String map = DoorMap.put("", "1", DoorMap.FL); // o teste ensina a do motorista
+        check("teste da porta: valor da porta do motorista", DoorMap.mask("1", "0", map) == DoorMap.FL);
+        check("fechada: nada aberto", DoorMap.mask("0", "0", map) == 0 && DoorMap.mask(null, "0", map) == 0
+                && DoorMap.mask(Toggles.NADA, "0", map) == 0);
+        check("valor que ninguém ensinou: alguma porta", DoorMap.mask("2", "0", map) == (DoorMap.FL | DoorMap.ANY)
+                || DoorMap.mask("2", "0", map) == DoorMap.ANY);
+        check("alguma porta sozinha desenha as quatro", DoorMap.drawn(DoorMap.ANY)
+                == (DoorMap.FL | DoorMap.FR | DoorMap.RL | DoorMap.RR));
+        check("tudo fechado não desenha nada", DoorMap.drawn(0) == 0);
+        String bits = "";
+        bits = DoorMap.put(bits, "128", DoorMap.FL);
+        bits = DoorMap.put(bits, "64", DoorMap.FR);
+        bits = DoorMap.put(bits, "32", DoorMap.RL);
+        bits = DoorMap.put(bits, "16", DoorMap.RR);
+        bits = DoorMap.put(bits, "8", DoorMap.TRUNK);
+        check("um bit por porta: " + bits, "128=1;64=2;32=4;16=8;8=16".equals(bits));
+        check("motorista e passageiro juntas (192)", DoorMap.mask("192", "0", bits) == (DoorMap.FL | DoorMap.FR));
+        check("motorista e porta-malas (136)", DoorMap.mask("136", "0", bits) == (DoorMap.FL | DoorMap.TRUNK));
+        check("as cinco abertas (248)", DoorMap.mask("248", "0", bits)
+                == (DoorMap.FL | DoorMap.FR | DoorMap.RL | DoorMap.RR | DoorMap.TRUNK));
+        check("bit que não foi ensinado junto: as conhecidas + alguma", DoorMap.mask("129", "0", bits)
+                == (DoorMap.FL | DoorMap.ANY) && DoorMap.drawn(DoorMap.FL | DoorMap.ANY) == DoorMap.FL);
+        check("número em hexadecimal (0x80)", DoorMap.mask("0x80", "0", bits) == DoorMap.FL);
+        String inv = DoorMap.put("", "127", DoorMap.FL); // fechada = 255, cada porta apaga um bit
+        inv = DoorMap.put(inv, "191", DoorMap.FR);
+        check("bit apagado quando abre (fechada 255)", DoorMap.mask("63", "255", inv) == (DoorMap.FL | DoorMap.FR));
+        String words = DoorMap.put("", "aberta", DoorMap.FL);
+        check("valor em texto", DoorMap.mask("aberta", "fechada", words) == DoorMap.FL
+                && DoorMap.mask("outra", "fechada", words) == DoorMap.ANY);
+        String same = DoorMap.put(DoorMap.put("", "1", DoorMap.FL), "1", DoorMap.FR);
+        check("mesmo valor para duas portas: só dá para dizer \"alguma porta\"", DoorMap.mask("1", "0", same) == DoorMap.ANY
+                && DoorMap.drawn(DoorMap.mask("1", "0", same)) == (DoorMap.FL | DoorMap.FR | DoorMap.RL | DoorMap.RR));
+        check("ensinar de novo a mesma porta não estraga", DoorMap.mask("1", "0", DoorMap.put(map, "1", DoorMap.FL)) == DoorMap.FL);
+        check("mapa vazio ou quebrado não derruba nada", DoorMap.parse("x;=;5=a;7=2").size() == 1
+                && DoorMap.mask("7", "0", "x;=;5=a;7=2") == DoorMap.FR);
+
         if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
         System.out.println("PORTA OK");
     }

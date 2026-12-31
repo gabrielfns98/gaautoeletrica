@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
 
     private Prefs prefs;
     private final Handler handler = new Handler();
+    /** Desenho da porta aberta do visual atual (o carro visto de cima). */
+    private DoorIcon doorIcon;
 
     private float k = 1f; // escala conforme a altura da tela (base: 720dp)
     private int accent;
@@ -285,6 +287,7 @@ public class MainActivity extends Activity {
             panel = null;
         }
         garage = prefs.theme() == Prefs.THEME_GARAGE;
+        doorIcon = null;
         garageSpark = null;
         speedLabel = null;
         obdLabel = null;
@@ -306,6 +309,7 @@ public class MainActivity extends Activity {
             obdValue = panel.obdValue;
             obdUnit = panel.obdUnit;
             obdSub = panel.obdSub;
+            doorIcon = panel.doorIcon;
             panel.attach();
             tilesDirty = true;
             return;
@@ -394,7 +398,14 @@ public class MainActivity extends Activity {
         clock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openClockApp(); }
         });
-        col.addView(clock);
+        // Porta aberta: o carro visto de cima, ao lado do relógio.
+        LinearLayout clockRow = new LinearLayout(this);
+        clockRow.setOrientation(LinearLayout.HORIZONTAL);
+        clockRow.setGravity(Gravity.CENTER_VERTICAL);
+        clockRow.addView(clock, new LinearLayout.LayoutParams(0, -2, 1f));
+        doorIcon = new DoorIcon(this);
+        clockRow.addView(doorIcon, new LinearLayout.LayoutParams(px(portrait ? 84 : 104), px(portrait ? 110 : 134)));
+        col.addView(clockRow, new LinearLayout.LayoutParams(-1, -2));
 
         date = Ui.text(this, "", sp(21), Ui.medium(), Ui.TEXT_DIM);
         LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(-2, -2);
@@ -550,6 +561,7 @@ public class MainActivity extends Activity {
 
     /** Atualiza os dois lugares de dados (velocidade, consumo ou o que o dono escolheu) quando o OBD2 muda. */
     private void updateObdCard() {
+        if (doorIcon != null) doorIcon.setDoors(DoorWatch.doors);
         if (obdValue == null) return;
         refreshRange();
         if (Obd.connected) sampleAverage(TripStore.get(this).trip.kmPerLiter());
@@ -640,7 +652,7 @@ public class MainActivity extends Activity {
     private void applyAlert() {
         if (obdSub == null) return;
         if (obdSub.getTag() == null) obdSub.setTag(obdSub.getCurrentTextColor());
-        String alert = DoorWatch.open ? "Porta aberta" : Obd.connected ? Obd.alert : null;
+        String alert = Obd.connected ? Obd.alert : null;
         // Manutenção vencendo: no primeiro minuto depois de conectar e com o OBD2 parado.
         boolean early = Obd.connected && System.currentTimeMillis() - Obd.connectedAt < 60000;
         if (alert == null && (early || !Obd.running)) {
@@ -863,8 +875,8 @@ public class MainActivity extends Activity {
         items.add(Car.CHOICE_ITEM + ": " + Car.NAMES[prefs.carColor()] + "  ·  trocar"); acts.add(5);
         if (Car.lights(prefs.carColor())) { items.add("Personalizar o carro: cromados, rodas, vidros, LED e placa"); acts.add(6); }
         items.add("Brilho à noite: " + (prefs.nightLevel() == 0 ? "desligado" : prefs.nightLevel() + "%") + "  ·  trocar"); acts.add(7);
-        items.add("Aviso de porta aberta: " + (DoorProbe.running() ? "testando  ·  ver"
-                : DoorWatch.configured(prefs) ? "ligado  ·  testar de novo ou desligar" : "descobrir na central")); acts.add(18);
+        items.add("Marcador de porta aberta: " + (DoorProbe.running() ? "testando  ·  ver"
+                : DoorWatch.configured(prefs) ? "ligado  ·  ajustar" : "descobrir na central")); acts.add(18);
         // Edição de venda: sem os itens da câmera de ré.
         if (Edition.MANOBRA) {
             items.add("Tela de ré: teste da central" + (ReverseProbe.running() ? "  ·  gravando, toque para ver"
@@ -1171,11 +1183,39 @@ public class MainActivity extends Activity {
             showDoorLive();
             return;
         }
-        final boolean on = DoorWatch.configured(prefs);
+        if (!DoorWatch.configured(prefs)) {
+            showDoorIntro();
+            return;
+        }
+        String[] items = {"Ensinar as outras portas (passageiro, traseiras e porta-malas)", "Fazer o teste de novo",
+                "Desligar o marcador"};
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Marcador de porta aberta: ligado")
+                .setItems(items, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        if (w == 0) teachDoor(1);
+                        else if (w == 1) showDoorIntro();
+                        else {
+                            DoorWatch.forget(prefs);
+                            DoorWatch.start(MainActivity.this, prefs, doorChanged);
+                            Toast.makeText(MainActivity.this, "Marcador de porta aberta desligado", Toast.LENGTH_SHORT).show();
+                            updateObdCard();
+                        }
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    /**
+     * Marcador de porta aberta. O OBD2 não informa a porta: quem sabe é o módulo CAN da central, e
+     * cada central guarda isso de um jeito. O teste descobre onde (só lê) e a pessoa escolhe.
+     */
+    private void showDoorIntro() {
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                .setTitle("Aviso de porta aberta")
-                .setMessage((on ? "Ligado. Lendo: " + DoorWatch.describe(prefs) + "\n\n" : "")
-                        + "O OBD2 não informa a porta. Quem sabe é o módulo CAN da central, e cada central guarda "
+                .setTitle("Marcador de porta aberta")
+                .setMessage("A tela inicial mostra o carro visto de cima com a porta aberta, como no painel. "
+                        + "O OBD2 não informa a porta: quem sabe é o módulo CAN da central, e cada central guarda "
                         + "isso de um jeito. Este teste procura onde fica na sua. Só lê; não mexe em nada.\n\n"
                         + "1. Feche todas as portas e toque em COMEÇAR.\n"
                         + "2. Espere aparecer \"PODE ABRIR\" (uns segundos).\n"
@@ -1185,21 +1225,53 @@ public class MainActivity extends Activity {
                     @Override public void onClick(android.content.DialogInterface d, int w) { startDoorProbe(); }
                 })
                 .setNegativeButton("Fechar", null);
-        if (on) {
-            b.setNeutralButton("DESLIGAR", new android.content.DialogInterface.OnClickListener() {
-                @Override public void onClick(android.content.DialogInterface d, int w) {
-                    DoorWatch.forget(prefs);
-                    DoorWatch.start(MainActivity.this, prefs, doorChanged);
-                    Toast.makeText(MainActivity.this, "Aviso de porta aberta desligado", Toast.LENGTH_SHORT).show();
-                    updateObdCard();
-                }
-            });
-        } else if (DoorProbe.hasResult()) {
+        if (DoorProbe.hasResult()) {
             b.setNeutralButton("ÚLTIMO TESTE", new android.content.DialogInterface.OnClickListener() {
                 @Override public void onClick(android.content.DialogInterface d, int w) { showDoorResult(); }
             });
         }
         b.show();
+    }
+
+    /** Como pedir cada porta (na ordem de {@link DoorMap#DOORS}). */
+    private static final String[] DOOR_ASK = {"a porta do motorista", "a porta do passageiro",
+            "a porta traseira esquerda (atrás do motorista)", "a porta traseira direita", "o porta-malas"};
+
+    /**
+     * Ensina as outras portas, uma de cada vez: com só ela aberta, guarda o valor do sinal. Assim o
+     * desenho mostra a porta certa (centrais que mandam um valor por porta).
+     */
+    private void teachDoor(final int i) {
+        if (i >= DoorMap.DOORS.length) {
+            Toast.makeText(this, "Pronto: o desenho mostra cada porta que você ensinou.", Toast.LENGTH_LONG).show();
+            return;
+        }
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Ensinar as portas (" + i + " de " + (DoorMap.DOORS.length - 1) + ")")
+                .setMessage("Com as outras fechadas, abra só " + DOOR_ASK[i] + " e toque em PRONTO.")
+                .setPositiveButton("PRONTO", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        String v = DoorWatch.current(MainActivity.this, prefs);
+                        if (!Toggles.isOpen(v, prefs.doorClosed())) {
+                            Toast.makeText(MainActivity.this, "O sinal não mudou com essa porta. Pulei.", Toast.LENGTH_LONG).show();
+                        } else {
+                            String before = prefs.doorMap();
+                            String after = DoorMap.put(before, v, DoorMap.DOORS[i]);
+                            prefs.setDoorMap(after);
+                            if (DoorMap.parse(after).containsValue(DoorMap.ANY) && !DoorMap.parse(before).containsValue(DoorMap.ANY)) {
+                                Toast.makeText(MainActivity.this, "Essa central manda o mesmo sinal para as portas: o desenho "
+                                        + "vai mostrar que tem porta aberta, sem dizer qual.", Toast.LENGTH_LONG).show();
+                            }
+                            DoorWatch.refresh();
+                        }
+                        teachDoor(i + 1);
+                    }
+                })
+                .setNeutralButton("PULAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { teachDoor(i + 1); }
+                })
+                .setNegativeButton("CANCELAR", null)
+                .show();
     }
 
     private void startDoorProbe() {
@@ -1262,14 +1334,30 @@ public class MainActivity extends Activity {
                             return;
                         }
                         Toggles.Item it = c.get(w);
-                        prefs.setDoor(it.key, it.closed());
+                        String closed = it.closed(), open = null;
+                        for (String v : it.values) {
+                            if (Toggles.isOpen(v, closed)) { open = v; break; }
+                        }
+                        prefs.setDoor(it.key, closed, open == null ? "" : DoorMap.put("", open, DoorMap.FL));
                         DoorWatch.start(MainActivity.this, prefs, doorChanged);
-                        Toast.makeText(MainActivity.this, "Pronto. Abra a porta para conferir: a tela inicial mostra "
-                                + "\"Porta aberta\".", Toast.LENGTH_LONG).show();
                         updateObdCard();
+                        askTeachDoors();
                     }
                 })
                 .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    private void askTeachDoors() {
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Pronto: marcador ligado")
+                .setMessage("Abra a porta do motorista e veja o desenho do carro na tela inicial.\n\n"
+                        + "Quer ensinar as outras portas agora (passageiro, traseiras e porta-malas)? Leva 1 minuto "
+                        + "e o desenho passa a mostrar a porta certa.")
+                .setPositiveButton("ENSINAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { teachDoor(1); }
+                })
+                .setNegativeButton("DEPOIS", null)
                 .show();
     }
 
@@ -1532,6 +1620,9 @@ public class MainActivity extends Activity {
             root.addView(buildGarageConsumption(), at(px(250), -2, Gravity.TOP | Gravity.RIGHT, 0, 300, 36, 0));
         }
         root.addView(buildGarageDock(), at(-1, px(garageDockH()), Gravity.BOTTOM, 36, 0, 36, garageDockBottom()));
+        // Porta aberta: o carro visto de cima, acima do carro (onde fica o céu da foto).
+        doorIcon = new DoorIcon(this);
+        root.addView(doorIcon, at(px(150), px(178), Gravity.TOP | Gravity.LEFT, backdrop.isRender() ? 428 : 330, 14, 0, 0));
         return root;
     }
 
@@ -1571,9 +1662,18 @@ public class MainActivity extends Activity {
         clock.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) { openClockApp(); }
         });
+        // Porta aberta: o carro visto de cima, ao lado do relógio (o carro grande fica livre).
+        LinearLayout clockRow = new LinearLayout(this);
+        clockRow.setOrientation(LinearLayout.HORIZONTAL);
+        clockRow.setGravity(Gravity.CENTER_VERTICAL);
+        clockRow.addView(clock, new LinearLayout.LayoutParams(-2, -2));
+        doorIcon = new DoorIcon(this);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(px(84), px(104));
+        il.setMargins(px(18), 0, 0, 0);
+        clockRow.addView(doorIcon, il);
         LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
         cl.setMargins(0, px(8), 0, 0);
-        top.addView(clock, cl);
+        top.addView(clockRow, cl);
         date = Ui.text(this, "", sp(18), Ui.medium(), GLASS_TEXT_DIM);
         LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-2, -2);
         dl.setMargins(px(3), px(2), 0, 0);
