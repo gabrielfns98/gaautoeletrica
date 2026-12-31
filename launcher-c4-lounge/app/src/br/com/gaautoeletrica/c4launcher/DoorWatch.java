@@ -17,8 +17,9 @@ import java.lang.reflect.Method;
 
 /**
  * Porta aberta na tela inicial ({@link DoorIcon}). Lê na central o sinal que o teste da porta
- * achou ({@link DoorProbe}): uma propriedade do sistema, um ajuste do Android, um arquivo ou um
- * aviso de outro app; {@link DoorMap} diz qual porta. Só lê, e só com a tela inicial na frente.
+ * achou ({@link DoorProbe}): uma propriedade do sistema, um ajuste do Android, um arquivo, uma
+ * tabela de um app do CAN ou um aviso de outro app; {@link DoorMap} diz qual porta. Só lê, e só
+ * com a tela inicial na frente.
  */
 final class DoorWatch {
     private DoorWatch() {}
@@ -135,7 +136,10 @@ final class DoorWatch {
         return read(ctx.getApplicationContext(), src);
     }
 
-    /** Valor atual de "prop X", "ajuste system|global|secure X" ou "arquivo /caminho"; null se não deu para ler. */
+    /**
+     * Valor atual de "prop X", "ajuste system|global|secure X", "arquivo /caminho" ou
+     * "conteudo content://... · linha:coluna"; null se não deu para ler.
+     */
     static String read(Context app, String key) {
         try {
             if (key.startsWith("prop ")) {
@@ -158,6 +162,7 @@ final class DoorWatch {
                 String v = DoorProbe.readSmall(key.substring(8));
                 return v == null ? null : Toggles.norm(v);
             }
+            if (key.startsWith(DoorContent.PREFIX)) return DoorContent.readOne(app, key);
         } catch (RuntimeException ignored) {
         }
         return null;

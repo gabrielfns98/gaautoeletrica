@@ -29,8 +29,8 @@ import java.util.regex.Pattern;
 
 /**
  * Teste da porta: grava por até 2 minutos o que muda na central (propriedades do sistema,
- * ajustes do Android, arquivos do kernel e avisos de outros apps) enquanto a pessoa abre e
- * fecha a porta. Só lê: não manda nada para o carro nem para a central.
+ * ajustes do Android, arquivos do kernel, tabelas dos apps do CAN e avisos de outros apps)
+ * enquanto a pessoa abre e fecha a porta. Só lê: não manda nada para o carro nem para a central.
  *
  * O OBD2 do C4 não informa a porta. Quem sabe é o módulo CAN ligado na central, e cada central
  * passa isso de um jeito. O que for e voltar junto com a porta vira o aviso de "Porta aberta"
@@ -42,7 +42,7 @@ final class DoorProbe {
 
     static final long DURATION_MS = 120_000;
     private static final long STEP_MS = 400;
-    private static final int MAX_APPS = 24, MAX_EVENTS = 300, MAX_ACTIONS = 300, LOG_PER_KEY = 8;
+    private static final int MAX_APPS = 24, MAX_EVENTS = 300, MAX_ACTIONS = 300, LOG_PER_KEY = 8, MAX_URIS = 20;
     /** Tempo máximo procurando nos apps antes de começar a gravar. */
     private static final long SCAN_MS = 30_000;
 
@@ -77,6 +77,11 @@ final class DoorProbe {
     /** Avisos sem dados: quantas vezes chegaram (só no thread principal). */
     private static final Map<String, Integer> bare = new java.util.HashMap<>();
     private static volatile List<String> files = new ArrayList<>();
+    /** Tabelas (content://) dos apps do CAN e como foi a leitura de cada uma. */
+    private static final Map<String, String> uris = new LinkedHashMap<>();
+    private static final Map<String, Integer> uriFails = new java.util.HashMap<>();
+    /** Resposta da pessoa: a própria central mostra aviso de porta? ("sim", "não", "não reparou"). */
+    static volatile String centralShows = "";
     private static volatile String info = "", scanned = "", error = "";
     private static int listening;
     private static BroadcastReceiver receiver;
@@ -96,6 +101,9 @@ final class DoorProbe {
         toggles = new Toggles();
         doorTexts.clear();
         bare.clear();
+        uris.clear();
+        uriFails.clear();
+        centralShows = "";
         info = scanned = error = "";
         listening = 0;
         final int my = ++gen;
@@ -250,6 +258,20 @@ final class DoorProbe {
         pkgs.addAll(canFirst);
         pkgs.addAll(rest);
         pkgs.remove(app.getPackageName());
+        // Tabelas que esses apps deixam outros apps lerem.
+        int seenPkgs = 0;
+        for (String p : pkgs) {
+            if (seenPkgs++ >= MAX_APPS * 2) break;
+            try {
+                android.content.pm.PackageInfo pi = pm.getPackageInfo(p, PackageManager.GET_PROVIDERS);
+                if (pi.providers != null) for (android.content.pm.ProviderInfo pr : pi.providers) {
+                    if (!pr.exported || pr.authority == null) continue;
+                    for (String a : pr.authority.split(";")) {
+                        if (DoorContent.allowedAuthority(a)) addUri("content://" + a);
+                    }
+                }
+            } catch (Exception ignored) {}
+        }
         final long deadline = System.currentTimeMillis() + SCAN_MS;
         StringBuilder names = new StringBuilder();
         int count = 0;
@@ -265,6 +287,7 @@ final class DoorProbe {
                 int n;
                 @Override public boolean take(String s) {
                     if ((++n & 1023) == 0 && (!alive(my) || System.currentTimeMillis() > deadline)) return false;
+                    if (s.startsWith("content://") && DoorContent.wantedUri(s)) addUri(s);
                     boolean isDoor = hasDoor(s) && DOOR.matcher(s).matches();
                     if (isDoor && door.size() < 25 && !PRIVATE.matcher(s).matches()) door.add(s);
                     if (s.indexOf('.') > 0 && s.indexOf('/') < 0 && ACTION.matcher(s).matches()) {
@@ -281,6 +304,10 @@ final class DoorProbe {
             if (!door.isEmpty()) synchronized (DoorProbe.class) { doorTexts.put(p, door); }
         }
         scanned = names.toString();
+    }
+
+    private static synchronized void addUri(String u) {
+        if (uris.size() < MAX_URIS && !uris.containsKey(u)) uris.put(u, "achada");
     }
 
     /** "door" em qualquer caixa, sem criar texto novo (são centenas de milhares de textos por app). */
@@ -349,6 +376,26 @@ final class DoorProbe {
         for (String f : files) {
             String v = readSmall(f);
             if (v != null) m.put("arquivo " + f, v);
+        }
+        List<String> list;
+        synchronized (DoorProbe.class) { list = new ArrayList<>(uris.keySet()); }
+        for (String u : list) {
+            synchronized (DoorProbe.class) {
+                Integer f = uriFails.get(u);
+                if (f != null && f >= 2) continue; // não abre: para de tentar
+            }
+            String status;
+            try {
+                int rows = DoorContent.read(app, u, m);
+                status = rows < 0 ? "o app não devolveu nada" : "lida, " + rows + (rows == 1 ? " linha" : " linhas");
+            } catch (RuntimeException e) {
+                status = "não abre (" + e.getClass().getSimpleName() + ")";
+                synchronized (DoorProbe.class) {
+                    Integer f = uriFails.get(u);
+                    uriFails.put(u, f == null ? 1 : f + 1);
+                }
+            }
+            synchronized (DoorProbe.class) { uris.put(u, status); }
         }
         return m;
     }
@@ -434,8 +481,12 @@ final class DoorProbe {
     static synchronized String report() {
         StringBuilder b = new StringBuilder();
         long end = endedAt > 0 ? endedAt : System.currentTimeMillis();
+        b.append("Central: ").append(android.os.Build.MANUFACTURER).append(' ').append(android.os.Build.MODEL)
+                .append(" · Android ").append(android.os.Build.VERSION.RELEASE).append('\n');
+        b.append("A própria central mostra aviso de porta: ")
+                .append(centralShows.isEmpty() ? "(não respondido)" : centralShows).append('\n');
         b.append("Gravou ").append(readyAt > 0 ? (end - readyAt) / 1000 : 0).append(" s, ouvindo ")
-                .append(listening).append(" avisos.\n\n");
+                .append(listening).append(" avisos e ").append(uris.size()).append(" tabelas.\n\n");
         b.append("FORAM E VOLTARAM (candidatos a porta):\n");
         List<Toggles.Item> c = toggles.candidates();
         if (c.isEmpty()) b.append("(nenhum)\n");
@@ -449,6 +500,9 @@ final class DoorProbe {
             b.append("• ").append(e.getKey()).append('\n');
             for (String s : e.getValue()) b.append("    ").append(s).append('\n');
         }
+        b.append("\nTABELAS DOS APPS DO CAN:\n");
+        if (uris.isEmpty()) b.append("(nenhuma)\n");
+        for (Map.Entry<String, String> e : uris.entrySet()) b.append(e.getKey()).append(" → ").append(e.getValue()).append('\n');
         b.append("\nCENTRAL:\n").append(info.isEmpty() ? "(nada encontrado)\n" : info);
         b.append("\nAPPS OLHADOS: ").append(scanned.isEmpty() ? "(nenhum)" : scanned).append('\n');
         if (!error.isEmpty()) b.append("\nERRO: ").append(error).append('\n');
