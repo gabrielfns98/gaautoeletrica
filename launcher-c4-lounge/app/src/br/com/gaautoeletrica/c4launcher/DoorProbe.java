@@ -83,6 +83,8 @@ final class DoorProbe {
     private static final Map<String, Integer> uriFails = new java.util.HashMap<>();
     /** Resposta da pessoa: a própria central mostra aviso de porta? ("sim", "não", "não reparou"). */
     static volatile String centralShows = "";
+    /** Acessibilidade no começo do teste (o launcher via a tela da central?). */
+    private static volatile String screen = "";
     private static volatile String info = "", scanned = "", error = "";
     private static int listening;
     private static BroadcastReceiver receiver;
@@ -107,6 +109,8 @@ final class DoorProbe {
         centralShows = "";
         info = scanned = error = "";
         listening = 0;
+        screen = DoorScreen.on() ? "ligada" : DoorScreen.enabled(app) ? "liberada, mas a central não ligou" : "desligada";
+        DoorScreen.begin(); // com a acessibilidade liberada, olha também o aviso que a central mostra
         final int my = ++gen;
         new Thread(new Runnable() {
             @Override public void run() {
@@ -162,6 +166,7 @@ final class DoorProbe {
         if (!running) return;
         running = false;
         endedAt = System.currentTimeMillis();
+        DoorScreen.end();
         if (receiver != null) {
             try { ctx.getApplicationContext().unregisterReceiver(receiver); } catch (RuntimeException ignored) {}
             receiver = null;
@@ -173,7 +178,8 @@ final class DoorProbe {
     /** "prop persist.x.door: 0 ⇄ 1  (6 vezes)". */
     static String describe(Toggles.Item it) {
         StringBuilder b = new StringBuilder(it.key).append(": ");
-        boolean aviso = it.key.startsWith("aviso "); // antes do primeiro aviso não há valor: não é "(nada)" de verdade
+        // Antes do primeiro aviso (ou da janela aparecer) não há valor: não é "(nada)" de verdade.
+        boolean aviso = it.key.startsWith("aviso ") || it.key.startsWith(ScreenFeatures.PREFIX);
         String sep = "";
         for (String v : it.values) {
             if (aviso && Toggles.NADA.equals(v)) continue;
@@ -410,6 +416,7 @@ final class DoorProbe {
                 }
             }
         }
+        DoorScreen.snapshot(m); // janelas dos apps da central na tela (com a acessibilidade liberada)
         return m;
     }
 
@@ -553,7 +560,8 @@ final class DoorProbe {
         long s = readyAt > 0 ? ((endedAt > 0 ? endedAt : System.currentTimeMillis()) - readyAt) / 1000 : 0;
         if (running) {
             b.append("PODE ABRIR. Abra a porta do motorista, espere 3 segundos e feche. Faça 3 vezes.\n");
-            b.append("Gravando: ").append(s).append(" s de ").append(DURATION_MS / 1000).append(".\n\n");
+            b.append("Gravando: ").append(s).append(" s de ").append(DURATION_MS / 1000).append(".\n");
+            b.append(DoorScreen.on() ? "Olhando também a tela da central.\n\n" : "\n");
         } else {
             b.append("Terminou (").append(s).append(" s). Toque em PRONTO.\n\n");
         }
@@ -588,6 +596,11 @@ final class DoorProbe {
             b.append("• ").append(e.getKey()).append('\n');
             for (String s : e.getValue()) b.append("    ").append(s).append('\n');
         }
+        b.append("\nTELA DA CENTRAL (acessibilidade ").append(screen).append("):\n");
+        List<String> wins = DoorScreen.windowsSeen();
+        if (wins.isEmpty()) b.append("(nenhuma janela dos apps da central)\n");
+        for (String w : wins) b.append("• ").append(w).append('\n');
+        for (String l : DoorScreen.log(readyAt > 0 ? readyAt : startedAt)) b.append(l).append('\n');
         b.append("\nTABELAS DOS APPS DO CAN:\n");
         if (uris.isEmpty()) b.append("(nenhuma)\n");
         for (Map.Entry<String, String> e : uris.entrySet()) b.append(e.getKey()).append(" → ").append(e.getValue()).append('\n');

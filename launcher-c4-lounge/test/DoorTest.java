@@ -228,6 +228,103 @@ public class DoorTest {
                 && DoorContent.rowName("door\nfl", 0).equals("door fl"));
         check("valor comprido corta", DoorContent.clean("0123456789", 4).equals("0123") && DoorContent.clean(null, 4) == null);
 
+        // Aviso de porta que a própria central mostra na tela (acessibilidade).
+        String own = "br.com.gaautoeletrica.c4launcher";
+        check("apps da central entram", ScreenFeatures.headUnit("com.tw.service", own) && ScreenFeatures.headUnit("com.tw.car", own)
+                && ScreenFeatures.headUnit("cn.cardoor.zt360", own) && ScreenFeatures.headUnit("com.android.systemui", own)
+                && ScreenFeatures.headUnit("com.syu.canbus", own) && ScreenFeatures.headUnit("com.android.launcher", own));
+        check("outros apps e o próprio launcher não", !ScreenFeatures.headUnit("com.waze", own)
+                && !ScreenFeatures.headUnit("com.spotify.music", own) && !ScreenFeatures.headUnit("com.whatsapp", own)
+                && !ScreenFeatures.headUnit(own, own) && !ScreenFeatures.headUnit(null, own) && !ScreenFeatures.headUnit("", own)
+                && !ScreenFeatures.headUnit("com.android.systemuix", own) && !ScreenFeatures.headUnit("com.android.launcher4", own));
+        check("telefone, música, vídeo e fotos da central nunca", !ScreenFeatures.headUnit("com.tw.bt", own)
+                && !ScreenFeatures.headUnit("com.tw.bt.phone", own) && !ScreenFeatures.headUnit("com.tw.music", own)
+                && !ScreenFeatures.headUnit("com.tw.video", own) && !ScreenFeatures.headUnit("com.tw.photo", own)
+                && !ScreenFeatures.headUnit("com.tw.filemanager", own));
+        check("id curto", "iv_lf".equals(ScreenFeatures.shortId("com.tw.service:id/iv_lf")) && "a_b".equals(ScreenFeatures.shortId("a+b"))
+                && ScreenFeatures.shortId(null) == null && "FrameLayout".equals(ScreenFeatures.shortClass("android.widget.FrameLayout"))
+                && "janela".equals(ScreenFeatures.shortClass(null)));
+        java.util.Set<String> used = new java.util.HashSet<>();
+        String l1 = ScreenFeatures.label("com.tw.service", "Titulo", "com.tw.service:id/door_layout", "android.widget.FrameLayout", used);
+        String l2 = ScreenFeatures.label("com.tw.service", null, null, "android.widget.FrameLayout", used);
+        String l3 = ScreenFeatures.label("com.tw.service", null, null, "android.widget.FrameLayout", used);
+        String l4 = ScreenFeatures.label("com.tw.car", " Porta ", null, "android.widget.FrameLayout", used);
+        check("nome da janela: id, título ou tipo; repetido ganha número", "door_layout".equals(l1) && "FrameLayout".equals(l2)
+                && "FrameLayout#2".equals(l3) && "Porta".equals(l4));
+        java.util.List<ScreenFeatures.Node> nodes = new java.util.ArrayList<>();
+        nodes.add(new ScreenFeatures.Node("com.tw.service:id/iv_car", true));
+        nodes.add(new ScreenFeatures.Node("com.tw.service:id/iv_door_lf", true));
+        nodes.add(new ScreenFeatures.Node("com.tw.service:id/iv_door_rf", false));
+        nodes.add(new ScreenFeatures.Node(null, true));
+        java.util.Map<String, String> win = new java.util.LinkedHashMap<>();
+        ScreenFeatures.window("com.tw.service", "door_layout", nodes, win);
+        check("janela vira chaves", "1".equals(win.get("tela com.tw.service · janela door_layout"))
+                && "iv_car+iv_door_lf".equals(win.get("tela com.tw.service · janela door_layout · vistas"))
+                && "1".equals(win.get("tela com.tw.service · vista iv_door_lf"))
+                && !win.containsKey("tela com.tw.service · vista iv_door_rf") && !win.containsKey("tela com.tw.service · vista iv_car")
+                && win.size() == 3);
+        check("janela sem partes com nome: só a janela", new java.util.HashMap<String, String>() {{
+            ScreenFeatures.window("com.tw.car", "FrameLayout", new java.util.ArrayList<ScreenFeatures.Node>(), this);
+        }}.size() == 1);
+        check("chaves da tela", ScreenFeatures.isWindow("tela com.tw.service · janela X")
+                && !ScreenFeatures.isWindow("tela com.tw.service · janela X · vistas") && !ScreenFeatures.isWindow("prop x")
+                && "tela com.tw.service · apareceu FrameLayout".equals(ScreenFeatures.popupKey("com.tw.service", "android.widget.FrameLayout"))
+                && ScreenFeatures.rank("tela a · janela X", false) == 1 && ScreenFeatures.rank("tela a · vista iv_door", true) == 2
+                && ScreenFeatures.rank("tela a · janela X · vistas", false) == 4
+                && ScreenFeatures.rank("tela a · apareceu FrameLayout", false) == 5
+                && ScreenFeatures.rank("prop x.door", true) == 0 && ScreenFeatures.rank("prop x", false) == 3);
+        // Na lista do teste: a janela inteira antes das partes e do "apareceu"; "cn.cardoor" não é porta.
+        Toggles tl = new Toggles();
+        for (String k : new String[]{"tela com.tw.service · apareceu FrameLayout", "tela com.tw.service · janela FrameLayout · vistas",
+                "tela cn.cardoor.zt360 · janela FrameLayout", "tela com.tw.service · janela FrameLayout"}) {
+            tl.base(k, "0");
+            tl.see(k, "1");
+            tl.see(k, "0");
+            tl.see(k, "1");
+            tl.see(k, "0");
+        }
+        java.util.List<Toggles.Item> tc = tl.candidates();
+        check("ordem da tela", tc.size() == 4 && tc.get(0).key.endsWith(" · janela FrameLayout") && tc.get(1).key.endsWith(" · janela FrameLayout")
+                && tc.get(2).key.endsWith(" · vistas") && tc.get(3).key.contains(" · apareceu ")
+                && !tc.get(0).doorish() && !tc.get(1).doorish());
+        Toggles td = new Toggles();
+        td.base("tela com.tw.service · janela FrameLayout", "0");
+        td.base("tela com.tw.service · vista iv_door_lf", "0");
+        for (String k : new String[]{"tela com.tw.service · janela FrameLayout", "tela com.tw.service · vista iv_door_lf"}) {
+            td.see(k, "1"); td.see(k, "0");
+        }
+        check("janela inteira antes da parte com nome de porta (pega qualquer porta)",
+                td.candidates().get(0).key.endsWith(" · janela FrameLayout"));
+        Toggles tp = new Toggles();
+        for (String k : new String[]{"prop sys.qualquer", "tela com.android.systemui · vista iv_door"}) {
+            tp.base(k, "0"); tp.see(k, "1"); tp.see(k, "0"); tp.see(k, "1"); tp.see(k, "0");
+        }
+        tp.see("prop sys.qualquer", "1"); tp.see("prop sys.qualquer", "0");
+        check("parte com nome de porta antes do resto", tp.candidates().get(0).key.endsWith("iv_door"));
+        // Janela que aparece só durante o teste: fechada = 0 (não aparece).
+        Toggles tw = new Toggles();
+        String wk = "tela com.tw.service · janela FrameLayout";
+        tw.see(wk, "1"); tw.see(wk, "0"); tw.see(wk, "1"); tw.see(wk, "0");
+        Toggles.Item wi = tw.candidates().get(0);
+        check("janela que surgiu no teste: fechada = 0", "0".equals(wi.closed()) && Toggles.isOpen("1", wi.closed())
+                && !Toggles.isOpen("0", wi.closed()));
+        // Qual porta pelas partes do aviso.
+        String pm = DoorMap.put(DoorMap.put("", "iv_car+iv_lf", DoorMap.FL), "iv_car+iv_rf", DoorMap.FR);
+        check("partes: uma porta", DoorMap.mask("iv_car+iv_lf", "0", pm) == DoorMap.FL && DoorMap.mask("iv_car+iv_rf", "0", pm) == DoorMap.FR);
+        check("partes: duas portas juntas", DoorMap.mask("iv_car+iv_lf+iv_rf", "0", pm) == (DoorMap.FL | DoorMap.FR));
+        check("partes: porta que não foi ensinada", DoorMap.mask("iv_car+iv_lf+iv_trunk", "0", pm) == (DoorMap.FL | DoorMap.ANY)
+                && DoorMap.mask("iv_x", "0", pm) == DoorMap.ANY);
+        check("partes: aviso fechado ou sem leitura", DoorMap.mask("0", "0", pm) == 0 && DoorMap.mask(null, "0", pm) == 0
+                && DoorMap.mask(Toggles.NADA, "0", pm) == 0);
+        String pm2 = DoorMap.put(DoorMap.put("", "base+lf", DoorMap.FL), "base+rr", DoorMap.RR);
+        check("partes: janela que fica sempre (fechado = base)", DoorMap.mask("base+lf+rr", "base", pm2) == (DoorMap.FL | DoorMap.RR)
+                && DoorMap.mask("base", "base", pm2) == 0);
+        check("janela inteira: alguma porta", DoorMap.drawn(DoorMap.mask("1", "0", DoorMap.put("", "1", DoorMap.FL))) == DoorMap.FL
+                && DoorMap.drawn(DoorMap.mask("1", "0", DoorMap.put(DoorMap.put("", "1", DoorMap.FL), "1", DoorMap.FR)))
+                == (DoorMap.FL | DoorMap.FR | DoorMap.RL | DoorMap.RR));
+        check("números seguem iguais", DoorMap.mask("3", "0", DoorMap.put(DoorMap.put("", "1", DoorMap.FL), "2", DoorMap.FR))
+                == (DoorMap.FL | DoorMap.FR));
+
         if (fails > 0) { System.out.println("FALHAS: " + fails); System.exit(1); }
         System.out.println("PORTA OK");
     }

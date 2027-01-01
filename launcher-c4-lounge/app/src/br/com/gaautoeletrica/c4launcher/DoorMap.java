@@ -1,12 +1,16 @@
 package br.com.gaautoeletrica.c4launcher;
 
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Qual porta está aberta, pelo valor do sinal que o teste da porta achou na central. Cada porta
  * ensinada guarda o seu valor ("128=1;64=2"). Valor que não foi ensinado: se for número, tenta
- * separar em portas conhecidas (centrais que mandam um bit por porta); senão, "alguma porta".
+ * separar em portas conhecidas (centrais que mandam um bit por porta); se for a lista de partes
+ * que aparecem no aviso da central ("iv_car+iv_lf+iv_rf"), junta as portas ensinadas que estão
+ * nela; senão, "alguma porta".
  * Java puro.
  */
 final class DoorMap {
@@ -72,8 +76,44 @@ final class DoorMap {
                 }
             }
             if (mask != 0) return diff == 0 ? mask : mask | ANY;
+        } else if (v == null) {
+            int mask = parts(value, closed, m);
+            if (mask != 0) return mask;
         }
         return ANY;
+    }
+
+    /**
+     * Partes do aviso na tela: cada porta ensinada é o que aparece (ou some) a mais que com tudo
+     * fechado; o valor de agora tem as partes de quais portas? 0 = não deu para dizer.
+     */
+    private static int parts(String value, String closed, Map<String, Integer> m) {
+        Set<String> base = set(closed), diff = xor(set(value), base), covered = new HashSet<>();
+        int mask = 0;
+        for (Map.Entry<String, Integer> e : m.entrySet()) {
+            if (e.getValue() == ANY || num(e.getKey()) != null) continue;
+            Set<String> door = xor(set(e.getKey()), base);
+            if (!door.isEmpty() && diff.containsAll(door)) {
+                mask |= e.getValue();
+                covered.addAll(door);
+            }
+        }
+        if (mask == 0) return 0;
+        return covered.equals(diff) ? mask : mask | ANY;
+    }
+
+    /** "a+b" → {a, b}; "0" ou "(nada)" (o aviso não aparece) → vazio. */
+    private static Set<String> set(String v) {
+        Set<String> out = new HashSet<>();
+        if (v == null || v.isEmpty() || "0".equals(v) || Toggles.NADA.equals(v)) return out;
+        for (String p : v.split("\\+")) if (!p.isEmpty()) out.add(p);
+        return out;
+    }
+
+    private static Set<String> xor(Set<String> a, Set<String> b) {
+        Set<String> out = new HashSet<>(a);
+        for (String x : b) if (!out.remove(x)) out.add(x);
+        return out;
     }
 
     /** Número decimal ou hexadecimal (0x80); null se não for número. */

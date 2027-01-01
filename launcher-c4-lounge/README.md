@@ -206,6 +206,15 @@ central tem: o botão **ENVIAR** manda esse texto com um toque (com um código c
 precisar de foto. O relatório do último teste fica guardado na central (**ÚLTIMO TESTE**), mesmo depois de
 desligar o carro.
 
+**Porta pelo aviso da própria central:** tem central (como a do C4 Lounge, com a opção "Desativar porta" desligada
+em Ajustes → Original) que desenha a porta aberta sozinha e não passa isso para outros apps. Antes do teste, o
+marcador pede para **liberar o launcher em Acessibilidade** (LIBERAR → ligar o launcher na lista → voltar); aí o
+teste vê quando o aviso da central aparece na tela e ele entra na lista do que foi e voltou com a porta. O launcher
+só olha as janelas dos apps da central (pacote, nomes das partes e se aparecem), nunca textos, e só durante o teste
+ou com a tela inicial à vista; não clica em nada. Se as partes do aviso mudam de porta para porta, ensinar as
+outras portas faz o desenho mostrar a porta certa. Se o Android desligar a acessibilidade (app "forçado a parar"),
+o launcher avisa uma vez e o menu do marcador oferece liberar de novo.
+
 **Botões do computador de bordo:** CONECTAR · **ESPORTIVO** · **MAIS** (histórico, relatório do mês, manutenção,
 painel esportivo, resumo da última viagem) · FALHAS · AJUSTES · fechar.
 

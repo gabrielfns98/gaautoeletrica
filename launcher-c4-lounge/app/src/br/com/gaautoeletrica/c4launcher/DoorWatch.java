@@ -18,8 +18,8 @@ import java.lang.reflect.Method;
 /**
  * Porta aberta na tela inicial ({@link DoorIcon}). Lê na central o sinal que o teste da porta
  * achou ({@link DoorProbe}): uma propriedade do sistema, um ajuste do Android, um arquivo, uma
- * tabela de um app do CAN ou um aviso de outro app; {@link DoorMap} diz qual porta. Só lê, e só
- * com a tela inicial na frente.
+ * tabela de um app do CAN, um aviso de outro app ou o aviso que a própria central mostra na tela
+ * ({@link DoorScreen}); {@link DoorMap} diz qual porta. Só lê, e só com a tela inicial à vista.
  */
 final class DoorWatch {
     private DoorWatch() {}
@@ -43,6 +43,9 @@ final class DoorWatch {
     static String describe(Prefs p) { return p.doorSource() + " (porta fechada = " + p.doorClosed() + ")"; }
 
     static boolean open() { return doors != 0; }
+
+    /** A porta vem do aviso que a central mostra na tela (segue lendo com outra janela por cima). */
+    static boolean fromScreen(Prefs p) { return p.doorSource().startsWith(ScreenFeatures.PREFIX); }
 
     static void forget(Prefs p) {
         p.setDoor("", "", "");
@@ -89,15 +92,28 @@ final class DoorWatch {
         thread.start();
         final Handler h = new Handler(thread.getLooper());
         handler = h;
-        h.post(new Runnable() {
+        final Runnable once = new Runnable() {
             @Override public void run() {
                 if (h != handler) return; // parou
                 String v = read(app, src);
                 lastValue = v;
                 set(DoorMap.mask(v, closed, prefs.doorMap()));
+            }
+        };
+        h.post(new Runnable() {
+            @Override public void run() {
+                if (h != handler) return;
+                once.run();
                 h.postDelayed(this, STEP_MS);
             }
         });
+        if (src.startsWith(ScreenFeatures.PREFIX)) {
+            // O aviso da central aparece e some: lê na hora em que a tela muda, sem esperar a volta.
+            DoorScreen.onChange(new Runnable() {
+                @Override public void run() { if (h == handler) h.post(once); }
+            });
+            DoorScreen.want("marcador", true);
+        }
     }
 
     /** Portas ensinadas mudaram: desenha de novo com o último valor lido, sem esperar o próximo. */
@@ -108,6 +124,8 @@ final class DoorWatch {
     }
 
     static synchronized void stop() {
+        DoorScreen.want("marcador", false);
+        DoorScreen.onChange(null);
         Handler h = handler;
         handler = null;
         if (h != null) h.removeCallbacksAndMessages(null);
@@ -137,8 +155,8 @@ final class DoorWatch {
     }
 
     /**
-     * Valor atual de "prop X", "ajuste system|global|secure X", "arquivo /caminho" ou
-     * "conteudo content://... · linha:coluna"; null se não deu para ler.
+     * Valor atual de "prop X", "ajuste system|global|secure X", "arquivo /caminho",
+     * "conteudo content://... · linha:coluna" ou "tela ..."; null se não deu para ler.
      */
     static String read(Context app, String key) {
         try {
@@ -162,6 +180,7 @@ final class DoorWatch {
                 String v = DoorProbe.readSmall(key.substring(8));
                 return v == null ? null : Toggles.norm(v);
             }
+            if (key.startsWith(ScreenFeatures.PREFIX)) return DoorScreen.read(key); // sem acessibilidade: null
             if (key.startsWith(DoorContent.PREFIX)) {
                 String uri = DoorContent.uriOf(key);
                 if (uri == null) return null;

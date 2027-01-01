@@ -33,7 +33,10 @@ final class Toggles {
         /** Valor com a porta fechada: o do começo do teste (ou o do fim, se no começo não existia). */
         String closed() { return NADA.equals(first) ? last : first; }
 
-        boolean doorish() { return key.toLowerCase(Locale.ROOT).contains("door"); }
+        /** Tem "door" no nome ("cn.cardoor", a marca do app da câmera 360, não conta). */
+        boolean doorish() {
+            return ScreenFeatures.nameOnly(key).toLowerCase(Locale.ROOT).replace("cn.cardoor.", "").contains("door");
+        }
     }
 
     private final Map<String, Item> items = new LinkedHashMap<>();
@@ -74,7 +77,8 @@ final class Toggles {
 
     /**
      * Candidatos a porta: foi e voltou (2 mudanças ou mais), entre poucos valores, sem ficar
-     * mudando o tempo todo (relógio, contador). Os que têm "door" no nome vêm primeiro.
+     * mudando o tempo todo (relógio, contador). Os que têm "door" no nome vêm primeiro; da tela,
+     * a janela inteira antes das partes dela ({@link ScreenFeatures#rank}).
      */
     synchronized List<Item> candidates() {
         List<Item> out = new ArrayList<>();
@@ -83,6 +87,8 @@ final class Toggles {
         }
         Collections.sort(out, new Comparator<Item>() {
             @Override public int compare(Item a, Item b) {
+                int ra = ScreenFeatures.rank(a.key, a.doorish()), rb = ScreenFeatures.rank(b.key, b.doorish());
+                if (ra != rb) return ra - rb;
                 if (a.doorish() != b.doorish()) return a.doorish() ? -1 : 1;
                 return b.changes - a.changes;
             }

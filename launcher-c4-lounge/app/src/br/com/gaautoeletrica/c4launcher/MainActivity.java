@@ -143,11 +143,24 @@ public class MainActivity extends Activity {
             prefs.setFrontAsked();
             askFrontPermission();
         }
+        if (askingScreen) {
+            // voltou da tela de Acessibilidade: a central leva um instante para ligar o serviço
+            askingScreen = false;
+            handler.postDelayed(new Runnable() {
+                @Override public void run() { if (resumed) screenBack(); }
+            }, 700);
+        }
         if (NavState.sharedText != null) openShared();
         rangeAt = -100000; // recalcula a autonomia já (ex.: acabou de informar o tanque)
         startSpeed();
         Obd.addListener(obdRefresher);
         DoorWatch.start(this, prefs, doorChanged);
+        if (!toldScreenOff && DoorWatch.fromScreen(prefs) && !DoorScreen.enabled(this)) {
+            // O Android desliga a acessibilidade de um app que foi "forçado a parar".
+            toldScreenOff = true;
+            Toast.makeText(this, "Marcador de porta: a acessibilidade do launcher desligou. Ligue de novo no menu, "
+                    + "em Marcador de porta aberta.", Toast.LENGTH_LONG).show();
+        }
         resumed = true;
         startObdIfNeeded(); // ex.: o adaptador acabou de ser pareado nos ajustes
         updateObdCard();
@@ -180,20 +193,41 @@ public class MainActivity extends Activity {
         try { unregisterReceiver(timeReceiver); } catch (IllegalArgumentException ignored) {}
         stopSpeed();
         Obd.removeListener(obdRefresher);
-        DoorWatch.stop();
+        // O aviso de porta da central pode ser uma janela por cima da tela inicial (que fica
+        // pausada, mas à vista): aí o marcador segue lendo até a tela inicial sair de vista.
+        if (!DoorWatch.fromScreen(prefs)) DoorWatch.stop();
         resumed = false;
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        visible = false;
+        DoorWatch.stop();
     }
 
     /** Porta abriu ou fechou (vem de outra thread): redesenha onde ficam os avisos. */
     private final Runnable doorChanged = new Runnable() {
         @Override public void run() {
             handler.post(new Runnable() {
-                @Override public void run() { if (resumed) updateObdCard(); }
+                @Override public void run() { if (resumed || visible) updateObdCard(); }
             });
         }
     };
 
-    private boolean resumed;
+    private boolean resumed, visible;
+    /** Já avisou (desde que a central ligou) que a acessibilidade do marcador de porta desligou. */
+    private static boolean toldScreenOff;
+    /** Foi liberar a acessibilidade (ver o aviso de porta da central); ao voltar, confere. */
+    private boolean askingScreen;
+    /** Pulou a acessibilidade nesta vez: o teste segue sem olhar a tela. */
+    private boolean screenSkipped;
     private long locSavedAt;
     /** Abriu a tela "Sobrepor a outros apps"; ao voltar, confere se foi liberado. */
     private boolean askingOverlay;
@@ -1187,12 +1221,23 @@ public class MainActivity extends Activity {
             showDoorIntro();
             return;
         }
-        String[] items = {"Ensinar as outras portas (passageiro, traseiras e porta-malas)", "Fazer o teste de novo",
-                "Desligar o marcador"};
+        // A porta vem do aviso da central na tela e a acessibilidade desligou (ex.: central restaurada).
+        final boolean lost = DoorWatch.fromScreen(prefs) && !DoorScreen.on();
+        String[] items = lost
+                ? new String[]{"Liberar de novo o aviso da central (a acessibilidade desligou)",
+                        "Ensinar as outras portas (passageiro, traseiras e porta-malas)", "Fazer o teste de novo",
+                        "Desligar o marcador"}
+                : new String[]{"Ensinar as outras portas (passageiro, traseiras e porta-malas)", "Fazer o teste de novo",
+                        "Desligar o marcador"};
         new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Marcador de porta aberta: ligado")
                 .setItems(items, new android.content.DialogInterface.OnClickListener() {
                     @Override public void onClick(android.content.DialogInterface d, int w) {
+                        if (lost && w == 0) {
+                            askScreenAccess();
+                            return;
+                        }
+                        if (lost) w--;
                         if (w == 0) teachDoor(1);
                         else if (w == 1) showDoorIntro();
                         else {
@@ -1212,11 +1257,17 @@ public class MainActivity extends Activity {
      * cada central guarda isso de um jeito. O teste descobre onde (só lê) e a pessoa escolhe.
      */
     private void showDoorIntro() {
+        if (!DoorScreen.on() && !screenSkipped) {
+            askScreenAccess();
+            return;
+        }
         android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
                 .setTitle("Marcador de porta aberta")
                 .setMessage("A tela inicial mostra o carro visto de cima com a porta aberta, como no painel. "
                         + "O OBD2 não informa a porta: quem sabe é o módulo CAN da central, e cada central guarda "
-                        + "isso de um jeito. Este teste procura onde fica na sua. Só lê; não mexe em nada.\n\n"
+                        + "isso de um jeito. Este teste procura onde fica na sua. Só lê; não mexe em nada."
+                        + (DoorScreen.on() ? " Ele olha também o aviso de porta que a própria central mostra na tela." : "")
+                        + "\n\n"
                         + "1. Ligue a chave (o motor pode ficar desligado), feche todas as portas e toque em COMEÇAR.\n"
                         + "2. Espere aparecer \"PODE ABRIR\" (uns segundos).\n"
                         + "3. Abra a porta do motorista, espere 3 segundos e feche. Faça isso 3 vezes.\n"
@@ -1235,6 +1286,67 @@ public class MainActivity extends Activity {
             });
         }
         b.show();
+    }
+
+    /**
+     * Tem central que desenha a porta aberta sozinha e não passa isso para outros apps. Com a
+     * acessibilidade liberada, o launcher vê esse aviso na tela ({@link DoorScreen}).
+     */
+    private void askScreenAccess() {
+        boolean half = DoorScreen.enabled(this); // liberada, mas a central não ligou o serviço
+        String name = getString(R.string.app_name);
+        new android.app.AlertDialog.Builder(this, android.app.AlertDialog.THEME_DEVICE_DEFAULT_DARK)
+                .setTitle("Ver o aviso da própria central")
+                .setMessage((half
+                        ? "A acessibilidade do " + name + " está liberada, mas a central não ligou. Toque em LIBERAR, "
+                                + "desligue e ligue de novo o " + name + " na lista e volte aqui.\n\n"
+                        : "Tem central que desenha a porta aberta sozinha e não passa isso para outros apps. Para o "
+                                + "launcher enxergar esse aviso, libere ele em Acessibilidade:\n\n"
+                                + "1. Toque em LIBERAR.\n"
+                                + "2. Na lista, toque em \"" + name + "\" e ligue.\n"
+                                + "3. Volte aqui e faça o teste da porta.\n\n")
+                        + "O launcher só olha o aviso de porta dos apps da central. Não lê textos e não mexe em nada.")
+                .setPositiveButton("LIBERAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) { openScreenSettings(); }
+                })
+                .setNeutralButton("PULAR", new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int w) {
+                        screenSkipped = true;
+                        showDoorIntro();
+                    }
+                })
+                .setNegativeButton("Fechar", null)
+                .show();
+    }
+
+    private void openScreenSettings() {
+        askingScreen = true;
+        try {
+            startActivity(new Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS));
+        } catch (RuntimeException e) {
+            try {
+                startActivity(new Intent(android.provider.Settings.ACTION_SETTINGS));
+                Toast.makeText(this, "Procure \"Acessibilidade\" nos ajustes e ligue o " + getString(R.string.app_name),
+                        Toast.LENGTH_LONG).show();
+            } catch (RuntimeException e2) {
+                askingScreen = false;
+                Toast.makeText(this, "Esta central não abre os ajustes de Acessibilidade", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    /** Voltou dos ajustes de Acessibilidade. */
+    private void screenBack() {
+        if (DoorScreen.on()) {
+            Toast.makeText(this, "Liberado: o launcher já vê o aviso da central", Toast.LENGTH_LONG).show();
+            if (DoorWatch.fromScreen(prefs)) DoorWatch.start(this, prefs, doorChanged);
+            else if (!DoorProbe.running()) showDoorIntro();
+        } else if (DoorScreen.enabled(this)) {
+            Toast.makeText(this, "Liberado, mas a central ainda não ligou. Espere uns segundos e abra o marcador de novo.",
+                    Toast.LENGTH_LONG).show();
+        } else {
+            Toast.makeText(this, "Ainda não foi liberado", Toast.LENGTH_SHORT).show();
+        }
     }
 
     /** Como pedir cada porta (na ordem de {@link DoorMap#DOORS}). */
@@ -1363,6 +1475,11 @@ public class MainActivity extends Activity {
                             return;
                         }
                         Toggles.Item it = c.get(w);
+                        if (ScreenFeatures.isWindow(it.key)) {
+                            // Janela do aviso da central: as partes que aparecem nela dizem qual porta
+                            // (se também foram e voltaram); com ela fechada, valem 0 do mesmo jeito.
+                            for (Toggles.Item o : c) if (o.key.equals(it.key + ScreenFeatures.VIEWS)) it = o;
+                        }
                         String closed = it.closed(), open = null;
                         for (String v : it.values) {
                             if (Toggles.isOpen(v, closed)) { open = v; break; }

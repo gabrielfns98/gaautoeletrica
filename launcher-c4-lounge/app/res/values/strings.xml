@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Car Launcher</string>
+    <string name="door_screen_desc">Deixa o launcher ver o aviso de porta aberta que a própria central mostra na tela, para desenhar a porta no carro da tela inicial. Só olha os avisos dos apps da central: não lê textos e não mexe em nada.</string>
 </resources>
