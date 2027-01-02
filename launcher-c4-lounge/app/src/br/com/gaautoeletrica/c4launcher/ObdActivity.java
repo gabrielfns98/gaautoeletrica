@@ -39,6 +39,8 @@ import java.util.Set;
 public class ObdActivity extends Activity {
     private static final int DIALOG_THEME = AlertDialog.THEME_DEVICE_DEFAULT_DARK;
     static final int ALERT_COLOR = 0xFFFFB020;
+    /** Verde de "tudo certo" (conectado, teste pronto). */
+    static final int OK_COLOR = 0xFF3EE0B0;
 
     private Prefs prefs;
     private TripStore store;
@@ -53,6 +55,8 @@ public class ObdActivity extends Activity {
     private TextView tripAvg, tankAvg;
     private TextView[] tripRows, tankRows;
     private TextView[] gaugeValues;
+    /** Cartão da temperatura de fora: só aparece nos carros que informam. */
+    private View ambientCard;
     private View dashboard, historyView;
     private TextView historySummary, historyEmpty;
     private HistoryAdapter historyAdapter;
@@ -397,7 +401,7 @@ public class ObdActivity extends Activity {
             col.addView(gauges2, gl2);
             gl.height = px(86);
         }
-        String[][] g = {{"ROTAÇÃO", "rpm"}, {"MOTOR", "°C"}, {"BATERIA", "V"}, {"CARGA", "%"},
+        String[][] g = {{"ROTAÇÃO", "rpm"}, {"MOTOR", "°C"}, {"LÁ FORA", "°C"}, {"BATERIA", "V"}, {"CARGA", "%"},
                 {"ADMISSÃO", "°C"}, {"ETANOL", "%"}};
         gaugeValues = new TextView[g.length];
         for (int i = 0; i < g.length; i++) {
@@ -415,9 +419,15 @@ public class ObdActivity extends Activity {
             l.setMargins(px(6), 0, 0, px(4));
             v.addView(u, l);
             c.addView(v);
+            if (i == 2) {
+                ambientCard = c;
+                c.setVisibility(Obd.ambientSeen ? View.VISIBLE : View.GONE);
+            }
             if (portrait) {
-                int c3 = i % 3;
-                (i < 3 ? gauges : gauges2).addView(c, cardLp(1f, c3 == 0 ? 0 : 6, c3 == 2 ? 0 : 6));
+                // 4 em cima (3 quando o carro não informa a temperatura de fora) e 3 embaixo.
+                boolean top = i < 4;
+                int pos = top ? i : i - 4, last = top ? 3 : g.length - 5;
+                (top ? gauges : gauges2).addView(c, cardLp(1f, pos == 0 ? 0 : 6, pos == last ? 0 : 6));
             } else {
                 gauges.addView(c, cardLp(1f, i == 0 ? 0 : 6, i == g.length - 1 ? 0 : 6));
             }
@@ -608,10 +618,13 @@ public class ObdActivity extends Activity {
 
         gaugeValues[0].setText(r == null ? "--" : Ui.num(r.rpm, 0));
         gaugeValues[1].setText(r == null ? "--" : Ui.num(r.coolant, 0));
-        gaugeValues[2].setText(r == null ? "--" : Ui.num(r.volts, 1));
-        gaugeValues[3].setText(r == null ? "--" : Ui.num(r.load, 0));
-        gaugeValues[4].setText(r == null ? "--" : Ui.num(r.iat, 0));
-        gaugeValues[5].setText(r == null ? "--" : Ui.num(r.ethanol, 0));
+        gaugeValues[2].setText(r == null ? "--" : Ui.num(r.ambient, 0));
+        gaugeValues[3].setText(r == null ? "--" : Ui.num(r.volts, 1));
+        gaugeValues[4].setText(r == null ? "--" : Ui.num(r.load, 0));
+        gaugeValues[5].setText(r == null ? "--" : Ui.num(r.iat, 0));
+        gaugeValues[6].setText(r == null ? "--" : Ui.num(r.ethanol, 0));
+        int amb = Obd.ambientSeen ? View.VISIBLE : View.GONE;
+        if (ambientCard != null && ambientCard.getVisibility() != amb) ambientCard.setVisibility(amb);
     }
 
     private void refreshHistory() {
@@ -1353,7 +1366,7 @@ public class ObdActivity extends Activity {
         android.widget.ScrollView sv = new android.widget.ScrollView(this);
         sv.addView(faultText);
         faultDialog = new AlertDialog.Builder(this, DIALOG_THEME)
-                .setTitle("Códigos de falha")
+                .setTitle("Falhas e prontidão")
                 .setView(sv)
                 .setPositiveButton("LER DE NOVO", null)
                 .setNeutralButton("APAGAR", null)
@@ -1406,26 +1419,79 @@ public class ObdActivity extends Activity {
         }
     };
 
-    private static String formatFaults(Dtc.Result r) {
-        StringBuilder b = new StringBuilder();
+    private CharSequence formatFaults(Dtc.Result r) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
         if (r.cleared != null) {
             b.append(r.cleared ? "Códigos apagados.\n\n"
                     : "O carro não aceitou apagar (tente com o motor desligado e a ignição ligada).\n\n");
         }
-        if (r.error != null) return b.append(r.error).toString();
+        if (r.error != null) return b.append(r.error);
         if (r.items.isEmpty()) {
-            return b.append("Nenhum código de falha gravado.\n\nSe a luz de injeção estiver acesa mesmo assim, "
-                    + "pode ser um código próprio da " + Car.MAKER + " que o OBD2 padrão não mostra.").toString();
+            b.append("Nenhum código de falha gravado.\n\nSe a luz de injeção estiver acesa mesmo assim, "
+                    + "pode ser um código próprio da " + Car.MAKER + " que o OBD2 padrão não mostra.");
+        } else {
+            for (Dtc.Item it : r.items) {
+                b.append(it.code);
+                if (!it.ecu.isEmpty()) b.append("  ·  ").append(it.ecu);
+                if (it.pending) b.append("  ·  pendente");
+                b.append("\n").append(it.description()).append("\n\n");
+            }
+            String ft = r.freeze == null ? "" : r.freeze.text();
+            if (!ft.isEmpty()) {
+                heading(b, "Como o carro estava na hora da " + r.freeze.dtc
+                        + (r.freeze.ecu.isEmpty() ? "" : " (" + r.freeze.ecu + ")"));
+                b.append(ft).append("\n\n");
+            }
+            colored(b, "\"Pendente\" = o defeito apareceu, mas ainda não acendeu a luz. Apague só depois do conserto: "
+                    + "se o defeito continuar, o código volta.", Ui.TEXT_DIM);
         }
-        for (Dtc.Item it : r.items) {
-            b.append(it.code);
-            if (!it.ecu.isEmpty()) b.append("  ·  ").append(it.ecu);
-            if (it.pending) b.append("  ·  pendente");
-            b.append("\n").append(it.description()).append("\n\n");
+        appendReady(b, r);
+        return b;
+    }
+
+    /** Prontidão: os testes que a injeção faz sozinha e desde quando as falhas foram apagadas. */
+    private void appendReady(android.text.SpannableStringBuilder b, Dtc.Result r) {
+        b.append("\n\n");
+        heading(b, "Prontidão (testes da injeção)");
+        if (r.ready == null || r.ready.monitors.isEmpty()) {
+            b.append("O carro não informou os testes.");
+            return;
         }
-        b.append("\"Pendente\" = o defeito apareceu, mas ainda não acendeu a luz. Apague só depois do conserto: "
-                + "se o defeito continuar, o código volta.");
-        return b.toString();
+        colored(b, r.ready.summary(), r.ready.notReady() == 0 ? OK_COLOR : ALERT_COLOR);
+        b.append("\n");
+        for (Ready.Monitor m : r.ready.monitors) {
+            if (m.ready) {
+                colored(b, "✓  ", OK_COLOR);
+                b.append(m.name);
+            } else {
+                colored(b, "○  " + m.name + "  ·  não terminou", ALERT_COLOR);
+            }
+            b.append("\n");
+        }
+        String since = Ready.since(r.sinceKm, r.sinceWarmups, r.sinceMinutes);
+        if (since != null) b.append("\nDesde que as falhas foram apagadas: ").append(since);
+        String mil = Ready.withMil(r.milKm, r.milMinutes);
+        if (mil != null) b.append("\nRodou com a luz de injeção acesa: ").append(mil);
+        b.append(since != null || mil != null ? "\n\n" : "\n");
+        colored(b, "A injeção faz esses testes sozinha com o carro rodando. Depois de apagar as falhas ou desligar a "
+                + "bateria, eles voltam a \"não terminou\" e ficam prontos com alguns dias de uso, na cidade e na estrada. "
+                + "Antes de uma inspeção, espere ficarem prontos. Carro usado com testes sem terminar e poucos km desde "
+                + "que apagaram: as falhas foram apagadas há pouco.", Ui.TEXT_DIM);
+    }
+
+    /** Título pequeno em maiúsculas, na cor de destaque. */
+    private void heading(android.text.SpannableStringBuilder b, String s) {
+        int st = b.length();
+        b.append(s.toUpperCase(Locale.ROOT)).append("\n");
+        b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, b.length(), 0);
+        b.setSpan(new android.text.style.ForegroundColorSpan(accent), st, b.length(), 0);
+        b.setSpan(new android.text.style.RelativeSizeSpan(0.82f), st, b.length(), 0);
+    }
+
+    private static void colored(android.text.SpannableStringBuilder b, String s, int color) {
+        int st = b.length();
+        b.append(s);
+        b.setSpan(new android.text.style.ForegroundColorSpan(color), st, b.length(), 0);
     }
 
     private void confirmClear() {

@@ -596,6 +596,8 @@ public class MainActivity extends Activity {
     /** Atualiza os dois lugares de dados (velocidade, consumo ou o que o dono escolheu) quando o OBD2 muda. */
     private void updateObdCard() {
         if (doorIcon != null) doorIcon.setDoors(DoorWatch.doors);
+        String out = outsideTemp();
+        if (out == null ? shownOutside != null : !out.equals(shownOutside)) updateClock();
         if (obdValue == null) return;
         refreshRange();
         if (Obd.connected) sampleAverage(TripStore.get(this).trip.kmPerLiter());
@@ -2411,7 +2413,19 @@ public class MainActivity extends Activity {
         boolean is24 = android.text.format.DateFormat.is24HourFormat(this);
         clock.setText(new SimpleDateFormat(is24 ? "HH:mm" : "h:mm", PT_BR).format(now));
         String d = new SimpleDateFormat("EEEE, d 'de' MMMM", PT_BR).format(now);
-        date.setText(d.substring(0, 1).toUpperCase(PT_BR) + d.substring(1));
+        shownOutside = outsideTemp();
+        d = d.substring(0, 1).toUpperCase(PT_BR) + d.substring(1);
+        date.setText(shownOutside == null ? d : d + "  ·  " + shownOutside);
+    }
+
+    /** Temperatura de fora que está na linha da data (null = nenhuma). */
+    private String shownOutside;
+
+    /** Temperatura de fora pelo OBD2 ("27 °C"), como no painel do carro; null se o carro não informa. */
+    private static String outsideTemp() {
+        ObdEngine.Reading r = Obd.last;
+        if (!Obd.connected || r == null || Double.isNaN(r.ambient)) return null;
+        return Math.round(r.ambient) + " °C";
     }
 
     private final Runnable obdRefresher = new Runnable() {

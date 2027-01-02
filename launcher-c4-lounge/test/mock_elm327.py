@@ -49,11 +49,14 @@ def answer(cmd, proto="0", headers=False):
     if c == "ATDP": return "AUTO, ISO 15765-4 (CAN 11/500)"
     if c == "ATRV": return "13.9V"
     if c.startswith("AT"): return "OK"
+    if c.startswith("02") and len(c) == 6:
+        return freeze(c, headers)
     s = state()
     pids = {
         "0100": "41 00 BE 3E B0 13",   # sem 0x10 (MAF); 0x01 suportado
-        "0120": "41 20 80 02 20 01",
-        "0140": "41 40 40 00 40 00",
+        "0120": "41 20 80 03 A0 01",   # 21, 2F, 30, 31, 33, 40
+        # --falhas: a temperatura de fora (46) não vem no bitmap, mas o carro responde.
+        "0140": "41 40 40 0C 40 00" if FAILS else "41 40 44 0C 40 00",   # 42, 46, 4D, 4E, 52
         "010D": "41 0D %02X" % int(s["v"]),
         "010C": "41 0C %02X %02X" % divmod(int(s["rpm"] * 4), 256),
         "010B": "41 0B %02X" % s["map"],
@@ -66,7 +69,15 @@ def answer(cmd, proto="0", headers=False):
         "0142": "NO DATA",             # anunciado mas não responde
         "012F": "NO DATA",
         "0152": "41 52 45",            # 27% etanol
-        "0101": "41 01 82 07 E5 00" if DTCS["on"] else "41 01 00 07 E5 00",  # luz de injeção, 2 códigos
+        # Luz de injeção e 2 códigos; testes todos prontos. Depois de apagar, 5 testes voltam a "não terminou".
+        "0101": "41 01 82 07 E5 00" if DTCS["on"] else "41 01 00 07 E5 E5",
+        "0146": "41 46 43",            # 27 °C lá fora
+        # Desde que as falhas foram apagadas: 56 partidas a frio, 1.234 km, 20 h; 12 km e 20 min com a luz acesa.
+        "0130": "41 30 38" if DTCS["on"] else "41 30 00",
+        "0131": "41 31 04 D2" if DTCS["on"] else "41 31 00 00",
+        "014E": "41 4E 04 B0" if DTCS["on"] else "41 4E 00 00",
+        "0121": "41 21 00 0C" if DTCS["on"] else "41 21 00 00",
+        "014D": "41 4D 00 14" if DTCS["on"] else "41 4D 00 00",
     }
     if MULTI:
         tcu = {"0100": "41 00 80 08 00 01", "0120": "41 20 00 00 00 00"}
@@ -76,6 +87,31 @@ def answer(cmd, proto="0", headers=False):
         n = ASKED[c] = ASKED.get(c, 0) + 1
         if n % {"0105": 2, "010B": 3, "010C": 5}[c] == 0: return "NO DATA"
     return pids.get(c, "NO DATA")
+
+# Quadro congelado (modo 02, quadro 0) gravado com a P0133 do motor: 2.350 rpm, 62 km/h, 88 °C...
+FREEZE = {
+    0x02: [0x01, 0x33],
+    0x00: [0x7E, 0x3E, 0x80, 0x01],   # 02-07, 0B-0F, 11, 20
+    0x20: [0x00, 0x00, 0x00, 0x01],   # 40
+    0x40: [0x44, 0x00, 0x00, 0x00],   # 42, 46
+    0x03: [0x02, 0x00], 0x04: [0x73], 0x05: [0x80], 0x06: [0x84], 0x07: [0x8F],
+    0x0B: [0x2D], 0x0C: [0x24, 0xB8], 0x0D: [0x3E], 0x0E: [0x90], 0x0F: [0x48],
+    0x11: [0x2E], 0x42: [0x36, 0x4C], 0x46: [0x43],
+}
+# O câmbio também guarda um quadro (P0700 a 1.000 rpm): com cabeçalhos, não pode se misturar ao do motor.
+FREEZE_TCU = {0x02: [0x07, 0x00], 0x00: [0x40, 0x48, 0x00, 0x00], 0x0C: [0x0F, 0xA0], 0x0D: [0x14]}
+
+def freeze(c, headers):
+    pid, frame = int(c[2:4], 16), int(c[4:6], 16)
+    if frame != 0 or not DTCS["on"]:
+        return "NO DATA"
+    def fmt(hdr, table):
+        if pid not in table: return None
+        data = [0x42, pid, 0] + table[pid]
+        body = " ".join("%02X" % b for b in data)
+        return ("%s %02X %s" % (hdr, len(data), body)) if headers else body
+    out = [x for x in (fmt("7E8", FREEZE), fmt("7E9", FREEZE_TCU) if MULTI else None) if x]
+    return "\r".join(out) if out else "NO DATA"
 
 def client(conn):
     global T0

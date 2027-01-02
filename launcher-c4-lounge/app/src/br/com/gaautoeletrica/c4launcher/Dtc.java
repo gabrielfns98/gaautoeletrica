@@ -34,6 +34,15 @@ final class Dtc {
         /** Apagou os códigos nesta operação (null = não tentou apagar). */
         final Boolean cleared;
         final long time;
+        /** Prontidão (0101) lida junto com os códigos; null se o carro não informou. */
+        Ready ready;
+        /**
+         * Desde que as falhas foram apagadas (PIDs 31, 30 e 4E) e com a luz de injeção acesa
+         * (PIDs 21 e 4D); -1 = o carro não informa.
+         */
+        int sinceKm = -1, sinceWarmups = -1, sinceMinutes = -1, milKm = -1, milMinutes = -1;
+        /** Como o carro estava quando a falha gravou (modo 02); null se não veio. */
+        Freeze freeze;
 
         Result(List<Item> items, String error, Boolean cleared, long time) {
             this.items = items;
@@ -71,7 +80,7 @@ final class Dtc {
         Map<String, Integer> total = new HashMap<>();
         for (String l : Elm.lines(resp)) {
             if (!l.matches("[0-9A-F]+")) continue;
-            int h = (l.startsWith("18DA") || l.startsWith("18DB")) && l.length() >= 10 ? 8 : 3;
+            int h = headerLength(l);
             if (l.length() < h + 2) continue;
             String hdr = l.substring(0, h);
             int[] b = hex(l.substring(h));
@@ -110,6 +119,11 @@ final class Dtc {
             }
         }
         return out;
+    }
+
+    /** Tamanho do cabeçalho CAN numa linha com ATH1: 8 no CAN 29 bits (18DAF110), senão 3 (7E8). */
+    static int headerLength(String l) {
+        return (l.startsWith("18DA") || l.startsWith("18DB")) && l.length() >= 10 ? 8 : 3;
     }
 
     /** Resposta do modo 03/07 nos protocolos antigos (sem cabeçalho): "43" + 3 códigos por linha. */

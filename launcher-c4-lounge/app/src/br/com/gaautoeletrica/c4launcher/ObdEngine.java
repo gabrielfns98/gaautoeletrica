@@ -2,6 +2,7 @@ package br.com.gaautoeletrica.c4launcher;
 
 import java.io.IOException;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Inicializa o ELM327, descobre os PIDs que o carro suporta e lê os dados em ciclo,
@@ -30,6 +31,8 @@ final class ObdEngine {
         double speed = Double.NaN, rpm = Double.NaN, maf = Double.NaN, map = Double.NaN;
         double iat = Double.NaN, coolant = Double.NaN, load = Double.NaN, volts = Double.NaN;
         double fuelLevel = Double.NaN, ethanol = Double.NaN, phi = Double.NaN;
+        /** Temperatura de fora (PID 46), °C; NaN se o carro não informa. */
+        double ambient = Double.NaN;
         double stft = 0, ltft = 0;
         int fuelStatus = -1;
         /** Luz de injeção acesa e quantos códigos gravados (0101); -1 = não leu. */
@@ -45,7 +48,7 @@ final class ObdEngine {
             r.load = load; r.volts = volts; r.fuelLevel = fuelLevel; r.ethanol = ethanol; r.phi = phi;
             r.stft = stft; r.ltft = ltft; r.fuelStatus = fuelStatus; r.litersPerHour = litersPerHour;
             r.fuelCut = fuelCut; r.usingMaf = usingMaf; r.time = time;
-            r.mil = mil; r.dtcCount = dtcCount;
+            r.mil = mil; r.dtcCount = dtcCount; r.ambient = ambient;
             return r;
         }
 
@@ -212,6 +215,15 @@ final class ObdEngine {
             supported[0x0B] = true; // sem MAF nem MAP anunciados: tenta o MAP (o 2.0 Flex usa)
             supported[0x0F] = true;
         }
+        // Temperatura de fora (0146): alguns carros respondem sem anunciar no bitmap. Pergunta uma vez.
+        if (!supported[0x46]) {
+            try {
+                int[] t = Elm.parse(elm.cmd("0146", 2500), 0x46);
+                supported[0x46] = t != null && t.length >= 1 && !Double.isNaN(ambient(t[0]));
+            } catch (Elm.Timeout e) {
+                // sem resposta: segue sem a temperatura de fora
+            }
+        }
         String proto = firstLine(elm.cmd("ATDP", 2000)).replace("AUTO,", "").trim();
         String pu = proto.toUpperCase(Locale.ROOT);
         can = pu.contains("15765") || pu.contains("CAN") || (lastGoodProtocol >= 6 && lastGoodProtocol <= 9);
@@ -247,6 +259,7 @@ final class ObdEngine {
                 cur.fuelLevel = kept(0x2F, one(0x2F) * 100.0 / 255.0, HOLD_RARE_MS);
                 cur.ethanol = kept(0x52, one(0x52) * 100.0 / 255.0, HOLD_RARE_MS);
                 cur.phi = kept(0x44, two(0x44) * 2.0 / 65536.0, HOLD_RARE_MS);
+                cur.ambient = kept(0x46, ambient(one(0x46)), HOLD_RARE_MS);
                 readMil(cur);
             }
             compute(cur);
@@ -303,6 +316,14 @@ final class ObdEngine {
         r.litersPerHour = Fuel.litersPerHour(air, p[0], p[1], trim, phi, params.calibration(calType));
     }
 
+    /**
+     * PID 46 (A − 40 °C). 0 (−40 °C) é o que muitas centrais mandam quando não têm o sensor e
+     * acima de 70 °C não é tempo de rua: nos dois casos NaN.
+     */
+    static double ambient(double a) {
+        return Double.isNaN(a) || a <= 0 || a - 40 > 70 ? Double.NaN : a - 40;
+    }
+
     // ------------------------------------------------------------ PIDs
 
     /** 0101: luz de injeção e número de códigos, somando todas as centrais que responderem. */
@@ -334,6 +355,7 @@ final class ObdEngine {
         Boolean cleared = null;
         java.util.List<Dtc.Item> items = new java.util.ArrayList<>();
         String error = null;
+        Freeze freeze = null;
         try {
             if (clear) {
                 listener.onStatus("Conectado · apagando os códigos de falha…");
@@ -346,15 +368,69 @@ final class ObdEngine {
                 String r7 = elm.cmd("07", 6000);
                 items.addAll(can ? Dtc.parseCan(r3, 0x43) : Dtc.parsePlain(r3, 0x43));
                 items.addAll(can ? Dtc.parseCan(r7, 0x47) : Dtc.parsePlain(r7, 0x47));
+                if (!items.isEmpty()) {
+                    listener.onStatus("Conectado · lendo como o carro estava na hora da falha…");
+                    freeze = readFreeze();
+                }
             } finally {
                 if (can) elm.cmd("ATH0", 2500);
             }
         } catch (IOException e) {
             error = "Não deu para ler: " + e.getMessage();
         }
-        listener.onDtc(new Dtc.Result(items, error, cleared, System.currentTimeMillis()));
+        Dtc.Result res = new Dtc.Result(items, error, cleared, System.currentTimeMillis());
+        if (error == null) {
+            res.freeze = freeze;
+            readReadiness(res);
+        }
+        listener.onDtc(res);
         listener.onStatus("Conectado");
     }
+
+    /**
+     * Quadro congelado (modo 02) da falha gravada: de qual central e como o carro estava.
+     * Com cabeçalhos (CAN) só vale a resposta da central escolhida. null se não tem ou não deu.
+     */
+    private Freeze readFreeze() {
+        try {
+            Map<String, String> who = Freeze.dtcs(elm.cmd("020200", 3000), can);
+            if (who.isEmpty()) return null;
+            String hdr = Freeze.pick(who);
+            String only = can ? hdr : null;
+            Freeze f = new Freeze(who.get(hdr), can ? Dtc.ecuName(hdr) : "");
+            // Quais PIDs o quadro guarda (se a central não disser, pede só os principais).
+            boolean[] has = new boolean[0x61];
+            Freeze.bitmap(has, 0x00, Freeze.parse(elm.cmd("020000", 2500), 0x00, only));
+            if (has[0x20]) Freeze.bitmap(has, 0x20, Freeze.parse(elm.cmd("022000", 2500), 0x20, only));
+            if (has[0x40]) Freeze.bitmap(has, 0x40, Freeze.parse(elm.cmd("024000", 2500), 0x40, only));
+            boolean known = false;
+            for (boolean x : has) known |= x;
+            for (int pid : known ? Freeze.PIDS : Freeze.BASIC) {
+                if (known && !has[pid]) continue;
+                int[] d = Freeze.parse(elm.cmd(String.format(Locale.ROOT, "02%02X00", pid), 2500), pid, only);
+                if (d != null) f.values.put(pid, d);
+            }
+            return f;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Prontidão (0101) e desde quando as falhas foram apagadas (PIDs 31, 30, 4E, 21 e 4D). */
+    private void readReadiness(Dtc.Result res) {
+        try {
+            res.ready = Ready.parse(Elm.parseAll(elm.cmd("0101", 2500), 0x01));
+            res.sinceKm = count(two(0x31));
+            res.sinceWarmups = count(one(0x30));
+            res.sinceMinutes = count(two(0x4E));
+            res.milKm = count(two(0x21));
+            res.milMinutes = count(two(0x4D));
+        } catch (IOException e) {
+            // sem a prontidão: mostra só os códigos
+        }
+    }
+
+    private static int count(double v) { return Double.isNaN(v) ? -1 : (int) v; }
 
     private void bitmaps(int base, String resp) {
         if (resp == null) return;

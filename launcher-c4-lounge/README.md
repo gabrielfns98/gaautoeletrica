@@ -161,6 +161,20 @@ origem e uma explicação em português. **APAGAR** manda o modo 04 (apaga a luz
 desligado e a ignição ligada, e só depois do conserto. Códigos P1xxx/P3xxx são próprios da Citroën/PSA: o
 launcher diz isso, mas o detalhe só sai em scanner da marca. O botão fica laranja com o número de códigos
 quando a luz de injeção está acesa (lido do 0101).
+  Junto com os códigos vêm:
+  - **Como o carro estava na hora da falha** (quadro congelado, modo 02): rotação, velocidade, temperatura do
+    motor, carga, acelerador, correções de mistura, coletor, bateria e temperatura de fora no instante em que o
+    código gravou. Com cabeçalhos (CAN) usa só a resposta da central que gravou (o motor antes do câmbio).
+  - **Prontidão (testes da injeção)**, do 0101 (bytes B a D): catalisador, sonda lambda, cânister, EGR etc.,
+    cada um "pronto" ou "não terminou", juntando as centrais. Mais os km, partidas a frio e horas desde que as
+    falhas foram apagadas (PIDs 31, 30, 4E) e quanto rodou com a luz acesa (21, 4D), quando o carro informa.
+    Serve para saber se os testes já se refizeram depois de apagar as falhas e para ver, num usado, se as falhas
+    foram apagadas há pouco.
+
+**Temperatura de fora:** com o OBD2 conectado, se o carro informa a temperatura externa (PID 46), ela aparece
+ao lado da data na tela inicial (nos três visuais) e no cartão **LÁ FORA** do computador de bordo. Carro que não
+anuncia o PID 46 no bitmap recebe uma pergunta na conexão (alguns respondem assim mesmo). 0 (−40 °C) e valores
+acima de 70 °C são tratados como "sem sensor". Sem a temperatura, nada muda na tela.
 
 **Álcool ou gasolina?** Em **ABASTECI**, o topo mostra qual compensa e o custo por km de cada um, com os preços
 salvos e o consumo real do carro (média das viagens com cada combustível, a partir de 30 km). Enquanto um dos

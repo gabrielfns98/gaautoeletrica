@@ -22,6 +22,8 @@ final class Obd {
     static volatile String status = "Desconectado";
     static volatile String info = "";
     static volatile ObdEngine.Reading last;
+    /** O carro já informou a temperatura de fora (aparece o cartão LÁ FORA). */
+    static volatile boolean ambientSeen;
     /** Alerta atual (motor esquentando, bateria...) ou null. */
     static volatile String alert;
     /** Última leitura dos códigos de falha (null = ainda não leu). */
@@ -83,6 +85,7 @@ final class Obd {
 
     static void update(ObdEngine.Reading r) {
         last = r;
+        if (!Double.isNaN(r.ambient)) ambientSeen = true;
         double sp = Double.isNaN(r.speed) ? 0 : r.speed;
         speed = Double.isNaN(speed) ? sp : speed * 0.6 + sp * 0.4;
         lph = Double.isNaN(lph) || r.fuelCut ? r.litersPerHour : lph * 0.7 + r.litersPerHour * 0.3;

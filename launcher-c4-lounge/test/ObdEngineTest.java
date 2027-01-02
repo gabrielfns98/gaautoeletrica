@@ -65,6 +65,7 @@ public class ObdEngineTest {
         final boolean[] sawCut = {false};
         final int[] falseCut = {0};
         final long[] last = {0};
+        final double[] amb = {Double.NaN};
         final ObdEngine[] eng = new ObdEngine[1];
         eng[0] = new ObdEngine(elm, new ObdEngine.Params() {
             public int fuelType() { return Fuel.GASOLINE; }
@@ -78,6 +79,7 @@ public class ObdEngineTest {
             public void onReading(ObdEngine.Reading r) {
                 if (last[0] != 0) trip.add((r.time - last[0]) / 1000.0, r.speed, r.litersPerHour, r.time);
                 last[0] = r.time;
+                if (!Double.isNaN(r.ambient)) amb[0] = r.ambient;
                 if (r.speed == 100 && r.fuelStatus == 2 && r.litersPerHour > 0) cruiseKmL[0] = r.speed / r.litersPerHour;
                 if (r.fuelCut) { sawCut[0] = true; decelLph[0] = r.litersPerHour; if (r.speed != 80 && r.speed != 100) falseCut[0]++; }
                 System.out.printf("  v=%3.0f rpm=%5.0f map=%3.0f iat=%3.0f fs=%d L/h=%5.2f corte=%s carga=%s V=%s etanol=%s%n",
@@ -99,6 +101,7 @@ public class ObdEngineTest {
         check(info[0] != null && info[0].contains("ELM327 v1.5") && info[0].contains("15765"), "identificou adaptador e protocolo: " + info[0]);
         check(!eng[0].supports(0x10) && eng[0].supports(0x0B), "detectou que não há MAF e usa MAP");
         check(eng[0].supports(0x52) && eng[0].supports(0x2F), "leu bitmaps 0120/0140 (etanol, nível)");
+        check(eng[0].supports(0x46) && amb[0] == 27, "leu a temperatura de fora do carro (0146): " + amb[0] + " °C");
         check(cruiseKmL[0] > 10 && cruiseKmL[0] < 16, String.format("consumo em cruzeiro %.1f km/L", cruiseKmL[0]));
         check(sawCut[0] && decelLph[0] == 0, "detectou corte de combustível no freio-motor");
         check(falseCut[0] == 0, "nenhum corte falso fora do freio-motor (" + falseCut[0] + ")");
@@ -174,11 +177,34 @@ public class ObdEngineTest {
             check(got != null && got.error == null && cs.contains("P0133/Motor") && cs.contains("P0301/Motor")
                     && cs.contains("P0700/Câmbio") && cs.contains("P0720/Câmbio") && got.items.size() == 7,
                     "leu 2 códigos do motor e 5 do câmbio (vários quadros)");
+            String ft = got == null || got.freeze == null ? "" : got.freeze.text();
+            System.out.println("quadro congelado: " + (got == null || got.freeze == null ? "(nada)"
+                    : got.freeze.dtc + " / " + got.freeze.ecu + " · " + ft));
+            check(got != null && got.freeze != null && "P0133".equals(got.freeze.dtc) && "Motor".equals(got.freeze.ecu)
+                    && ft.startsWith("Rotação 2.350 rpm · Velocidade 62 km/h · Motor 88 °C · Carga 45% · Acelerador 18%")
+                    && ft.contains("Injeção: normal (malha fechada)") && ft.contains("Correção curta +3%")
+                    && ft.contains("Correção longa +12%") && ft.contains("Coletor 45 kPa") && ft.contains("Ar da admissão 32 °C")
+                    && ft.contains("Bateria 13,9 V") && ft.contains("Lá fora 27 °C") && !ft.contains("1.000 rpm"),
+                    "quadro congelado da P0133: como o motor estava, sem misturar o quadro do câmbio");
+            check(got != null && got.ready != null && got.ready.monitors.size() == 8 && got.ready.notReady() == 0
+                    && "Todos os 8 testes prontos".equals(got.ready.summary())
+                    && "Catalisador".equals(got.ready.monitors.get(0).name)
+                    && "Sensores e componentes".equals(got.ready.monitors.get(7).name),
+                    "prontidão: 8 testes, todos prontos" + (got == null || got.ready == null ? "" : " (" + got.ready.summary() + ")"));
+            check(got != null && got.sinceKm == 1234 && got.sinceWarmups == 56 && got.sinceMinutes == 1200
+                    && got.milKm == 12 && got.milMinutes == 20
+                    && "1.234 km · 56 partidas a frio · 20 h de motor ligado".equals(Ready.since(got.sinceKm, got.sinceWarmups, got.sinceMinutes))
+                    && "12 km · 20 min".equals(Ready.withMil(got.milKm, got.milMinutes)),
+                    "desde que apagaram: 1.234 km, 56 partidas a frio, 20 h; 12 km com a luz acesa");
             dtc[0] = null;
             e3.requestClear();
             synchronized (dtc) { if (dtc[0] == null) dtc.wait(15000); }
             check(dtc[0] != null && Boolean.TRUE.equals(dtc[0].cleared) && dtc[0].items.isEmpty(),
                     "apagou os códigos e a releitura veio vazia");
+            check(dtc[0] != null && dtc[0].freeze == null && dtc[0].ready != null && dtc[0].ready.notReady() == 5
+                    && "5 de 8 testes ainda não terminaram".equals(dtc[0].ready.summary())
+                    && dtc[0].sinceKm == 0 && Ready.withMil(dtc[0].milKm, dtc[0].milMinutes) == null,
+                    "depois de apagar: sem quadro congelado, 5 testes voltam a \"não terminou\" e 0 km desde então");
             Thread.sleep(300);
             check(end3[0] == null, "continua lendo depois de ler/apagar os códigos");
             e3.stop();
@@ -193,6 +219,7 @@ public class ObdEngineTest {
             Socket s4 = new Socket("127.0.0.1", Integer.parseInt(a[3]));
             Elm elm4 = new Elm(s4.getInputStream(), s4.getOutputStream());
             final int[] n4 = {0}, holes = {0}, zeroLph = {0};
+            final boolean[] amb4 = {false};
             final String[] end4 = {null};
             final ObdEngine e4 = new ObdEngine(elm4, new ObdEngine.Params() {
                 public int fuelType() { return Fuel.GASOLINE; }
@@ -204,6 +231,7 @@ public class ObdEngineTest {
                 public void onConnected(String i) {}
                 public void onDtc(Dtc.Result r) {}
                 public void onReading(ObdEngine.Reading r) {
+                    if (r.ambient == 27) amb4[0] = true;
                     if (++n4[0] <= 5) return; // a temperatura só é lida a cada 5 ciclos
                     if (Double.isNaN(r.coolant) || Double.isNaN(r.map) || Double.isNaN(r.rpm)) holes[0]++;
                     if (r.fuelStatus == 2 && !(r.litersPerHour > 0)) zeroLph[0]++;
@@ -213,7 +241,7 @@ public class ObdEngineTest {
                 try { e4.run(); } catch (Exception e) { end4[0] = e.getMessage(); }
             }});
             t4.start();
-            for (int i = 0; i < 50 && n4[0] < 30 && end4[0] == null; i++) Thread.sleep(100);
+            for (int i = 0; i < 80 && n4[0] < 30 && end4[0] == null; i++) Thread.sleep(100);
             e4.stop();
             t4.join(5000);
             s4.close();
@@ -221,6 +249,7 @@ public class ObdEngineTest {
                     "com leituras falhando, temperatura, pressão e rotação não somem (" + n4[0] + " leituras, "
                             + holes[0] + " com buraco" + (end4[0] == null ? "" : ", parou: " + end4[0]) + ")");
             check(zeroLph[0] == 0, "e o consumo não cai para zero quando a pressão do coletor falha (" + zeroLph[0] + ")");
+            check(e4.supports(0x46) && amb4[0], "carro que não anuncia a temperatura de fora mas responde: pergunta e usa");
         }
         check(ObdEngine.hold(Double.NaN, 90, 1000, 61000, 60000) == 90
                 && Double.isNaN(ObdEngine.hold(Double.NaN, 90, 1000, 61001, 60000))
@@ -245,6 +274,56 @@ public class ObdEngineTest {
         check(Drops.count(many) == Drops.MAX && Drops.lines(many, spTz).get(0).contains("q" + (Drops.MAX + 4)),
                 "guarda só as " + Drops.MAX + " últimas");
         check(Drops.count(Drops.add("", d0, "a\tb\nc")) == 1, "motivo com tab ou quebra de linha não estraga a lista");
+
+        // 4d) Prontidão, quadro congelado e temperatura de fora (Java puro)
+        java.util.List<int[]> rdy = new java.util.ArrayList<>();
+        rdy.add(new int[]{0x00, 0x07, 0xE5, 0x21});     // motor: catalisador e sonda lambda não terminaram
+        rdy.add(new int[]{0x00, 0x04, 0x00, 0x00});     // câmbio: só "componentes", pronto
+        Ready rd = Ready.parse(rdy);
+        StringBuilder rn = new StringBuilder();
+        for (Ready.Monitor m : rd.monitors) rn.append(m.name).append(m.ready ? "=ok " : "=não ");
+        check(rd.notReady() == 2 && "2 de 8 testes ainda não terminaram".equals(rd.summary())
+                && !rd.monitors.get(0).ready && rd.monitors.get(0).name.equals("Catalisador"),
+                "prontidão junta motor e câmbio: " + rn.toString().trim());
+        rdy.clear();
+        rdy.add(new int[]{0x00, 0x04, 0x00, 0x00});
+        rdy.add(new int[]{0x00, 0x44, 0x00, 0x00});     // outra central diz que "componentes" não terminou
+        check(Ready.parse(rdy).notReady() == 1 && "1 de 1 testes ainda não terminou".equals(Ready.parse(rdy).summary()),
+                "um teste só fica pronto se todas as centrais que fazem terminaram");
+        rdy.clear();
+        rdy.add(new int[]{0x00, 0x0F, 0xE9, 0x40});     // diesel: catalisador, turbo, sensor do escape, filtro, EGR
+        Ready dz = Ready.parse(rdy);
+        StringBuilder dn = new StringBuilder();
+        for (Ready.Monitor m : dz.monitors) dn.append(m.name).append(m.ready ? "=ok, " : "=não, ");
+        check(dn.toString().equals("Catalisador do diesel=ok, Pressão do turbo=ok, Sensor dos gases do escape=ok, "
+                + "Filtro de partículas=não, EGR e comando variável=ok, Falhas de combustão=ok, Sistema de combustível=ok, "
+                + "Sensores e componentes=ok, "), "prontidão de motor diesel: " + dn);
+        check(Ready.parse(new java.util.ArrayList<int[]>()) == null && Ready.parse(java.util.Collections.singletonList(new int[]{0x82})) == null,
+                "sem os 4 bytes não inventa prontidão");
+        check(Ready.since(-1, -1, -1) == null && "45 min de motor ligado".equals(Ready.since(-1, -1, 45))
+                && "1 partida a frio".equals(Ready.since(-1, 1, -1)), "textos de desde quando apagaram");
+        int[] fz = Freeze.parse("42 0C 00 24 B8\r\r", 0x0C, null);
+        check(fz != null && fz.length == 2 && fz[0] == 0x24 && fz[1] == 0xB8, "quadro congelado sem cabeçalho (protocolos antigos)");
+        check(Freeze.parse("7E9 05 42 0C 00 0F A0\r7E8 05 42 0C 00 24 B8", 0x0C, "7E8")[0] == 0x24,
+                "com cabeçalho, só a resposta da central escolhida");
+        check(Freeze.parse("18DAF110 05 42 0C 00 24 B8", 0x0C, "18DAF110") != null, "cabeçalho de 29 bits");
+        check(Freeze.parse("7E8 06 42 0C 00 24 B8 55 55", 0x0C, "7E8").length == 3
+                || Freeze.parse("7E8 05 42 0C 00 24 B8 55 55", 0x0C, "7E8").length == 2, "ignora o enchimento depois do tamanho");
+        check(Freeze.parse("NO DATA", 0x0C, null) == null && Freeze.parse("7F 02 12", 0x0C, null) == null,
+                "central sem quadro congelado: nada");
+        check(Freeze.dtcs("42 02 00 00 00", false).isEmpty(), "quadro 00 00 = não tem quadro congelado");
+        java.util.Map<String, String> who = Freeze.dtcs("7E9 05 42 02 00 07 00\r7E8 05 42 02 00 03 01", true);
+        check(who.size() == 2 && "7E8".equals(Freeze.pick(who)) && "P0301".equals(who.get("7E8")),
+                "quadro do motor vem antes do quadro do câmbio");
+        Freeze fq = new Freeze("P0300", "");
+        fq.values.put(0x05, new int[]{0x28});
+        fq.values.put(0x03, new int[]{0x01, 0x00});
+        fq.values.put(0x46, new int[]{0x00});            // central sem o sensor manda 0 (−40 °C): não mostra
+        fq.values.put(0x42, new int[]{0x00, 0x05});      // tensão impossível: não mostra
+        check("Motor 0 °C · Injeção: motor frio (malha aberta)".equals(fq.text()), "texto do quadro congelado: " + fq.text());
+        check(ObdEngine.ambient(0x43) == 27 && Double.isNaN(ObdEngine.ambient(0)) && Double.isNaN(ObdEngine.ambient(0xFF))
+                && Double.isNaN(ObdEngine.ambient(Double.NaN)) && ObdEngine.ambient(0x23) == -5,
+                "temperatura de fora: 0 e 215 °C são \"sem sensor\"");
 
         // 5) Decodificação de códigos e descrições
         check("P0133".equals(Dtc.decode(0x01, 0x33)) && "C0035".equals(Dtc.decode(0x40, 0x35))
